@@ -308,6 +308,13 @@ object ZSinkSpec extends ZIOBaseSpec {
             )(equalTo("use this"))
           }
         ),
+        test("serviceAt") {
+          for {
+            result <- ZStream(1, 2, 3)
+                        .run(ZSink.serviceAt[Int]("key") <*> ZSink.serviceAt[Int]("missing") <*> ZSink.collectAll[Int])
+                        .provideEnvironment(ZEnvironment(Map("key" -> 42)))
+          } yield assertTrue(result == ((Some(42), None, Chunk(1, 2, 3))))
+        },
         suite("collectAllWhileWith")(
           test("example 1") {
             ZIO

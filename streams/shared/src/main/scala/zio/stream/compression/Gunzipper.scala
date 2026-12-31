@@ -18,6 +18,7 @@ package zio.stream.compression
 
 import zio._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
+import zio.stream.internal.Size
 
 import java.util.zip.{CRC32, Inflater}
 import java.{util => ju}
@@ -207,5 +208,5 @@ private[stream] object Gunzipper {
   }
 
   def make(bufferSize: Int)(implicit trace: Trace): ZIO[Any, Nothing, Gunzipper] =
-    ZIO.succeed(new Gunzipper(bufferSize))
+    ZIO.succeed(new Gunzipper(Size.atLeastOne("gunzip", "bufferSize", bufferSize)))
 }

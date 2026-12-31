@@ -93,6 +93,9 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
     new Metric[Type, In2, Out] {
       val keyType = self.keyType
 
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, In2, Out] =
+        self.tagged(extraTags).contramap(f)
+
       override private[zio] val unsafe: UnsafeAPI =
         new UnsafeAPI {
           override def update(in: In2, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
@@ -123,6 +126,9 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
     new Metric[Type, In, Out2] {
       val keyType = self.keyType
 
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, In, Out2] =
+        self.tagged(extraTags).map(f)
+
       override private[zio] val unsafe: UnsafeAPI =
         new UnsafeAPI {
           override def update(in: In, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
@@ -144,6 +150,9 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
   final def mapType[Type2](f: Type => Type2): Metric[Type2, In, Out] =
     new Metric[Type2, In, Out] {
       val keyType = f(self.keyType)
+
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type2, In, Out] =
+        self.tagged(extraTags).mapType(f)
 
       override private[zio] val unsafe: UnsafeAPI =
         new UnsafeAPI {
@@ -188,53 +197,63 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
 
   /**
    * Returns a new metric, which is identical in every way to this one, except
-   * the specified tags have been added to the tags of this metric. The tags are
-   * a set of labels, so adding a label whose key is already present with
-   * another value keeps both labels.
+   * the specified tags have been added to the tags of this metric. A tag
+   * replaces the one that this metric already has for the same key.
+   *
+   * The tags of a metric also replace the ones that `ZIO.tagged` sets for the
+   * same key in the fiber that updates it.
    */
-  final def tagged(extraTags0: Set[MetricLabel]): Metric[Type, In, Out] =
+  def tagged(extraTags: Set[MetricLabel]): Metric[Type, In, Out] =
+    // Every metric of ZIO overrides this method. It's not abstract, because that would break binary compatibility.
+    // Without an override, a tag can't replace the one that this metric has for the same key.
     new Metric[Type, In, Out] {
       val keyType = self.keyType
 
+      override def tagged(moreTags: Set[MetricLabel]): Metric[Type, In, Out] =
+        self.tagged(MetricKey.mergeTags(extraTags, moreTags))
+
       override private[zio] val unsafe: UnsafeAPI =
         new UnsafeAPI {
-          override def update(in: In, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-            self.unsafe.update(in, extraTags0 ++ extraTags)
+          override def update(in: In, fiberTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+            self.unsafe.update(in, MetricKey.mergeTags(fiberTags, extraTags))
 
-          override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Out =
-            self.unsafe.value(extraTags0 ++ extraTags)
+          override def value(fiberTags: Set[MetricLabel])(implicit unsafe: Unsafe): Out =
+            self.unsafe.value(MetricKey.mergeTags(fiberTags, extraTags))
 
-          override def modify(in: In, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-            self.unsafe.modify(in, extraTags0 ++ extraTags)
+          override def modify(in: In, fiberTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+            self.unsafe.modify(in, MetricKey.mergeTags(fiberTags, extraTags))
         }
     }
 
   /**
    * Returns a new metric, which is identical in every way to this one, except
    * dynamic tags are added based on the update values: an update with `in`
-   * updates this metric tagged with `f(in)`. Note that the metric returned by
-   * this method does not return any useful information, due to the dynamic
-   * nature of the added tags: its value is `()`. Read the state with `tagged`
-   * and the same tags.
+   * updates this metric tagged with `f(in)`, as `tagged` does. Note that the
+   * metric returned by this method does not return any useful information, due
+   * to the dynamic nature of the added tags: its value is `()`. Read the state
+   * with `tagged` and the same tags.
    */
   final def taggedWith[In1 <: In](
     f: In1 => Set[MetricLabel]
   ): Metric[Type, In1, Unit] =
-    new Metric[Type, In1, Out] {
+    new Metric[Type, In1, Unit] {
       val keyType = self.keyType
+
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, In1, Unit] =
+        self.taggedWith[In1](in => MetricKey.mergeTags(f(in), extraTags))
 
       override private[zio] val unsafe: UnsafeAPI =
         new UnsafeAPI {
           override def update(in: In1, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-            self.unsafe.update(in, f(in) ++ extraTags)
+            self.tagged(f(in)).unsafe.update(in, extraTags)
 
-          override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Out =
-            self.unsafe.value(extraTags)
+          override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+            ()
 
           override def modify(in: In1, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-            self.unsafe.modify(in, f(in) ++ extraTags)
+            self.tagged(f(in)).unsafe.modify(in, extraTags)
         }
-    }.map(_ => ())
+    }
 
   /**
    * Returns a ZIOAspect that will update this metric with the specified
@@ -353,7 +372,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
    * provided amount. A gauge is set to the value, a histogram or summary
    * records it as an observation, and a frequency counts one occurrence of the
    * string. The tags set with `ZIO.tagged` in the current fiber are added to
-   * the tags of the metric.
+   * the tags of the metric, except the ones whose key the metric already has.
    */
   final def update(in: => In)(implicit trace: Trace): UIO[Unit] =
     FiberRef.currentTags.getWith { tags =>
@@ -363,7 +382,7 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
   /**
    * Retrieves a snapshot of the value of the metric at this moment in time, for
    * the tags of this metric plus the tags set with `ZIO.tagged` in the current
-   * fiber.
+   * fiber, combined as in `update`.
    */
   final def value(implicit trace: Trace): UIO[Out] =
     FiberRef.currentTags.getWith { tags =>
@@ -381,17 +400,20 @@ trait Metric[+Type, -In, +Out] extends ZIOAspect[Nothing, Any, Nothing, Any, Not
   private[zio] trait UnsafeAPI {
 
     /**
-     * Updates the metric with `in` right away, adding `extraTags` to its tags.
+     * Updates the metric with `in` right away, adding `extraTags` to its tags,
+     * except the ones whose key it already has.
      */
     def update(in: In, extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Unit
 
     /**
-     * Returns the state of the metric for its tags plus `extraTags`.
+     * Returns the state of the metric for its tags plus `extraTags`, combined
+     * as in `update`.
      */
     def value(extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Out
 
     /**
-     * Modifies the metric with `in` right away, adding `extraTags` to its tags.
+     * Modifies the metric with `in` right away, adding `extraTags` to its tags
+     * as `update` does.
      */
     def modify(in: In, extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): Unit
   }
@@ -447,6 +469,9 @@ object Metric {
     ): Metric[z1.Out, uz.In, z2.Out] =
       new Metric[z1.Out, uz.In, z2.Out] {
         val keyType = z1.zip(self.keyType, that.keyType)
+
+        override def tagged(extraTags: Set[MetricLabel]): Metric[z1.Out, uz.In, z2.Out] =
+          self.tagged(extraTags).zip(that.tagged(extraTags))(z1, uz, z2)
 
         override private[zio] val unsafe: UnsafeAPI =
           new UnsafeAPI {
@@ -638,30 +663,39 @@ object Metric {
     new Metric[Type, key.keyType.In, key.keyType.Out] {
       val keyType = key.keyType
 
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Type, key.keyType.In, key.keyType.Out] =
+        fromMetricKey(key.tagged(extraTags)).asInstanceOf[Metric[Type, key.keyType.In, key.keyType.Out]]
+
       override private[zio] val unsafe: UnsafeAPI =
         new UnsafeAPI {
           def update(in: key.keyType.In, extraTags: Set[MetricLabel] = Set.empty)(implicit
             unsafe: Unsafe
           ): Unit = {
-            val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
+            val fullKey = keyWith(extraTags)
             hook(fullKey).update(in)
             metricRegistry.notifyListeners(fullKey, in, MetricEventType.Update)
           }
 
           def value(extraTags: Set[MetricLabel] = Set.empty)(implicit unsafe: Unsafe): key.keyType.Out = {
-            val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
+            val fullKey = keyWith(extraTags)
             hook(fullKey).get()
           }
 
           def modify(in: key.keyType.In, extraTags: Set[MetricLabel] = Set.empty)(implicit
             unsafe: Unsafe
           ): Unit = {
-            val fullKey = key.tagged(extraTags).asInstanceOf[MetricKey[key.keyType.type]]
+            val fullKey = keyWith(extraTags)
             hook(fullKey).modify(in)
             metricRegistry.notifyListeners(fullKey, in, MetricEventType.Modify)
           }
 
         }
+
+      // The key with the tags of the fiber: the tags of the metric win, since they are set closer to the update.
+      private def keyWith(fiberTags: Set[MetricLabel]): MetricKey[key.keyType.type] = {
+        val fullKey = if (fiberTags.isEmpty) key else key.copy(tags = MetricKey.mergeTags(fiberTags, key.tags))
+        fullKey.asInstanceOf[MetricKey[key.keyType.type]]
+      }
 
       def hook(fullKey: MetricKey[key.keyType.type]): MetricHook[key.keyType.In, key.keyType.Out] =
         metricRegistry.get(fullKey)(Unsafe.unsafe)
@@ -709,6 +743,9 @@ object Metric {
   def succeed[Out](out: => Out): Metric[Unit, Any, Out] =
     new Metric[Unit, Any, Out] {
       val keyType = ()
+
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Unit, Any, Out] =
+        this
 
       override private[zio] val unsafe: UnsafeAPI =
         new UnsafeAPI {

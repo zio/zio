@@ -63,8 +63,9 @@ The following guides have been written to help you get started with ZIO with min
 
 ## Migration Guides
 
-1. [ZIO 2.x Migration Guide](migrate/migration-guide.md)
-2. [How to Migrate from Cats Effect to ZIO?](migrate/from-cats-effect.md)
-3. [How to Migrate from Monix to ZIO?](migrate/from-monix.md)
-4. [How to Migrate from Scala Future to ZIO?](migrate/from-future.md)
-5. [How to Migrate From Akka to ZIO?](migrate/from-akka.md)
+1. [ZIO 2.3 Migration Guide](migrate/zio-2.3-migration-guide.md)
+2. [ZIO 2.x Migration Guide](migrate/migration-guide.md)
+3. [How to Migrate from Cats Effect to ZIO?](migrate/from-cats-effect.md)
+4. [How to Migrate from Monix to ZIO?](migrate/from-monix.md)
+5. [How to Migrate from Scala Future to ZIO?](migrate/from-future.md)
+6. [How to Migrate From Akka to ZIO?](migrate/from-akka.md)

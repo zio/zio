@@ -8,8 +8,7 @@ import zio.internal.ansi.AnsiStringOps
 
 import java.nio.charset.StandardCharsets
 import java.util.Base64
-import scala.collection.mutable.ListBuffer
-import scala.collection.{immutable, mutable}
+import scala.collection.mutable
 
 /**
  * LayerBuilder houses the core logic for compile-time layer construction. It is
@@ -140,24 +139,21 @@ final case class LayerBuilder[Type, Expr](
    */
   private def assertNoAmbiguity(): Unit = {
     val simpleDuplicates: Map[String, List[String]] =
-      groupMap {
-        providedLayerNodes.flatMap { node =>
-          node.outputs.map(output => showType(output) -> showExpr(node.value))
-        }
-      }(_._1)(_._2)
+      providedLayerNodes.flatMap { node =>
+        node.outputs.map(output => showType(output) -> showExpr(node.value))
+      }.groupMap(_._1)(_._2)
 
     val subtypingDuplicates: Map[String, List[String]] =
-      groupMap {
-        distinctBy {
-          (target ++ providedLayerNodes.flatMap(_.inputs))
-            .filterNot(typeEquals(anyType, _))
-            .map(tpe => tpe -> showType(tpe))
-        }(_._2).flatMap { case (tpe, prettyTpe) =>
+      (target ++ providedLayerNodes.flatMap(_.inputs))
+        .filterNot(typeEquals(anyType, _))
+        .map(tpe => tpe -> showType(tpe))
+        .distinctBy(_._2)
+        .flatMap { case (tpe, prettyTpe) =>
           providedLayerNodes.flatMap { node =>
             node.outputs.collect { case output if typeEquals(output, tpe) => showExpr(node.value) }
           }.map(prettyTpe -> _)
         }
-      }(_._1)(_._2)
+        .groupMap(_._1)(_._2)
 
     val duplicates: List[(String, List[String])] =
       (simpleDuplicates ++ subtypingDuplicates).toList.filter { case (_, list) => list.size > 1 }
@@ -341,36 +337,6 @@ final case class LayerBuilder[Type, Expr](
     val mermaidLink = s"https://mermaid-js.github.io/mermaid-live-editor/edit/#$encodedMermaidGraph"
     mermaidLink
   }
-
-  // Backwards compatibility for 2.12
-  private def groupMap[A, K, B](as: List[A])(key: A => K)(f: A => B): Map[K, List[B]] = {
-    val m = mutable.Map.empty[K, mutable.Builder[B, List[B]]]
-    for (elem <- as) {
-      val k       = key(elem)
-      val builder = m.getOrElseUpdate(k, new ListBuffer[B])
-      builder += f(elem)
-    }
-    var result = immutable.Map.empty[K, List[B]]
-    m.foreach { case (k, v) =>
-      result = result + ((k, v.result()))
-    }
-    result
-  }
-
-  // Backwards compatibility for 2.12
-  private def distinctBy[A, B](as: List[A])(f: A => B): List[A] =
-    if (as.lengthCompare(1) <= 0) as
-    else {
-      val builder   = new ListBuffer[A]
-      val seen      = mutable.HashSet.empty[B]
-      val it        = as.iterator
-      var different = false
-      while (it.hasNext) {
-        val next = it.next()
-        if (seen.add(f(next))) builder += next else different = true
-      }
-      if (different) builder.result() else as
-    }
 
   final case class MermaidGraph(
     topLevel: Chunk[String],

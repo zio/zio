@@ -2,7 +2,6 @@ package zio
 
 import zio.SerializableSpecHelpers._
 import zio.test.Assertion._
-import zio.test.TestAspect._
 import zio.test.{test => testSync, _}
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, ObjectInputStream, ObjectOutputStream}
@@ -79,14 +78,14 @@ object SerializableSpec extends ZIOBaseSpec {
         returnZIO <- serializeAndBack(v)
         computeV  <- returnZIO
       } yield assert(computeV)(equalTo(10))
-    } @@ exceptScala212,
+    },
     test("ZEnvironment is serializable") {
       val env = ZEnvironment(10)
       for {
         returnedEnv <- serializeAndBack(env)
         computeV     = returnedEnv.get[Int]
       } yield assert(computeV)(equalTo(10))
-    } @@ exceptScala212,
+    },
     test("FiberStatus is serializable") {
       val list = List("1", "2", "3")
       val io   = ZIO.succeed(list)

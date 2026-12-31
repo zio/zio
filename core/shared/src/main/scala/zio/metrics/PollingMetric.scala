@@ -166,26 +166,30 @@ object PollingMetric {
       type In   = Chunk[Any]
 
       def metric: Metric[Type, In, Chunk[Out]] =
-        new Metric[Type, In, Chunk[Out]] {
-          override val keyType: Type = Chunk[Any](())
-
-          override private[zio] val unsafe =
-            new UnsafeAPI {
-              override def update(in: In, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-                ins.zip(in).foreach { case (pollingmetric, input) =>
-                  pollingmetric.metric.unsafe.update(input.asInstanceOf[pollingmetric.In], extraTags)
-                }
-
-              override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Chunk[Out] =
-                ins.map(_.metric.unsafe.value(extraTags))
-
-              override def modify(in: In, extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
-                ins.zip(in).foreach { case (pollingmetric, input) =>
-                  pollingmetric.metric.unsafe.modify(input.asInstanceOf[pollingmetric.In], extraTags)
-                }
-            }
-        }
+        collectMetrics(ins.map(_.metric.asInstanceOf[Metric[Any, Any, Out]]))
 
       def poll(implicit trace: Trace): ZIO[R, E, In] = ZIO.foreach(ins)(_.poll)
+    }
+
+  private def collectMetrics[Out](
+    metrics: Chunk[Metric[Any, Any, Out]]
+  ): Metric[Chunk[Any], Chunk[Any], Chunk[Out]] =
+    new Metric[Chunk[Any], Chunk[Any], Chunk[Out]] {
+      val keyType: Chunk[Any] = Chunk[Any](())
+
+      override def tagged(extraTags: Set[MetricLabel]): Metric[Chunk[Any], Chunk[Any], Chunk[Out]] =
+        collectMetrics(metrics.map(_.tagged(extraTags)))
+
+      override private[zio] val unsafe: UnsafeAPI =
+        new UnsafeAPI {
+          override def update(in: Chunk[Any], extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+            metrics.zip(in).foreach { case (metric, input) => metric.unsafe.update(input, extraTags) }
+
+          override def value(extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Chunk[Out] =
+            metrics.map(_.unsafe.value(extraTags))
+
+          override def modify(in: Chunk[Any], extraTags: Set[MetricLabel])(implicit unsafe: Unsafe): Unit =
+            metrics.zip(in).foreach { case (metric, input) => metric.unsafe.modify(input, extraTags) }
+        }
     }
 }
