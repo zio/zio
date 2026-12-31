@@ -2048,10 +2048,38 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
           (in: Chunk[In]) =>
             ZChannel.unwrap(
               ZIO.suspendSucceed {
-                val outputChunk            = ChunkBuilder.make[Out](in.size)
-                val emit: Out => UIO[Unit] = (o: Out) => ZIO.succeed(outputChunk += o).unit
-                ZIO
-                  .foldLeft[Env, Err, State, In](in)(s)((s1, a) => f(s1, a).flatMap(sa => emit(sa._2) as sa._1))
+                val outputChunk = ChunkBuilder.make[Out](in.size)
+                val it          = in.chunkIterator
+
+                // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long
+                // run of them cannot overflow the stack. Any other effect ends the `while` loop:
+                // the rest of the chunk runs in its `flatMap`, which the fiber runs without
+                // growing the stack.
+                def loop(s0: State, start: Int): ZIO[Env, Err, State] = {
+                  var s1                         = s0
+                  var idx                        = start
+                  var next: ZIO[Env, Err, State] = null
+                  while (next eq null) {
+                    if (it.hasNextAt(idx)) {
+                      // Copied so that the closure below does not capture the `var`, which would box it.
+                      val i = idx
+                      f(s1, it.nextAt(i)) match {
+                        case Exit.Success(sa) =>
+                          outputChunk += sa._2
+                          s1 = sa._1
+                          idx = i + 1
+                        case effect =>
+                          next = effect.flatMap { sa =>
+                            outputChunk += sa._2
+                            loop(sa._1, i + 1)
+                          }
+                      }
+                    } else next = Exit.succeed(s1)
+                  }
+                  next
+                }
+
+                loop(s, 0)
                   .fold(
                     failure => {
                       val partialResult = outputChunk.result()
@@ -2151,12 +2179,15 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
               case l: Left[Err, ?]  => ZChannel.refailCause(Cause.fail(l.value))
             }
           } else {
+            // `error` is `NoValue` until a `Left`, because its value can be `null`.
             val builder: ChunkBuilder[Out] = ChunkBuilder.make[Out](size)
             val iterator                   = chunk.chunkIterator
             var index: Int                 = 0
-            var error: Err                 = null.asInstanceOf[Err]
+            var error: Err                 = NoValue.asInstanceOf[Err]
+            // Takes `error` as a parameter: reading the `var` from here would box it.
+            def isNoError(value: Any): Boolean = value.asInstanceOf[AnyRef] eq NoValue
 
-            while (index < size && error == null) {
+            while (index < size && isNoError(error)) {
               val in = iterator.nextAt(index)
               index += 1
               f(in) match {
@@ -2166,7 +2197,9 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             }
 
             val values = builder.result()
-            val next   = if (error == null) reader else ZChannel.refailCause(Cause.fail(error))
+            val next =
+              if (isNoError(error)) reader
+              else ZChannel.refailCause(Cause.fail(error))
             if (values.nonEmpty) ZChannel.write(values) *> next else next
           }
         },

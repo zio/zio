@@ -65,7 +65,7 @@ class GenBenchmarks {
   @Benchmark
   def hedgehogDoubles: List[Double] =
     hedgehog.Gen
-      .list(hedgehog.Gen.double(hedgehog.Range.constant(0.0, 1.0)), hedgehog.Range.constant(0, listSize))
+      .list(hedgehog.Gen.double(hedgehog.Range.constant(0.0, 1.0)), hedgehog.Range.singleton(listSize))
       .run(hedgehog.Size(0), hedgehog.core.Seed.fromTime())
       .value
       ._2
@@ -75,8 +75,8 @@ class GenBenchmarks {
   def hedgehogIntListsOfSizeN: List[List[Int]] =
     hedgehog.Gen
       .int(hedgehog.Range.constant(Int.MinValue, Int.MaxValue))
-      .list(hedgehog.Range.constant(0, elementSize))
-      .list(hedgehog.Range.constant(0, listSize))
+      .list(hedgehog.Range.singleton(elementSize))
+      .list(hedgehog.Range.singleton(listSize))
       .run(hedgehog.Size(0), hedgehog.core.Seed.fromTime())
       .value
       ._2
@@ -85,8 +85,8 @@ class GenBenchmarks {
   @Benchmark
   def hedgehogStringsOfSizeN: List[String] =
     hedgehog.Gen
-      .string(hedgehog.Gen.alpha, hedgehog.Range.constant(0, elementSize))
-      .list(hedgehog.Range.constant(0, listSize))
+      .string(hedgehog.Gen.alpha, hedgehog.Range.singleton(elementSize))
+      .list(hedgehog.Range.singleton(listSize))
       .run(hedgehog.Size(0), hedgehog.core.Seed.fromTime())
       .value
       ._2
@@ -94,14 +94,14 @@ class GenBenchmarks {
 
   @Benchmark
   def nyayaDoubles: List[Double] =
-    nyaya.gen.Gen.double.list.sample()
+    nyaya.gen.Gen.double.list(listSize).sample()
 
   @Benchmark
   def nyayaIntListsOfSizeN: List[List[Int]] =
-    nyaya.gen.Gen.int.list(0 to listSize).list(0 to elementSize).sample()
+    nyaya.gen.Gen.int.list(elementSize).list(listSize).sample()
 
   @Benchmark
   def nyayaStringsOfSizeN: List[String] =
-    nyaya.gen.Gen.string(0 to elementSize).list(0 to listSize).sample()
+    nyaya.gen.Gen.string(elementSize).list(listSize).sample()
 
 }

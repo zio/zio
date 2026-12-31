@@ -1,6 +1,7 @@
 package zio.stream
 
 import zio._
+import zio.internal.NoValue
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZChannel.unitFn2
 import zio.stream.internal.ChannelExecutor.ChannelState
@@ -1333,7 +1334,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
           new ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
             () => self,
             null,
-            executeCloseLastSubstream = ZIO.identityFn[URIO[Env, Any]]
+            downstream = null
           )
         )
       ) { (exec, exit: Exit[OutErr, OutDone]) =>
@@ -1445,7 +1446,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       val exec = new ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
         initialChannel = () => self,
         providedEnv = null,
-        executeCloseLastSubstream = ZIO.identityFn
+        downstream = null
       )
 
       val setFinalizer: ZIO[Env, Nothing, Unit] =
@@ -1503,7 +1504,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
       val exec = new ChannelExecutor[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone](
         initialChannel = () => self,
         providedEnv = null,
-        executeCloseLastSubstream = ZIO.identityFn[URIO[Env, Any]]
+        downstream = null
       )
 
       val setFinalizer: ZIO[Env, Nothing, Unit] =
@@ -2320,7 +2321,7 @@ object ZChannel {
         val mergeStrategy0 = mergeStrategy
         val outgoing       = Queue.unsafe.bounded[Result](bufferSize0, fiberId)(Unsafe)
         val cancelers      = Queue.unsafe.unbounded[Promise[Nothing, Unit]](fiberId)(Unsafe)
-        val lastDone       = new AtomicReference(null.asInstanceOf[OutDone])
+        val lastDone       = new AtomicReference[OutDone](NoValue.asInstanceOf[OutDone])
         val errorSignal    = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
         val permits        = Semaphore.unsafe.make(n0)(Unsafe)
 
@@ -2334,9 +2335,12 @@ object ZChannel {
               cause.failureOrCause match {
                 case Left(x: Right[OutErr, OutDone]) =>
                   ZIO.succeed {
-                    lastDone.updateAndGet {
-                      case null     => x.value
-                      case lastDone => f(lastDone, x.value)
+                    // `lastDone` is `NoValue` until an inner channel is done,
+                    // because a done value can be `null`.
+                    lastDone.updateAndGet { lastDone =>
+                      val isFirstDone = lastDone.asInstanceOf[AnyRef] eq NoValue
+                      if (isFirstDone) x.value
+                      else f(lastDone, x.value)
                     }
                   }
                 case Left(l: Left[OutErr, OutDone]) =>
@@ -2408,10 +2412,10 @@ object ZChannel {
                      case Left(x: Right[OutErr, OutDone]) =>
                        permits.withPermits(n0)(ZIO.unit).interruptible *>
                          ZIO.suspendSucceed {
-                           lastDone.get match {
-                             case null     => outgoing.offer(Result.Done(x.value))
-                             case lastDone => outgoing.offer(Result.Done(f(lastDone, x.value)))
-                           }
+                           val last          = lastDone.get
+                           val noInnerIsDone = last.asInstanceOf[AnyRef] eq NoValue
+                           if (noInnerIsDone) outgoing.offer(Result.Done(x.value))
+                           else outgoing.offer(Result.Done(f(last, x.value)))
                          }
                      case Left(l: Left[OutErr, OutDone]) => outgoing.offer(Result.Error(l.value))
                      case Right(cause)                   => outgoing.offer(Result.Fatal(cause))
