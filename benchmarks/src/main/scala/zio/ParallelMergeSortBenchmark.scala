@@ -51,7 +51,9 @@ class ParallelMergeSortBenchmark {
   @Benchmark
   def scalaCollectionSort(): Unit = {
     val sortOutput = sortInput.map(_.sorted)
-    sortInput.zip(sortOutput).foreach(verifySorted)
+    sortInput.zip(sortOutput).foreach { inOut =>
+      if (!isSorted(inOut._2)) throw new AssertionError(notSortedMessage(inOut))
+    }
   }
 
   private def benchMergeSort(runtime: Runtime[Any]): Unit =
@@ -64,14 +66,17 @@ class ParallelMergeSortBenchmark {
       }.getOrThrowFiberFailure()
     }
 
-  private def verifySorted(inOut: (Iterable[Int], Iterable[Int])): IO[AssertionError, Unit] = {
-    val sorted = inOut._2.toArray.sliding(2).forall {
+  private def verifySorted(inOut: (Iterable[Int], Iterable[Int])): IO[AssertionError, Unit] =
+    BenchmarkUtil.verify(isSorted(inOut._2))(notSortedMessage(inOut))
+
+  private def isSorted(is: Iterable[Int]): Boolean =
+    is.toArray.sliding(2).forall {
       case Array(i1, i2) => i1 <= i2
       case _             => true
     }
 
-    BenchmarkUtil.verify(sorted)(s"Not sorted: ${inOut._2} <-- ${inOut._1}")
-  }
+  private def notSortedMessage(inOut: (Iterable[Int], Iterable[Int])): String =
+    s"Not sorted: ${inOut._2} <-- ${inOut._1}"
 
   private def mergeSort(is: Iterable[Int]): UIO[Iterable[Int]] =
     for {

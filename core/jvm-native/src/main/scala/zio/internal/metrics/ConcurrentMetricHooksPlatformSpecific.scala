@@ -101,17 +101,17 @@ private[zio] class ConcurrentMetricHooksPlatformSpecific extends ConcurrentMetri
     }
 
     def getBuckets(): Chunk[(Double, Long)] = {
-      val builder   = ChunkBuilder.make[(Double, Long)]()
+      val buckets   = new Array[(Double, Long)](size)
       var i         = 0
       var cumulated = 0L
       while (i != size) {
         val boundary = boundaries(i)
         val value    = values.get(i)
         cumulated += value
-        builder += boundary -> cumulated
+        buckets(i) = (boundary, cumulated)
         i += 1
       }
-      builder.result()
+      Chunk.fromArray(buckets)
     }
 
     MetricHook(
@@ -147,7 +147,10 @@ private[zio] class ConcurrentMetricHooksPlatformSpecific extends ConcurrentMetri
 
     // Just before the Snapshot we filter out all values older than maxAge
     def snapshot(now: java.time.Instant): Chunk[(Double, Option[Double])] = {
-      val builder = ChunkBuilder.make[Double]()
+      // `head` counts the observations, so the buffer holds at most that many values. If more arrive during the loop,
+      // the array grows once, to `maxSize`.
+      var samples = new Array[Double](math.min(maxSize.toLong, head.get()).toInt)
+      var size    = 0
 
       // If the buffer is not full yet it contains valid items at the 0..last indices
       // and null values at the rest of the positions.
@@ -156,18 +159,21 @@ private[zio] class ConcurrentMetricHooksPlatformSpecific extends ConcurrentMetri
       // them by timestamp to get a valid view of a time window.
       // The order does not matter because it gets sorted before passing to calculateQuantiles.
 
-      for (idx <- 0 until maxSize) {
+      var idx = 0
+      while (idx < maxSize) {
         val item = values.get(idx)
-        if (item ne null) {
-          val (v, t) = item
-          val age    = Duration.fromInterval(t, now)
-          if (!age.isNegative && age.compareTo(maxAge) <= 0) {
-            builder += v
-          }
+        if ((item ne null) && isWithinMaxAge(item._2, now, maxAge)) {
+          if (size == samples.length) samples = java.util.Arrays.copyOf(samples, maxSize)
+          samples(size) = item._1
+          size += 1
         }
+        idx += 1
       }
 
-      zio.internal.metrics.calculateQuantiles(sortedQuantiles, builder.result().sorted(DoubleOrdering))
+      val sorted = if (size == samples.length) samples else java.util.Arrays.copyOf(samples, size)
+      java.util.Arrays.sort(sorted)
+
+      zio.internal.metrics.calculateQuantiles(sortedQuantiles, Chunk.fromArray(sorted))
     }
 
     // Assuming that the instant of observed values is continuously increasing

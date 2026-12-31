@@ -387,6 +387,14 @@
       "api": false
     },
     {
+      "name": "clickhouse4s",
+      "href": "/ecosystem/community/clickhouse4s",
+      "kind": "community",
+      "category": "data",
+      "description": "A ClickHouse client for Scala 3 with typed query parameters and streaming reads and inserts over native TCP or HTTP, with a ZIO module.",
+      "api": false
+    },
+    {
       "name": "Decrel",
       "href": "/ecosystem/community/decrel",
       "kind": "community",
@@ -408,6 +416,22 @@
       "kind": "community",
       "category": "data",
       "description": "An effect-agnostic MongoDB client and repository layer for Scala 3, on the official Java driver, with a ZIO module.",
+      "api": false
+    },
+    {
+      "name": "opensearch4s",
+      "href": "/ecosystem/community/opensearch4s",
+      "kind": "community",
+      "category": "data",
+      "description": "An OpenSearch client for Scala 3 with one typed definition for the mapping, queries and aggregations, with a ZIO module.",
+      "api": false
+    },
+    {
+      "name": "surreal4s",
+      "href": "/ecosystem/community/surreal4s",
+      "kind": "community",
+      "category": "data",
+      "description": "A SurrealDB 4.x client for Scala 3 with graph queries checked at compile time, live queries and transactions, with a ZIO module.",
       "api": false
     },
     {
@@ -512,6 +536,14 @@
       "kind": "community",
       "category": "di",
       "description": "A compile-time safe, transparent, and debuggable dependency injection framework for pure FP Scala.",
+      "api": false
+    },
+    {
+      "name": "errand4s",
+      "href": "/ecosystem/community/errand4s",
+      "kind": "community",
+      "category": "concurrency",
+      "description": "Durable jobs and a transactional outbox on MongoDB for Scala 3, with leases, retries and schedules, and a ZIO module.",
       "api": false
     },
     {

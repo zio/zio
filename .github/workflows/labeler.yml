@@ -1,0 +1,22 @@
+name: Label pull requests
+
+# `pull_request_target` gives the token write access on pull requests from forks too.
+# That is safe only while this workflow never checks out or runs code of the pull request.
+on:
+  pull_request_target:
+    branches:
+      - series/2.x
+
+permissions: {}
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@v7
+        with:
+          # Also removes a module label when the pull request no longer changes that module
+          sync-labels: true
