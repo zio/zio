@@ -16,13 +16,14 @@ on:
   repository_dispatch:
     types: [update-docs]
 
-# A repository_dispatch run (update-docs) has github.ref = the default branch, the same as a push to
-# series/2.x, so with a ref-only group a push cancelled a library's docs update mid-run. Give each
-# library's docs update its own group, and don't cancel the one in progress. GitHub still keeps at
-# most one run waiting per group: a newer dispatch for the same library replaces the waiting one.
+# Only pull requests cancel the run in progress. On series/2.x each merge used to cancel the run of the previous one,
+# so during a series of merges no run finished. Now a run finishes, and GitHub keeps at most one run waiting per group:
+# a newer push replaces the waiting one.
+# A repository_dispatch run (update-docs) has github.ref = the default branch, the same as a push to series/2.x, so
+# each library's docs update has its own group.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'repository_dispatch' && format('docs-{0}', github.event.client_payload.package_name) || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'repository_dispatch' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Decides whether a pull request changes anything besides the documentation. The Scala jobs below run only when it
