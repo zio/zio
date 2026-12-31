@@ -184,6 +184,47 @@ object RenderedOutputSpec extends ZIOBaseSpec {
       actual.map { case (name, rendered) =>
         test(name)(assertTrue(rendered == expected(name)))
       }: _*
-    )
+    ),
+    test("escape escapes a label that has only a pipe") {
+      assertTrue(IntelliJRenderer.escape("a|b") == "a||b")
+    },
+    test("escape escapes a label that has only an apostrophe") {
+      assertTrue(IntelliJRenderer.escape("it's") == "it|'s")
+    },
+    test("escape escapes a label that has only a line feed") {
+      assertTrue(IntelliJRenderer.escape("a\nb") == "a|nb")
+    },
+    test("escape escapes a label that has only a carriage return") {
+      assertTrue(IntelliJRenderer.escape("a\rb") == "a|rb")
+    },
+    test("escape escapes a label that has only an opening bracket") {
+      assertTrue(IntelliJRenderer.escape("a[b") == "a|[b")
+    },
+    test("escape escapes a label that has only a closing bracket") {
+      assertTrue(IntelliJRenderer.escape("a]b") == "a|]b")
+    },
+    test("a runtime failure with an assertion shows its own label, and all the labels in the summary") {
+      val event =
+        ExecutionEvent.RuntimeFailure(SuiteId(1), List("inner", "outer"), TestFailure.Assertion(failedAssertion), Nil)
+      val console = ConsoleRenderer.render(event, includeCause = true).mkString
+      val summary = ConsoleRenderer
+        .renderForSummary(ConsoleRenderer.renderEvent(event, includeCause = true), TestAnnotationRenderer.silent)
+        .mkString
+      assertTrue(
+        console.startsWith("    \u001b[31m- inner\u001b[0m\n"),
+        summary.startsWith("    \u001b[31m- outer - inner\u001b[0m\n")
+      )
+    },
+    test("a console renderer that overrides renderToStringLines changes the output and the summary") {
+      val event = testEvent(List("passes"), Right(TestSuccess.Succeeded()))
+      object Custom extends ConsoleRenderer {
+        override def renderToStringLines(message: Message): Seq[String] = Seq("custom line")
+      }
+      val console = Custom.render(event, includeCause = true).mkString
+      val summary = Custom
+        .renderForSummary(Custom.renderEvent(event, includeCause = true), TestAnnotationRenderer.silent)
+        .mkString
+      assertTrue(console == "custom line", summary == "custom line")
+    }
   )
 }

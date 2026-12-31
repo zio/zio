@@ -127,7 +127,7 @@ trait ConsoleRenderer extends TestRenderer {
           Message(result.streamingLines)
       }
 
-      renderToString(output)
+      renderToStringLines(output).mkString
     }
 
   private def renderOutput(output: List[ConsoleIO]): Message =
@@ -169,7 +169,7 @@ trait ConsoleRenderer extends TestRenderer {
           Message(result.streamingLines)
       }
 
-      renderToString(output)
+      renderToStringLines(output).mkString
     }
 
   private def renderFailure(
@@ -205,28 +205,14 @@ trait ConsoleRenderer extends TestRenderer {
   def renderToStringLines(message: Message): Seq[String] =
     message.lines.map { line =>
       val builder = new java.lang.StringBuilder
-      appendLine(builder, line)
+      var spaces  = line.offset * tabSize
+      while (spaces > 0) {
+        builder.append(' ')
+        spaces -= 1
+      }
+      line.optimized.fragments.foreach(fragment => builder.append(renderFragment(fragment)))
       builder.toString
     }
-
-  /**
-   * Renders all the lines of `message` into one string, with no separator
-   * between them; the same as `renderToStringLines(message).mkString`.
-   */
-  private def renderToString(message: Message): String = {
-    val builder = new java.lang.StringBuilder
-    message.lines.foreach(appendLine(builder, _))
-    builder.toString
-  }
-
-  private def appendLine(builder: java.lang.StringBuilder, line: Line): Unit = {
-    var spaces = line.offset * tabSize
-    while (spaces > 0) {
-      builder.append(' ')
-      spaces -= 1
-    }
-    line.optimized.fragments.foreach(fragment => builder.append(renderFragment(fragment)))
-  }
 
   private def renderFragment(f: Fragment): String =
     f.style match {
