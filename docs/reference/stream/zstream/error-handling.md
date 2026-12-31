@@ -98,7 +98,7 @@ val stream =
     .onError(_ => Console.printLine("Stream application closed! We are doing some cleanup jobs.").orDie)
 ```
 
-`ZStream#onError` runs the given effect with the failure's `Cause` and then fails the stream with that same cause, so the stream is not recovered. The effect runs when the stream fails, dies or interrupts itself, but not when the stream is interrupted from outside.
+`ZStream#onError` runs the given effect with the failure's `Cause` and then fails the stream with that same cause, so the stream is not recovered. The effect runs once when the stream fails, dies or is interrupted, and it can't be interrupted. Like the cleanup of `ZIO#onError`, it does not run for a failure of an operator applied to the result. It does not run either when such an operator ends the stream early, as `ZStream#take` and `ZStream#interruptWhen` do. Some operators, such as `ZStream#buffer` and `ZStream#zip`, run the stream on another fiber, and interrupt that fiber when the result ends or fails before the stream does. The effect then runs. To run an effect however the stream ends, use `ZStream#ensuring`.
 
 ## Retry a Failing Stream
 

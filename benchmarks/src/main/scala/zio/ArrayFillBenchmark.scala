@@ -31,7 +31,9 @@ class ArrayFillBenchmark {
     )
   }
 
+  // Not stack-safe: at this size it overflows the default thread stack.
   @Benchmark
+  @Fork(jvmArgsAppend = Array("-Xss16m"))
   def monoArrayFill(): Unit = {
     import reactor.core.publisher.Mono
 

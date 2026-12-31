@@ -25,5 +25,5 @@ class JCToolsQueue[A](desiredCapacity: Int) extends MutableConcurrentQueue[A] {
   override def isEmpty(): Boolean = jctools.isEmpty()
 
   override def isFull(): Boolean =
-    jctools.currentConsumerIndex() + jctools.capacity() - 1 == jctools.currentProducerIndex()
+    jctools.currentProducerIndex() - jctools.currentConsumerIndex() >= jctools.capacity()
 }
