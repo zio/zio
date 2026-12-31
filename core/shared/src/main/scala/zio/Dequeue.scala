@@ -68,6 +68,17 @@ sealed trait Dequeue[+A] extends Serializable {
    * Removes the oldest value in the queue. If the queue is empty, this will
    * return a computation that resumes when an item has been added to the queue.
    * The wait can be interrupted. Interrupted when the queue is shut down.
+   *
+   * An interruption that arrives just after an item was removed can discard
+   * that item. To handle every item that is removed, allow interruption only
+   * during the wait:
+   *
+   * {{{
+   * ZIO.uninterruptibleMask(restore => restore(queue.take).flatMap(handle))
+   * }}}
+   *
+   * `handle` is then uninterruptible. To add a timeout, apply it to this whole
+   * effect: `restore(queue.take).timeout(duration)` can discard an item.
    */
   def take(implicit trace: Trace): UIO[A]
 
@@ -105,6 +116,10 @@ sealed trait Dequeue[+A] extends Serializable {
    * Returns an empty `Chunk` right away when `max` is less than `min`.
    * Otherwise, when `min` is 0 or less, it does not wait and returns what
    * `takeUpTo(max)` returns.
+   *
+   * It removes elements while it waits for more. If it is interrupted during
+   * the wait, the elements that it has already removed are lost, even with the
+   * `ZIO.uninterruptibleMask` shown in `take`.
    */
   final def takeBetween(min: Int, max: Int)(implicit trace: Trace): UIO[Chunk[A]] = {
     def takeRemainder(min: Int, max: Int, acc: Chunk[A]): UIO[Chunk[A]] =
@@ -131,6 +146,10 @@ sealed trait Dequeue[+A] extends Serializable {
    * than the specified number of elements available, it suspends until they
    * become available. When `n` is 0 or less, it does not wait and returns what
    * `takeUpTo(n)` returns.
+   *
+   * It removes elements while it waits for more. If it is interrupted during
+   * the wait, the elements that it has already removed are lost, even with the
+   * `ZIO.uninterruptibleMask` shown in `take`.
    */
   final def takeN(n: Int)(implicit trace: Trace): UIO[Chunk[A]] =
     takeBetween(n, n)

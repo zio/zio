@@ -38,7 +38,12 @@ object QueueInterruptionSpec extends ZIOBaseSpec {
         exit  <- taker.await
         _     <- queue.offer("b")
         items <- queue.takeAll
-      } yield assertTrue(exit.isInterrupted, items == Chunk("b"))
+      } yield assertTrue(
+        exit.isInterrupted,
+        // `offer` interrupts the promise of the `take` as `FiberId.None`, which must not show in the result
+        !exit.causeOption.exists(_.interruptors.contains(FiberId.None)),
+        items == Chunk("b")
+      )
     }
   ) @@ TestAspect.timeout(10.seconds)
 
