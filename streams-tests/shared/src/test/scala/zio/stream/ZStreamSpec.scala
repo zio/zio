@@ -7533,7 +7533,7 @@ object ZStreamSpec extends ZIOBaseSpec {
                    } yield ()
                  }
             events <- log.get
-          } yield assertTrue(events == Chunk("begin", "rollback", "handled"))
+          } yield assertTrue(events == Chunk("begin", "handled", "rollback"))
         },
         test("unwrapScoped closes the scope with the failure of the stream when a later channel handles this failure") {
           for {
@@ -7566,7 +7566,7 @@ object ZStreamSpec extends ZIOBaseSpec {
                    } yield ()
                  }.ignore
             events <- log.get
-          } yield assertTrue(events == Chunk("begin", "commit", "ended"))
+          } yield assertTrue(events == Chunk("begin", "ended", "commit"))
         },
         test("unwrapScoped closes the scope at once when a later acquisition fails") {
           for {
@@ -7585,6 +7585,25 @@ object ZStreamSpec extends ZIOBaseSpec {
                  }
             events <- log.get
           } yield assertTrue(events == Chunk("begin", "rollback", "handled"))
+        },
+        test("unwrapScoped keeps the scope open for the elements that rechunk emits after the end of the stream") {
+          for {
+            open    <- Ref.make(false)
+            resource = ZIO.acquireRelease(open.set(true))(_ => open.set(false))
+            stream   = ZStream.unwrapScoped[Any](resource.as(ZStream(1, 2, 3).rechunk(1)))
+            seen    <- stream.rechunk(2).mapZIO(i => open.get.map(isOpen => (i, isOpen))).runCollect
+            after   <- open.get
+          } yield assertTrue(seen == Chunk((1, true), (2, true), (3, true)), !after)
+        },
+        test("unwrapScoped closes the scope after the scopes that later operators open") {
+          for {
+            log    <- Ref.make(Chunk.empty[String])
+            outer   = ZIO.acquireRelease(log.update(_ :+ "open outer"))(_ => log.update(_ :+ "close outer"))
+            inner   = ZIO.acquireRelease(log.update(_ :+ "open inner"))(_ => log.update(_ :+ "close inner"))
+            stream  = ZStream.unwrapScoped[Any](outer.as(ZStream(1))).map(_ + 1)
+            _      <- stream.flatMap(_ => ZStream.scoped(inner)).runDrain
+            events <- log.get
+          } yield assertTrue(events == Chunk("open outer", "open inner", "close inner", "close outer"))
         },
         test("unwrapScoped closes the scope once when the reader stops before the end") {
           for {
