@@ -501,6 +501,55 @@ object ZLayerSpec extends ZIOBaseSpec {
 
         firstHang(1).map { case (steps, hang) => assertTrue(steps > 0, hang.isEmpty) }
       },
+      test("a shared layer is released when a build that uses it twice is interrupted at any step") {
+        // Interrupts the build just before its run loop step `step`. The same fiber is the first and the second user of
+        // `shared`. Returns whether that step exists, and whether the resource of `shared` is released.
+        def build(step: Int): UIO[(Boolean, Boolean)] =
+          ZIO.suspendSucceed {
+            var building: Fiber.Runtime[Any, Any] = null
+            var steps                             = 0
+            var open                              = 0
+            val supervisor = new Supervisor[Unit] {
+              def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
+              def onStart[R, E, A](
+                environment: ZEnvironment[R],
+                effect: ZIO[R, E, A],
+                parent: Option[Fiber.Runtime[Any, Any]],
+                fiber: Fiber.Runtime[E, A]
+              )(implicit unsafe: Unsafe): Unit = ()
+              def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+              override def onEffect[E, A](fiber: Fiber.Runtime[E, A], effect: ZIO[_, _, _])(implicit
+                unsafe: Unsafe
+              ): Unit =
+                if (fiber eq building) {
+                  steps += 1
+                  if (steps == step) fiber.tellInterrupt(Cause.interrupt(FiberId.None))
+                }
+            }
+            val shared = ZLayer.scoped(ZIO.acquireRelease(ZIO.succeed(open += 1))(_ => ZIO.succeed(open -= 1)))
+            val layer  = shared >+> (shared >>> ZLayer(ZIO.serviceWith[Unit](_.toString)))
+            for {
+              fiber <- ZIO
+                         .withFiberRuntime[Any, Nothing, Any] { (fiber, _) =>
+                           building = fiber
+                           ZIO.scoped(layer.build)
+                         }
+                         .withRuntimeFlags(RuntimeFlags.enable(RuntimeFlag.OpSupervision))
+                         .fork
+                         .supervised(supervisor)
+              _ <- fiber.await
+            } yield (steps >= step, open == 0)
+          }
+
+        def firstLeak(step: Int): UIO[(Int, Option[Int])] =
+          build(step).flatMap {
+            case (_, false)    => ZIO.succeed((step, Some(step)))
+            case (true, _)     => firstLeak(step + 1)
+            case (false, true) => ZIO.succeed((step - 1, None))
+          }
+
+        firstLeak(1).map { case (steps, leak) => assertTrue(steps > 0, leak.isEmpty) }
+      },
       test("++ evaluates its right side once") {
         var evaluations = 0
         def right: ULayer[String] = {
