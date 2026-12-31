@@ -5640,8 +5640,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromZIO[R, E, A](fa: => ZIO[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
     new ZStream(
       ZChannel.unwrap(
-        fa.fold(
-          e => ZChannel.fail(e),
+        fa.foldCause(
+          cause => ZChannel.refailCause(cause),
           a => ZChannel.write(Chunk.single(a))
         )
       )
