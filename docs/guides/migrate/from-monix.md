@@ -35,6 +35,8 @@ What this guide covers:
 
 The patterns hit most often — entry point, effect constructors, error channel, resources, fibers, shared state, concurrent data structures and streaming — are demonstrated together in one runnable program in [Putting It Together](#putting-it-together). The remaining sections extend the reference to the rest of the Monix 3.x surface. The snippets are shortened versions of the programs in `zio-examples/migrate-from-monix/`; the full programs are embedded in [Running the Examples](#running-the-examples).
 
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
+
 ## The Problem
 
 Monix's `Task[A]` hardwires the error channel to `Throwable`. Every function that may fail looks identical in its signature regardless of whether it throws a domain error or a raw exception, so the compiler cannot enforce exhaustive error handling or catch mismatched error types. `Task.bracket` is the primary resource primitive: stacking two resources means nested bracket calls, interleaving acquisition and cleanup logic with business logic and making it difficult to add a third resource later without restructuring the chain. `Observable[A]` lives in a separate module (`monix-reactive`) with its own lifecycle rules, so combining streaming with bracketed effects requires careful threading of cancelation tokens that is easy to get wrong.

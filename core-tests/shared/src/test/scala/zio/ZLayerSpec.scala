@@ -275,6 +275,154 @@ object ZLayerSpec extends ZIOBaseSpec {
           (assert(actual)(contains(acquire2)) ==> assert(actual)(contains(release2))) &&
           (assert(actual)(contains(acquire3)) ==> assert(actual)(contains(release3)))
       } @@ zioTag(interruption) @@ exceptJS(nonFlaky),
+      suite("layers that only return a value")(
+        test("are combined and released without forking") {
+          val a = ZLayer.succeed(1)
+          val b = ZLayer.succeed("b")
+          val c = ZLayer.succeedEnvironment(ZEnvironment(true))
+          for {
+            values <- countForks(ZIO.environment[Int with String with Boolean].provideLayer(a ++ b ++ c))
+            some <- countForks(ZIO.environment[Int with String].provideSomeLayer[Int](ZLayer.environment[Int] ++ b))
+                      .provideEnvironment(ZEnvironment(1))
+            effects <-
+              countForks(
+                ZIO.environment[Int with String].provideLayer(ZLayer(ZIO.succeed(1)) ++ ZLayer(ZIO.succeed("b")))
+              )
+          } yield assertTrue(values == 0, some == 0, effects > 0)
+        },
+        test("are combined without forking when only the left layer returns a value") {
+          val layer = ZLayer.succeed(1) ++ ZLayer(ZIO.succeed("b"))
+          for {
+            forks <- countForks(ZIO.environment[Int with String].provideLayer(layer))
+          } yield assertTrue(forks == 0)
+        },
+        test("are combined without forking when only the right layer returns a value") {
+          val layer = ZLayer(ZIO.succeed("b")) ++ ZLayer.succeed(1)
+          for {
+            forks <- countForks(ZIO.environment[Int with String].provideLayer(layer))
+          } yield assertTrue(forks == 0)
+        },
+        test("are combined without forking when a layer returns its input") {
+          val layer = ZLayer.environment[Int] ++ ZLayer(ZIO.succeed("b"))
+          for {
+            forks <-
+              countForks(ZIO.environment[Int with String].provideLayer(layer).provideEnvironment(ZEnvironment(1)))
+          } yield assertTrue(forks == 0)
+        },
+        test("are built from left to right") {
+          ZIO.suspendSucceed {
+            var events = Vector.empty[String]
+            val left   = ZLayer.succeed { events :+= "left"; 1 }
+            val right  = ZLayer.succeed { events :+= "right"; "b" }
+            for {
+              _ <- ZIO.environment[Int with String].provideLayer(left ++ right)
+            } yield assertTrue(events == Vector("left", "right"))
+          }
+        },
+        test("are combined with a layer that acquires a resource") {
+          for {
+            ref <- Ref.make(Vector.empty[String])
+            resource =
+              ZLayer.scoped(ZIO.acquireRelease(ref.update(_ :+ "acquire").as("b"))(_ => ref.update(_ :+ "release")))
+            use      = ZIO.serviceWithZIO[Int](a => ZIO.serviceWithZIO[String](b => ref.update(_ :+ s"use $a $b")))
+            _       <- use.provideLayer(ZLayer.succeed(1) ++ resource)
+            _       <- use.provideLayer(resource ++ ZLayer.succeed(1))
+            log     <- ref.get
+            expected = Vector("acquire", "use 1 b", "release")
+          } yield assertTrue(log == expected ++ expected)
+        },
+        test("are evaluated once per build when they are shared") {
+          ZIO.suspendSucceed {
+            var evaluations = 0
+            val shared      = ZLayer.succeed { evaluations += 1; evaluations }
+            val left        = shared >>> ZLayer.fromFunction((n: Int) => s"left $n")
+            val right       = shared >>> ZLayer.fromFunction((n: Int) => n.toLong)
+            val use         = ZIO.environment[Int with String with Long]
+            for {
+              first  <- use.provideLayer(shared ++ left ++ right)
+              second <- use.provideLayer(shared ++ left ++ right)
+            } yield assertTrue(
+              first.get[Int] == 1,
+              first.get[String] == "left 1",
+              first.get[Long] == 1L,
+              second.get[Int] == 2,
+              evaluations == 2
+            )
+          }
+        },
+        test("are evaluated once when two fibers need them at the same time") {
+          ZIO.suspendSucceed {
+            val evaluations = new java.util.concurrent.atomic.AtomicInteger(0)
+            val shared      = ZLayer.succeed(evaluations.incrementAndGet())
+            val left        = shared >>> ZLayer(ZIO.serviceWithZIO[Int](n => ZIO.yieldNow.as(s"left $n")))
+            val right       = shared >>> ZLayer(ZIO.serviceWithZIO[Int](n => ZIO.yieldNow.as(n.toLong)))
+            for {
+              env <- ZIO.environment[String with Long].provideLayer(left ++ right)
+            } yield assertTrue(env.get[String] == "left 1", env.get[Long] == 1L, evaluations.get == 1)
+          }
+        } @@ nonFlaky,
+        test("are evaluated once when they are shared and throw") {
+          ZIO.suspendSucceed {
+            var evaluations = 0
+            val boom        = new RuntimeException("boom")
+            val shared      = ZLayer.succeed[Int] { evaluations += 1; throw boom }
+            for {
+              exit <- ZIO.service[Int].provideLayer(shared.catchAllCause(_ => shared)).exit
+            } yield assertTrue(exit == Exit.die(boom), evaluations == 1)
+          }
+        },
+        test("die when the value throws") {
+          val boom  = new RuntimeException("boom")
+          val layer = ZLayer.succeed[Int](throw boom) ++ ZLayer.succeed("b")
+          ZIO.environment[Int with String].provideLayer(layer).exit.map(assert(_)(dies(equalTo(boom))))
+        }
+      ),
+      test("a failed build of two layers combined with ++ releases what they acquired") {
+        for {
+          released <- Ref.make(false)
+          resource  = ZLayer.scoped(ZIO.acquireRelease(ZIO.succeed(1))(_ => released.set(true)))
+          failure   = ZLayer.succeed[String](throw new RuntimeException("boom"))
+          result   <- ZIO.scoped((resource ++ failure).build.exit *> released.get)
+        } yield assertTrue(result)
+      },
+      test("a failed build of two layers combined with <*> releases what they acquired") {
+        for {
+          released <- Ref.make(false)
+          resource  = ZLayer.scoped(ZIO.acquireRelease(ZIO.succeed(1))(_ => released.set(true)))
+          result   <- ZIO.scoped((resource <*> ZLayer.fail("boom")).build.exit *> released.get)
+        } yield assertTrue(result)
+      },
+      test("<*> evaluates its right side before it builds the left one") {
+        def right: ULayer[String] = throw new RuntimeException("boom")
+        for {
+          acquired <- Ref.make(false)
+          left      = ZLayer(acquired.set(true).as(1))
+          _        <- ZIO.scoped((left <*> right).build).exit
+          result   <- acquired.get
+        } yield assertTrue(!result)
+      },
+      test("++ evaluates its right side once") {
+        var evaluations = 0
+        def right: ULayer[String] = {
+          evaluations += 1
+          ZLayer(ZIO.succeed("b"))
+        }
+        val layer = ZLayer(ZIO.succeed(1)) ++ right
+        for {
+          env <- ZIO.environment[Int with String].provideLayer(layer)
+        } yield assertTrue(env.get[Int] == 1, env.get[String] == "b", evaluations == 1)
+      },
+      test("<*> evaluates its right side once") {
+        var evaluations = 0
+        def right: ULayer[String] = {
+          evaluations += 1
+          ZLayer(ZIO.succeed("b"))
+        }
+        val layer = ZLayer(ZIO.succeed(1)) <*> right
+        for {
+          env <- ZIO.environment[Int with String].provideLayer(layer)
+        } yield assertTrue(env.get[Int] == 1, env.get[String] == "b", evaluations == 1)
+      },
       test("layers can be acquired in parallel") {
         for {
           promise <- Promise.make[Nothing, Unit]
@@ -684,4 +832,23 @@ object ZLayerSpec extends ZIOBaseSpec {
         )
       }
     )
+
+  /**
+   * Returns the number of fibers that `zio` starts.
+   */
+  def countForks[R, E, A](zio: ZIO[R, E, A]): ZIO[R, E, Int] =
+    ZIO.suspendSucceed {
+      val started = new java.util.concurrent.atomic.AtomicInteger(0)
+      val supervisor = new Supervisor[Unit] {
+        def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
+        def onStart[R, E, A](
+          environment: ZEnvironment[R],
+          effect: ZIO[R, E, A],
+          parent: Option[Fiber.Runtime[Any, Any]],
+          fiber: Fiber.Runtime[E, A]
+        )(implicit unsafe: Unsafe): Unit = { started.incrementAndGet(); () }
+        def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+      }
+      zio.supervised(supervisor) *> ZIO.succeed(started.get)
+    }
 }
