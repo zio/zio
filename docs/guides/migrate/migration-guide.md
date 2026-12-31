@@ -7,7 +7,11 @@ title: "ZIO 2.x Migration Guide"
 import zio._
 ```
 
-In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you. 
+In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you.
+
+The guide starts with [Automatic Migration](#automatic-migration): five steps that apply the `Zio2Upgrade` Scalafix rule, which covers most of the changes. Do those first, in order. The sections after that are a reference, organized by the part of ZIO that changed, such as `ZIO`, `ZIO App`, `Fiber`, `ZLayer`, `ZIO Test` and `ZIO Streams`. When the compiler reports an error that the rule did not fix, find the part of ZIO that the error mentions and read its section. [Guidelines for Library Authors](#guidelines-for-library-authors) is only for maintainers of ZIO libraries.
+
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
 
 ## Automatic Migration
 

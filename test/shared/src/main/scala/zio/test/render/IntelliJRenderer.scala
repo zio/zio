@@ -32,13 +32,13 @@ trait IntelliJRenderer extends TestRenderer {
     event match {
       case SectionStart(labelsReversed, _, _) =>
         val depth = labelsReversed.length - 1
-        labelsReversed.reverse match {
+        labelsReversed match {
           case Nil => Seq.empty
-          case nonEmptyList =>
+          case label :: _ =>
             Seq(
               ExecutionResult.withoutSummarySpecificOutput(
                 ResultType.Suite,
-                label = nonEmptyList.last,
+                label = label,
                 Status.Started,
                 offset = depth,
                 annotations = Nil,
@@ -50,8 +50,8 @@ trait IntelliJRenderer extends TestRenderer {
 
       case _: TestStarted => Nil
 
-      case Test(labelsReversed, results, annotations, _, duration, _, _) =>
-        val labels       = labelsReversed.reverse
+      case testEvent: Test[_] =>
+        import testEvent.{annotations, duration, labels, test => results}
         val initialDepth = labels.length - 1
         val (streamingOutput, summaryOutput) =
           testCaseOutput(labels, results, includeCause, annotations)
@@ -85,17 +85,17 @@ trait IntelliJRenderer extends TestRenderer {
         }
       case SectionEnd(labelsReversed, _, _) =>
         val depth = labelsReversed.length - 1
-        labelsReversed.reverse match {
+        labelsReversed match {
           case Nil => Seq.empty
-          case nonEmptyList =>
+          case label :: _ =>
             Seq(
               ExecutionResult.withoutSummarySpecificOutput(
                 ResultType.Suite,
-                label = nonEmptyList.last,
+                label = label,
                 Status.Passed,
                 offset = depth,
                 List(TestAnnotationMap.empty),
-                lines = List(fr(nonEmptyList.last).toLine),
+                lines = List(fr(label).toLine),
                 duration = None
               )
             )

@@ -22,7 +22,7 @@ private[this] class OneElementQueueSeqBenchmark {
 
   @Setup(Level.Trial)
   def createQ(): Unit = {
-    oneElQ = new OneElementConcurrentQueue()
+    oneElQ = OneElementConcurrentQueue(addMetrics = false)
     pow2RB = RingBufferPow2(2)
   }
 
