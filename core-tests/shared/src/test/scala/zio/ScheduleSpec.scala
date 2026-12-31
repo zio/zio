@@ -242,6 +242,20 @@ object ScheduleSpec extends ZIOBaseSpec {
           equalTo(Chunk(0, 1, 2, 3, 4).map(i => (i * 100).millis))
         )
       },
+      test("the size of an interval that does not end is infinite") {
+        val now = OffsetDateTime.parse("2026-01-01T00:00:00Z")
+        assertTrue(
+          Schedule.Interval.after(now).size == Duration.Infinity,
+          Schedule.Interval(now, now.plusSeconds(5)).size == 5.seconds
+        )
+      },
+      test("a set that holds only an empty interval is empty") {
+        assertTrue(
+          !Schedule.Intervals(Schedule.Interval.empty).nonEmpty,
+          !Schedule.Intervals.empty.nonEmpty,
+          intervals((1, 2)).nonEmpty
+        )
+      },
       test("modified linear delay") {
         assertZIO(
           run(Schedule.linear(100.millis).modifyDelayZIO { case (_, d) => ZIO.succeed(d * 2) } >>> Schedule.elapsed)(

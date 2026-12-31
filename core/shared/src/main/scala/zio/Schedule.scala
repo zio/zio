@@ -1835,12 +1835,16 @@ object Schedule {
       !isEmpty
 
     /**
-     * Returns the time from `start` to `end`. Throws a
-     * `java.lang.ArithmeticException` when the interval is too long to count
-     * in nanoseconds as a `Long` (about 292 years), for example an interval
-     * created with `Interval.after`, which ends at `OffsetDateTime.MAX`.
+     * Returns the time from `start` to `end`, or `Duration.Infinity` when the
+     * interval is too long to count in nanoseconds as a `Long` (about 292
+     * years), for example an interval created with `Interval.after`, which ends
+     * at `OffsetDateTime.MAX`.
      */
-    final def size: Duration = Duration.fromNanos(java.time.Duration.between(start, end).toNanos)
+    final def size: Duration = {
+      val duration = Duration.fromInterval(start, end)
+      if (duration.compareTo(Duration.Infinity) >= 0) Duration.Infinity
+      else duration
+    }
   }
 
   /**
@@ -1983,11 +1987,10 @@ object Schedule {
       self.start.isBefore(that.start)
 
     /**
-      * Whether this set holds at least one interval. A set that holds only an
-      * empty interval, such as `Intervals(Interval.empty)`, is non-empty.
+      * Whether this set holds at least one interval that is not empty.
       */
     def nonEmpty: Boolean =
-      !intervals.isEmpty
+      intervals.exists(_.nonEmpty)
 
     /**
      * The set of intervals that starts last.
