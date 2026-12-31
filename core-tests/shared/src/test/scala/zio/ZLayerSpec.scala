@@ -526,8 +526,8 @@ object ZLayerSpec extends ZIOBaseSpec {
                   if (steps == step) fiber.tellInterrupt(Cause.interrupt(FiberId.None))
                 }
             }
-            val shared = ZLayer.scoped(ZIO.acquireRelease(ZIO.succeed(open += 1))(_ => ZIO.succeed(open -= 1)))
-            val layer  = shared >+> (shared >>> ZLayer(ZIO.serviceWith[Unit](_.toString)))
+            val shared = ZLayer.scoped(ZIO.acquireRelease(ZIO.succeed { open += 1; open })(_ => ZIO.succeed(open -= 1)))
+            val layer  = shared >+> (shared >>> ZLayer(ZIO.serviceWith[Int](_.toString)))
             for {
               fiber <- ZIO
                          .withFiberRuntime[Any, Nothing, Any] { (fiber, _) =>
