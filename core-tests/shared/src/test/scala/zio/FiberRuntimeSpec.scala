@@ -193,6 +193,24 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
         for {
           exit <- ZIO.whileLoop(throw error)(Exit.unit)(_ => ()).exit
         } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `whileLoop` as its body") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.whileLoop(true)(throw error)((_: Unit) => ()).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `whileLoop` to process a result") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.whileLoop(true)(ZIO.yieldNow)(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `catchAll`") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.fail("failure").catchAll(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
       }
     ),
     suite("async")(
