@@ -1494,7 +1494,7 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
           }
 
           if (runtimeMetricsEnabled) {
-            val filteredCause = cause.filter(FiberRuntime.hasTraceOf(fiberId))
+            val filteredCause = cause.filter(FiberRuntime.isFailureOf(fiberId))
             if (!filteredCause.isEmpty) {
               val tags = getFiberRef(FiberRef.currentTags)
               Metric.runtime.fiberFailures.unsafe.update(1, tags)(Unsafe)
@@ -1743,28 +1743,18 @@ object FiberRuntime {
   private[zio] val catastrophicFailure: AtomicBoolean = new AtomicBoolean(false)
 
   /**
-   * Whether a `Fail`, `Die` or `Interrupt` node of a cause has a trace of the
-   * fiber `fiberId`. Stops at the first such node, and allocates nothing when
-   * the cause is a single node.
+   * A predicate for `Cause#filter` that keeps the failures, defects and
+   * interruptions raised by the fiber `fiberId`. `filter` only asks about a
+   * composite cause when it kept what is inside, so the answer is then always
+   * `true`.
    */
-  private def hasTraceOf(fiberId: FiberId.Runtime)(cause: Cause[Any]): Boolean = {
-    @tailrec
-    def loop(cause: Cause[Any], stack: List[Cause[Any]]): Boolean =
-      cause match {
-        case Cause.Fail(_, trace) if trace.fiberId eq fiberId      => true
-        case Cause.Die(_, trace) if trace.fiberId eq fiberId       => true
-        case Cause.Interrupt(_, trace) if trace.fiberId eq fiberId => true
-        case Cause.Then(left, right)                               => loop(left, right :: stack)
-        case Cause.Both(left, right)                               => loop(left, right :: stack)
-        case Cause.Stackless(inner, _)                             => loop(inner, stack)
-        case _ =>
-          stack match {
-            case next :: rest => loop(next, rest)
-            case Nil          => false
-          }
-      }
-    loop(cause, Nil)
-  }
+  private def isFailureOf(fiberId: FiberId.Runtime)(cause: Cause[Any]): Boolean =
+    cause match {
+      case Cause.Fail(_, trace)      => trace.fiberId eq fiberId
+      case Cause.Die(_, trace)       => trace.fiberId eq fiberId
+      case Cause.Interrupt(_, trace) => trace.fiberId eq fiberId
+      case _                         => true
+    }
 
   private val fiberFailureTracker: Cause.Folder[Set[MetricLabel], Any, Unit] =
     new Cause.Folder[Set[MetricLabel], Any, Unit] {
