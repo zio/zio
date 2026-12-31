@@ -94,6 +94,17 @@ object ZPipelineSpec extends ZIOBaseSpec {
         test("\\r\\n on the boundary") {
           testSplitLines(Seq(Chunk("abc\r", "\nabc")))
         },
+        test("keeps a carriage return at the end of the stream") {
+          for {
+            ended  <- ZStream("a\nb\r").via(ZPipeline.splitLines).runCollect
+            alone  <- ZStream("\r").via(ZPipeline.splitLines).runCollect
+            failed <- (ZStream("b\r") ++ ZStream.fail("boom")).via(ZPipeline.splitLines).either.runCollect
+          } yield assertTrue(
+            ended == Chunk("a", "b\r"),
+            alone == Chunk("\r"),
+            failed == Chunk(Right("b\r"), Left("boom"))
+          )
+        },
         test("issue #6360") {
           ZStream.fromChunk(Chunk("AAAAABBBB#\r\r\r\n", "test")).via(ZPipeline.splitLines).runCollect.map { res =>
             assertTrue(res == Chunk("AAAAABBBB#\r\r", "test"))

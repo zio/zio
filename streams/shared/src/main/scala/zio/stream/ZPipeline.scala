@@ -2557,18 +2557,29 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
         chunkBuilder.result()
       }
 
+      // The last line, without a newline after it. A `\r` that was held back
+      // because a `\n` could follow it belongs to that line.
+      def leftover(): String = {
+        if (midCRLF) stringBuilder += '\r'
+        stringBuilder.result()
+      }
+
       lazy val loop: ZChannel[Any, ZNothing, Chunk[String], Any, Nothing, Chunk[String], Any] =
         ZChannel.readWithCause(
           in => {
             val out = splitLinesChunk(in)
             if (out.isEmpty) loop else ZChannel.write(out) *> loop
           },
-          err =>
-            if (stringBuilder.isEmpty) ZChannel.refailCause(err)
-            else ZChannel.write(Chunk.single(stringBuilder.result)) *> ZChannel.refailCause(err),
-          done =>
-            if (stringBuilder.isEmpty) ZChannel.succeed(done)
-            else ZChannel.write(Chunk.single(stringBuilder.result)) *> ZChannel.succeed(done)
+          err => {
+            val last = leftover()
+            if (last.isEmpty) ZChannel.refailCause(err)
+            else ZChannel.write(Chunk.single(last)) *> ZChannel.refailCause(err)
+          },
+          done => {
+            val last = leftover()
+            if (last.isEmpty) ZChannel.succeed(done)
+            else ZChannel.write(Chunk.single(last)) *> ZChannel.succeed(done)
+          }
         )
 
       new ZPipeline(loop)
