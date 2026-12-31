@@ -6377,6 +6377,10 @@ object ZStreamSpec extends ZIOBaseSpec {
               )
             )
           },
+          test("handles a stream that starts with an empty chunk") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk.empty, Chunk(1, 2)))
+            assertZIO(stream.zipWithNext.runCollect)(equalTo(Chunk((1, Some(2)), (2, None))))
+          },
           test("does not emit the last element when the stream fails") {
             assertZIO(
               (ZStream(1, 2) ++ ZStream.fail("boom")).zipWithNext.catchAllCause(_ => ZStream.empty).runCollect
@@ -6446,6 +6450,12 @@ object ZStreamSpec extends ZIOBaseSpec {
                   Chunk((Some(2), 3, None))
                 )
               )
+            )
+          },
+          test("handles a stream that starts with an empty chunk") {
+            val stream = ZStream.fromChannel(ZChannel.writeAll(Chunk.empty, Chunk(1, 2)))
+            assertZIO(stream.zipWithPreviousAndNext.runCollect)(
+              equalTo(Chunk((None, 1, Some(2)), (Some(1), 2, None)))
             )
           },
           test("does not emit the last element when the stream fails") {
