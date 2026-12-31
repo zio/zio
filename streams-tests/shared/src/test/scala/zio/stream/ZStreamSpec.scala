@@ -3716,7 +3716,7 @@ object ZStreamSpec extends ZIOBaseSpec {
               failure = interruptSelf *> ZIO.refailCause(Cause.fail(42) && Cause.interrupt(FiberId.None))
               _      <- stream.mapZIO(_ => failure).runDrain.uninterruptible.exit
               result <- causes.get
-            } yield assertTrue(result.map(_.isInterruptedOnly) == Chunk(true))
+            } yield assertTrue(result == Chunk(Cause.interrupt(FiberId.None)))
           } @@ zioTag(interruption),
           test("doesn't run the cleanup when the stream succeeds") {
             for {
