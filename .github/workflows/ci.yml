@@ -73,8 +73,6 @@ jobs:
     steps:
     - name: Checkout current branch
       uses: actions/checkout@v7.0.1
-      with:
-        ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
     - name: Setup Java
       uses: actions/setup-java@v6.3.0
       with:
@@ -103,7 +101,6 @@ jobs:
       - name: Checkout current branch
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
           fetch-depth: 0
       - name: Setup Java
         uses: actions/setup-java@v6.3.0
@@ -135,8 +132,6 @@ jobs:
     steps:
       - name: Checkout Current Branch
         uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
       # sbt-dynver computes the docs' VERSION with `git describe`, so mdoc needs the history and tags of this commit.
       # `fetch-depth: 0` also downloads every branch, including the whole gh-pages history (about 4 minutes); fetch
       # only this commit's history and the tags, as site.yml does.
@@ -229,8 +224,6 @@ jobs:
     steps:
     - name: Checkout current branch
       uses: actions/checkout@v7.0.1
-      with:
-        ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
     - name: Setup Java
       uses: actions/setup-java@v6.3.0
       with:
@@ -307,8 +300,6 @@ jobs:
     steps:
       - name: Checkout current branch
         uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
       - name: Setup Java
         uses: actions/setup-java@v6.3.0
         with:
@@ -349,8 +340,6 @@ jobs:
     steps:
       - name: Checkout current branch
         uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.ref }}
       - name: Install Boehm GC
         if: ${{ startsWith(matrix.platform, 'Native') }}
         run: sudo apt-get update && sudo apt-get install -y libgc-dev
