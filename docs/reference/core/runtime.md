@@ -109,6 +109,10 @@ object MainApp extends scala.App {
 }
 ```
 
+:::caution
+Do not run an effect in a `val` of an `object`. The JVM holds a lock on the object until all its fields are initialized. If the effect runs a function that is defined in the same object on another thread, that thread waits for the lock, while the thread that holds it waits for the effect, and the program hangs. Whether it happens depends on the effect and on the Scala version. Use a `lazy val` or a `def`, or better, make the value a part of the program with `flatMap` or a layer.
+:::
+
 ## Top-level and Locally Scoped Runtimes
 
 In ZIO, we have two types of runtimes:
