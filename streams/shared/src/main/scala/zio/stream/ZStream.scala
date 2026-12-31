@@ -4197,7 +4197,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   /**
    * Converts this stream of bytes into a `java.io.InputStream` wrapped in a
    * scoped [[ZIO]]. The returned input stream will only be valid within the
-   * scope.
+   * scope. When this stream fails, reading from the input stream throws the
+   * error.
    */
   def toInputStream(implicit
     ev0: E <:< Throwable,
@@ -5233,6 +5234,10 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * Creates a stream from a `java.io.InputStream`, reading at most `chunkSize`
    * bytes per chunk. The stream ends when the input stream returns end of
    * input, and it does not close the input stream.
+   *
+   * The stream fails with the `IOException`s that the input stream throws. Any
+   * other exception is a defect, for example a `RuntimeException` that a stream
+   * failed with before it was converted by [[ZStream!.toInputStream]].
    */
   def fromInputStream(
     is: => InputStream,
