@@ -22,8 +22,7 @@ import zio.metrics.Metrics
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.io.IOException
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import java.util.function.IntFunction
 import scala.annotation.implicitNotFound
 import scala.collection.mutable.ListBuffer
@@ -7583,15 +7582,15 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       foreachParUnboundedDiscard(as, size)(f)
     else
       ZIO.suspendSucceed {
-        import scala.jdk.CollectionConverters._
-
-        val queue = new ConcurrentLinkedQueue[A](as.asJavaCollection)
+        val elements = Chunk.fromIterable(as)
+        val next     = new AtomicInteger(0)
 
         lazy val worker: ZIO[R, E, Unit] =
-          ZIO.suspendSucceed(queue.poll() match {
-            case null => Exit.unit
-            case a    => f(a) *> worker
-          })
+          ZIO.suspendSucceed {
+            val i = next.getAndIncrement()
+            if (i < elements.length) f(elements(i)) *> worker
+            else Exit.unit
+          }
 
         val workers = ZIO.replicate(parallelism)(worker)
         ZIO.collectAllParUnboundedDiscard(workers, parallelism)
