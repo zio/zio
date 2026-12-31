@@ -87,20 +87,61 @@ object ConsoleSpec extends ZIOBaseSpec {
           _      <- printLine("Input")
         } yield assert(output)(isEmpty)
       } @@ exceptJS(nonFlaky),
-      test("evaluates a printed value once, and once more to echo it in debug mode") {
+      test("print evaluates its value once in silent mode, as it doesn't echo it") {
         val evaluations = new AtomicInteger(0)
-        def value: String = {
-          evaluations.incrementAndGet()
-          ""
-        }
         for {
-          _      <- TestConsole.silent(print(value) *> printError(value))
-          silent <- ZIO.succeed(evaluations.getAndSet(0))
-          _      <- TestConsole.debug(print(value) *> printError(value))
-          debug  <- ZIO.succeed(evaluations.get)
-          output <- TestConsole.output
-          errors <- TestConsole.outputErr
-        } yield assertTrue(silent == 2, debug == 4, output == Vector("", ""), errors == Vector("", ""))
+          _     <- TestConsole.silent(print { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 1)
+      },
+      test("print evaluates its value twice in debug mode, as it echoes it") {
+        val evaluations = new AtomicInteger(0)
+        for {
+          _     <- TestConsole.debug(print { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 2)
+      },
+      test("printError evaluates its value once in silent mode, as it doesn't echo it") {
+        val evaluations = new AtomicInteger(0)
+        for {
+          _     <- TestConsole.silent(printError { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 1)
+      },
+      test("printError evaluates its value twice in debug mode, as it echoes it") {
+        val evaluations = new AtomicInteger(0)
+        for {
+          _     <- TestConsole.debug(printError { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 2)
+      },
+      test("printLine evaluates its value twice in silent mode, as it doesn't echo it") {
+        val evaluations = new AtomicInteger(0)
+        for {
+          _     <- TestConsole.silent(printLine { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 2)
+      },
+      test("printLine evaluates its value three times in debug mode, as it echoes it") {
+        val evaluations = new AtomicInteger(0)
+        for {
+          _     <- TestConsole.debug(printLine { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 3)
+      },
+      test("printLineError evaluates its value once in silent mode, as it doesn't echo it") {
+        val evaluations = new AtomicInteger(0)
+        for {
+          _     <- TestConsole.silent(printLineError { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 1)
+      },
+      test("printLineError evaluates its value twice in debug mode, as it echoes it") {
+        val evaluations = new AtomicInteger(0)
+        for {
+          _     <- TestConsole.debug(printLineError { evaluations.incrementAndGet(); "" })
+          count <- ZIO.succeed(evaluations.get)
+        } yield assertTrue(count == 2)
       }
     ) @@ silent
 }
