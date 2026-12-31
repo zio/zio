@@ -1583,8 +1583,7 @@ object Schedule {
    *
    * It outputs the number of earlier recurrences: 0, 1, 2, and so on. The
    * windows count from the first step, which comes after the first run of the
-   * effect. With `Duration.Zero`, the second step dies with a
-   * `java.lang.ArithmeticException`.
+   * effect. With `Duration.Zero`, it recurs without delay.
    */
   def windowed(interval: Duration): Schedule.WithState[(Option[Long], Long), Any, Any, Long] =
     new Schedule.Internal[Any, Any, Long] {
@@ -1601,10 +1600,12 @@ object Schedule {
               n,
               Decision.Continue(
                 Interval.after(
-                  now.plus(
-                    nanos - (Duration.fromInterval(Instant.EPOCH, now.toInstant).toNanos - startNanos) % nanos,
-                    java.time.temporal.ChronoUnit.NANOS
-                  )
+                  if (nanos == 0L) now
+                  else
+                    now.plus(
+                      nanos - (Duration.fromInterval(Instant.EPOCH, now.toInstant).toNanos - startNanos) % nanos,
+                      java.time.temporal.ChronoUnit.NANOS
+                    )
                 )
               )
             )

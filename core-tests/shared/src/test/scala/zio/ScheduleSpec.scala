@@ -242,6 +242,11 @@ object ScheduleSpec extends ZIOBaseSpec {
           equalTo(Chunk(0, 1, 2, 3, 4).map(i => (i * 100).millis))
         )
       },
+      test("windowed with 0 delay") {
+        assertZIO(run(Schedule.windowed(Duration.Zero) >>> Schedule.elapsed)(List.fill(5)(())))(
+          equalTo(Chunk.fill(5)(Duration.Zero))
+        )
+      },
       test("modified linear delay") {
         assertZIO(
           run(Schedule.linear(100.millis).modifyDelayZIO { case (_, d) => ZIO.succeed(d * 2) } >>> Schedule.elapsed)(
