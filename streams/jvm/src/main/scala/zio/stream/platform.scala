@@ -18,6 +18,7 @@ package zio.stream
 
 import zio._
 import zio.stream.compression.{CompressionException, CompressionLevel, CompressionStrategy, FlushMode}
+import zio.stream.internal.Size
 
 import java.io.{
   CharArrayReader,
@@ -339,22 +340,24 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
       ZStream
         .acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(chan => ZIO.succeed(chan.close()))
         .flatMap { channel =>
-          ZStream.fromZIO(ZIO.succeed(ByteBuffer.allocate(chunkSize))).flatMap { reusableBuffer =>
-            ZStream.repeatZIOChunkOption(
-              for {
-                bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
-                _         <- Exit.failNone.whenDiscard(bytesRead == -1)
-                chunk <- ZIO.succeed {
-                           reusableBuffer.flip()
-                           val chunk = Chunk.fromByteBuffer(reusableBuffer)
-                           // `fromByteBuffer` restores the position but not the limit, which `flip` set to the
-                           // bytes just read: without `clear`, every later read would stop at that size.
-                           reusableBuffer.clear()
-                           chunk
-                         }
-              } yield chunk
-            )
-          }
+          ZStream
+            .fromZIO(ZIO.succeed(ByteBuffer.allocate(Size.atLeastOne("fromPath", "chunkSize", chunkSize))))
+            .flatMap { reusableBuffer =>
+              ZStream.repeatZIOChunkOption(
+                for {
+                  bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
+                  _         <- Exit.failNone.whenDiscard(bytesRead == -1)
+                  chunk <- ZIO.succeed {
+                             reusableBuffer.flip()
+                             val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                             // `fromByteBuffer` restores the position but not the limit, which `flip` set to the
+                             // bytes just read: without `clear`, every later read would stop at that size.
+                             reusableBuffer.clear()
+                             chunk
+                           }
+                } yield chunk
+              )
+            }
         }
     }
 
@@ -397,7 +400,7 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   ): ZStream[Any, IOException, Char] =
     ZStream.suspend {
       val reader0    = reader
-      val chunkSize0 = chunkSize
+      val chunkSize0 = Size.atLeastOne("fromReader", "chunkSize", chunkSize)
 
       // Each read fills a new buffer: the chunk it emits wraps it without copying.
       // An `IOException` fails the stream, and anything else thrown here makes it
@@ -1079,11 +1082,14 @@ private[stream] trait ZPipelinePlatformSpecificConstructors {
     bufferSize: => Int = 64 * 1024
   )(implicit trace: Trace): ZPipeline[Any, CompressionException, Byte, Byte] = {
     val GZIP_PREFIX: Chunk[Byte] = Chunk(0x1f.toByte, 0x8b.toByte)
-    ZPipeline.branchAfter[Any, CompressionException, Byte, Byte](2) { chunk =>
-      if (chunk == GZIP_PREFIX) {
-        ZPipeline.prepend(chunk) >>> ZPipeline.gunzip(bufferSize)
-      } else {
-        ZPipeline.prepend(chunk)
+    ZPipeline.suspend {
+      val bufferSize0 = Size.atLeastOne("gunzipAuto", "bufferSize", bufferSize)
+      ZPipeline.branchAfter[Any, CompressionException, Byte, Byte](2) { chunk =>
+        if (chunk == GZIP_PREFIX) {
+          ZPipeline.prepend(chunk) >>> ZPipeline.gunzip(bufferSize0)
+        } else {
+          ZPipeline.prepend(chunk)
+        }
       }
     }
   }

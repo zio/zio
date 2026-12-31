@@ -17,7 +17,7 @@
 package zio
 
 import zio.internal.FiberScope
-import zio.metrics.MetricLabel
+import zio.metrics.{MetricKey, MetricLabel}
 import zio.metrics.Metrics
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
@@ -1599,9 +1599,13 @@ sealed trait ZIO[-R, +E, +A]
   /**
    * Returns an effect that races this effect with all the specified effects,
    * yielding the value of the first effect to succeed with a value. The losers
-   * are interrupted one after another in a background fiber, and the result is
-   * returned without waiting for them to finish. If every effect fails, the
-   * returned effect fails with the cause of the last one to fail.
+   * are interrupted. If every effect fails, the returned effect fails with the
+   * cause of the last one to fail.
+   *
+   * WARNING: The race will safely interrupt the losers, but will not resume
+   * until all of them have been cleanly terminated. If early return is desired,
+   * then call `disconnect` on this effect and on each of the others: their
+   * interruption is then performed in the background.
    */
   final def raceAll[R1 <: R, E1 >: E, A1 >: A](
     ios0: => Iterable[ZIO[R1, E1, A1]]
@@ -1609,20 +1613,13 @@ sealed trait ZIO[-R, +E, +A]
     val ios = ios0
 
     def arbiter[E1, A1](
-      fibers: List[Fiber[E1, A1]],
       winner: Fiber[E1, A1],
       promise: Promise[E1, (A1, Fiber[E1, A1])],
       fails: Ref[Int]
     )(res: Exit[E1, A1]): URIO[R1, Any] =
       res.foldExitZIO[R1, Nothing, Unit](
         e => ZIO.flatten(fails.modify((c: Int) => (if (c == 0) promise.failCause(e).unit else Exit.unit) -> (c - 1))),
-        a =>
-          promise
-            .succeed(a -> winner)
-            .flatMap(set =>
-              if (set) fibers.foldLeft(ZIO.unit)((io, f) => if (f eq winner) io else io <* f.interrupt)
-              else ZIO.unit
-            )
+        a => promise.succeed(a -> winner).unit
       )
 
     for {
@@ -1632,13 +1629,17 @@ sealed trait ZIO[-R, +E, +A]
              for {
                fs <- ZIO.foreach(self :: ios.toList)(io => graft.applyOnExit(ZIO.interruptible(io)).fork)
                _ <- fs.foldLeft[ZIO[R1, E1, Any]](ZIO.unit) { case (io, f) =>
-                      io *> f.await.flatMap(arbiter(fs, f, done, fails)).fork
+                      io *> f.await.flatMap(arbiter(f, done, fails)).fork
                     }
 
-               inheritAll = { (res: (A1, Fiber[E1, A1])) => res._2.inheritAll.as(res._1) }
-
-               c <- restore(done.await.flatMap(inheritAll))
+               c <- restore(done.await)
                       .onInterrupt(fs.foldLeft(ZIO.unit)((io, f) => io <* f.interrupt))
+                      .flatMap { case (a, winner) =>
+                        // Only the wait is interruptible: every loser gets the signal, whatever happens to the caller.
+                        // The winner has ended, so neither step changes anything for it.
+                        ZIO.foreachDiscard(fs)(_.interruptFork) *>
+                          restore(winner.inheritAll *> ZIO.foreachDiscard(fs)(_.await)).as(a)
+                      }
              } yield c
            }
     } yield c
@@ -2477,6 +2478,9 @@ sealed trait ZIO[-R, +E, +A]
    * If the timeout elapses without producing a value, the running effect will
    * be safely interrupted.
    *
+   * A zero or negative duration has already elapsed, so the result is always
+   * `None`, and the effect only runs in an uninterruptible region.
+   *
    * WARNING: The effect returned by this method will not itself return until
    * the underlying effect is actually interrupted. This leads to more
    * predictable resource utilization. If early return is desired, then instead
@@ -2514,6 +2518,9 @@ sealed trait ZIO[-R, +E, +A]
    *
    * If the timeout elapses without producing a value, the running effect will
    * be safely interrupted
+   *
+   * A zero or negative duration has already elapsed, as explained in
+   * [[timeout]].
    *
    * {{{
    * ZIO.succeed(1).timeoutTo(None)(Some(_))(1.second)
@@ -3883,8 +3890,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
    */
   def foreach[R, E, A, B, Collection[+Element] <: Iterable[Element]](in: Collection[A])(
     f: A => ZIO[R, E, B]
-  )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] = {
-    import scala.collection.compat._
+  )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] =
     in.sizeCompare(1) match {
       case -1 => ZIO.succeed(bf.fromSpecific(in)(Nil))
       case 0  => ZIO.suspendSucceed(f(in.head).map(b => (bf.newBuilder(in) += b).result()))
@@ -3896,7 +3902,6 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           ZIO.whileLoop(iterator.hasNext)(f(iterator.next()))(builder += _).as(builder.result())
         }
     }
-  }
 
   /**
    * Applies the function `f` to each element of the `Set[A]` and returns the
@@ -4006,7 +4011,6 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     as: => Iterable[A]
   )(f: A => ZIO[R, E, Any])(implicit trace: Trace): ZIO[R, E, Unit] =
     ZIO.suspendSucceed {
-      import scala.collection.compat._
       val as0 = as
       as0.sizeCompare(1) match {
         case -1 => Exit.unit
@@ -5223,6 +5227,9 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   /**
    * Races an `IO[E, A]` against zero or more other effects. Yields either the
    * first success or the last failure.
+   *
+   * Like `ZIO#raceAll`, it interrupts the losers and waits until they have
+   * terminated.
    */
   def raceAll[R, R1 <: R, E, A](
     zio: => ZIO[R, E, A],
@@ -5235,9 +5242,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
    * yielding the first result to complete, whether by success or failure. If
    * neither effect completes, then the composed effect will not complete.
    *
-   * The losers are interrupted, and the result is returned as soon as the first
-   * effect completes, without waiting for the losers' finalizers to finish.
-   * This differs from `ZIO#raceFirst`, which waits for the loser to terminate.
+   * WARNING: The race will safely interrupt the losers, but will not resume
+   * until all of them have been cleanly terminated. If early return is desired,
+   * then call `disconnect` on each effect: their interruption is then performed
+   * in the background.
    */
   def raceFirst[R, R1 <: R, E, A](zio: ZIO[R, E, A], ios: Iterable[ZIO[R1, E, A]])(implicit
     trace: Trace
@@ -5646,7 +5654,9 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     tagged(Set(tag) ++ tags.toSet)
 
   /**
-   * Tags each metric in this effect with the specific tag.
+   * Tags each metric in this effect with the specific tags. A tag replaces the
+   * one that an outer `tagged` or `taggedScoped` sets for the same key, and is
+   * itself replaced by the one that the metric has for this key.
    */
   def tagged(tags: => Set[MetricLabel]): Tagged =
     new Tagged(() => tags)
@@ -5667,10 +5677,11 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
 
   /**
    * Adds the specified set of metric tags to every metric updated by this fiber
-   * until the scope closes, when the previous tags are restored.
+   * until the scope closes, when the previous tags are restored. A tag replaces
+   * the current one for the same key, as in `tagged`.
    */
   def taggedScoped(tags: => Set[MetricLabel])(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
-    FiberRef.currentTags.locallyScopedWith(_ ++ tags)
+    FiberRef.currentTags.locallyScopedWith(MetricKey.mergeTags(_, tags))
 
   /**
    * Retrieves the metric tags associated with the current scope.
@@ -6491,10 +6502,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       trace: Trace
     ): ZIO[R, E, B1] =
       ZIO.withFiberRuntime[R, E, B1] { (caller, status) =>
-        val clock = caller.getFiberRef(DefaultServices.currentServices).get(Clock.tag)
-        if (clock eq Clock.ClockLive) {
-          val limit = duration
-          if (limit > Duration.Zero) {
+        val limit = duration
+        if (limit > Duration.Zero) {
+          val clock = caller.getFiberRef(DefaultServices.currentServices).get(Clock.tag)
+          if (clock eq Clock.ClockLive) {
             val race =
               new TimeoutRace[R, E, A, B1](
                 effect = self,
@@ -6506,12 +6517,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
               )
             ZIO.Async[R, E, B1](trace, race.start, race.blockingOn)
           } else {
-            // When the deadline has already elapsed, an effect wins less often with `TimeoutRace` than with this race.
             raceSleep(f, limit)
           }
-        } else {
-          raceSleep(f, duration)
-        }
+        } else if (RuntimeFlags.interruptible(status.runtimeFlags)) Exit.succeed(b())
+        else runInterrupted(caller, status.runtimeFlags).as(b())
       }
 
     /**
@@ -6537,6 +6546,24 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
           FiberScope.global
         )
       }
+
+    /**
+     * Runs the effect in a child fiber that is interrupted before it starts,
+     * and ignores its result. With the flags of an uninterruptible caller, only
+     * the interruptible parts of the effect are skipped.
+     */
+    private def runInterrupted(caller: Fiber.Runtime[?, ?], callerFlags: RuntimeFlags)(implicit
+      trace: Trace
+    ): URIO[R, Unit] = {
+      val effect = ZIO.Grafter(caller).applyOnExit(self)
+      val child  = ZIO.unsafe.makeChildFiber(trace, effect, caller, callerFlags, overrideScope = null)(Unsafe)
+
+      // The child handles its messages in order, so it's interrupted before its first step.
+      child.tellInterrupt(Cause.interrupt(caller.id, StackTrace(child.id, Chunk.single(trace))))
+      child.startConcurrently(effect)
+
+      child.await *> child.inheritAll
+    }
   }
 
   /**
@@ -6889,14 +6916,11 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   final class Tagged(val tags: () => Set[MetricLabel]) { self =>
 
     /**
-     * Runs `zio` with the tags added to the current metric tags; the metrics
-     * updated in `zio` carry them.
+     * Runs `zio` with the tags added to the current metric tags, replacing the
+     * ones for the same keys; the metrics updated in `zio` carry them.
      */
     def apply[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-      FiberRef.currentTags.locallyWith { stack =>
-        if (stack.isEmpty) tags()
-        else stack ++ tags()
-      }(zio)
+      FiberRef.currentTags.locallyWith(MetricKey.mergeTags(_, tags()))(zio)
   }
 
   @inline
