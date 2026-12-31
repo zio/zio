@@ -87,12 +87,10 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
     }
 
     def testDescriptorFromReversedLabel(labelsReversed: List[String]): Option[TestDescriptor] = {
-      val uniqueId = labelsReversed match {
-        case Nil => descriptor.getUniqueId
-        case testLabel :: suiteLabelsReversed =>
-          suiteLabelsReversed.reverse
-            .foldLeft(descriptor.getUniqueId)(_.append(ZIOSuiteTestDescriptor.segmentType, _))
-            .append(ZIOTestDescriptor.segmentType, testLabel)
+      val uniqueId = labelsReversed.reverse.zipWithIndex.foldLeft(descriptor.getUniqueId) {
+        case (uid, (label, labelIdx)) if labelIdx == labelsReversed.length - 1 =>
+          uid.append(ZIOTestDescriptor.segmentType, label)
+        case (uid, (label, _)) => uid.append(ZIOSuiteTestDescriptor.segmentType, label)
       }
       descriptorWithId(uniqueId)
     }
@@ -159,11 +157,11 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
 
   private def renderToString(message: Message) =
     message.lines
-      .map(_.fragments.iterator.map(_.text).mkString)
+      .map(_.fragments.map(_.text).fold("")(_ + _))
       .mkString("\n")
 }
 
-object ZIOTestClassRunner {
+private[junit] object ZIOTestClassRunner {
 
   /**
    * Indexes `root` and its descendants by unique id, so that the runner finds
@@ -172,7 +170,7 @@ object ZIOTestClassRunner {
    * the index keeps the one that comes first in a depth-first, parent-first
    * walk, the one that `findByUniqueId` finds.
    */
-  private[junit] def indexByUniqueId(root: TestDescriptor): collection.Map[UniqueId, TestDescriptor] = {
+  def indexByUniqueId(root: TestDescriptor): collection.Map[UniqueId, TestDescriptor] = {
     val index = scala.collection.mutable.HashMap.empty[UniqueId, TestDescriptor]
     def loop(descriptor: TestDescriptor): Unit = {
       index.getOrElseUpdate(descriptor.getUniqueId, descriptor)
