@@ -7582,14 +7582,18 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       foreachParUnboundedDiscard(as, size)(f)
     else
       ZIO.suspendSucceed {
-        val elements = Chunk.fromIterable(as)
-        val next     = new AtomicInteger(0)
+        val elements = new Array[Any](size)
+        as.copyToArray(elements)
+        val next = new AtomicInteger(0)
 
         lazy val worker: ZIO[R, E, Unit] =
           ZIO.suspendSucceed {
             val i = next.getAndIncrement()
-            if (i < elements.length) f(elements(i)) *> worker
-            else Exit.unit
+            if (i < elements.length) {
+              val a = elements(i).asInstanceOf[A]
+              elements(i) = null // let a finished element be collected
+              f(a) *> worker
+            } else Exit.unit
           }
 
         val workers = ZIO.replicate(parallelism)(worker)

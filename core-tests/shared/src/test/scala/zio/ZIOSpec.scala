@@ -996,6 +996,14 @@ object ZIOSpec extends ZIOBaseSpec {
           rs  <- ref.get
         } yield assertTrue(rs.count(_ eq null) == 2, rs.filter(_ ne null).toSet == Set("a", "b"))
       },
+      test("passes null elements after a boxed primitive when the parallelism is limited") {
+        val as = List[Any](1, null, 2)
+        for {
+          ref <- Ref.make(List.empty[Any])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.toSet == Set[Any](1, null, 2))
+      },
       test("completes on empty input") {
         ZIO.foreachParDiscard(Nil)(_ => ZIO.unit).as(assertCompletes)
       }
