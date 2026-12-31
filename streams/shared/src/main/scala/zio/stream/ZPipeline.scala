@@ -1593,53 +1593,31 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       case _                         => -1
     }
 
-    // `chunkIterator` reads every kind of chunk at its own offset
-    def copyChars(chunk: Chunk[Char]): Array[Char] = {
-      val chars    = new Array[Char](chunk.length)
-      val iterator = chunk.chunkIterator
-      var i        = 0
-      while (iterator.hasNextAt(i)) {
-        chars(i) = iterator.nextAt(i)
-        i += 1
-      }
-      chars
-    }
-
     // `spare` is the digit left over from the previous chunk, or `NoSpareHexDigit` if there is none
     def decodeChannel(spare: Int): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
       val hasSpare = spare != NoSpareHexDigit
 
-      def in(in: Chunk[Char]): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] =
-        in match {
-          case Chunk.CharArray(array, offset, length) => decode(array, offset, length)
-          case _                                      => decode(copyChars(in), 0, in.length)
-        }
-
-      // Decodes the `length` characters of `chars` that start at index `from`
-      def decode(
-        chars: Array[Char],
-        from: Int,
-        length: Int
-      ): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
-        val total = if (hasSpare) length + 1 else length
+      def in(in: Chunk[Char]): ZChannel[Any, Any, Chunk[Char], Any, EncodingException, Chunk[Byte], Unit] = {
+        val length = in.length
+        val total  = if (hasSpare) length + 1 else length
         if (total == 0) {
           decodeChannel(spare)
         } else {
           val bytes = new Array[Byte](total / 2)
           var bad   = false
           var badCh = ' '
-          // `i` is the index of the high digit after `from`, or `SpareHexDigitIndex` when it is `spare`
+          // `i` is the index of the high digit, or `SpareHexDigitIndex` when it is `spare`
           var i = if (hasSpare) SpareHexDigitIndex else 0
           var j = 0
           while (!bad && i + 1 < length) {
             val highIsSpare = i == SpareHexDigitIndex
-            val ch          = if (highIsSpare) spare.toChar else chars(from + i)
+            val ch          = if (highIsSpare) spare.toChar else in.char(i)
             val h           = digitValue(ch)
             if (h < 0) {
               bad = true
               badCh = ch
             } else {
-              val cl = chars(from + i + 1)
+              val cl = in.char(i + 1)
               val l  = digitValue(cl)
               if (l < 0) {
                 bad = true
@@ -1659,7 +1637,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
             val spareUnpaired = i == SpareHexDigitIndex
             val newSpare =
               if (spareUnpaired) spare
-              else if (i < length) chars(from + i).toInt
+              else if (i < length) in.char(i).toInt
               else NoSpareHexDigit
             ZChannel.write(Chunk.fromArray(bytes)) *> decodeChannel(newSpare)
           }
@@ -3047,8 +3025,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     private[this] var string: String                   = ""
     private[this] var builder: java.lang.StringBuilder = null
 
+    // The first piece goes to `string`, so a chunk that is decoded in one piece needs no builder
+    private def hasSeveralPieces: Boolean = builder ne null
+
     protected def append(chars: Array[Char], offset: Int, length: Int): Unit =
-      if (builder ne null) builder.append(chars, offset, length)
+      if (hasSeveralPieces) builder.append(chars, offset, length)
       else if (string.isEmpty) string = new String(chars, offset, length)
       else {
         builder = new java.lang.StringBuilder(2 * (string.length + length))
@@ -3057,7 +3038,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       }
 
     protected def result(): Chunk[String] = {
-      val result = if (builder ne null) builder.toString else string
+      val result = if (hasSeveralPieces) builder.toString else string
       builder = null
       string = ""
       Chunk.single(result)
@@ -3154,7 +3135,6 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   private final class StringEncoding(encoder: CharsetEncoder, bufferSize: Int)
       extends CharsetEncoding[String](encoder, bufferSize) {
     protected def putAll(in: Chunk[String]): Unit = {
-      // `chunkIterator` reads every kind of chunk at its own offset
       val strings = in.chunkIterator
       var index   = 0
       while (strings.hasNextAt(index)) {
@@ -3186,6 +3166,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   /**
    * Writes the output of a codec, or fails with its `CharacterCodingException`.
+   * The channel executor turns any other exception into a defect.
    */
   private def writeCoded[Out](output: => Chunk[Out])(implicit
     trace: Trace
@@ -3195,7 +3176,6 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
       ZChannel.write(chunk)
     } catch {
       case e: CharacterCodingException => ZChannel.fail(e)
-      case t if nonFatal(t)            => ZChannel.failCause(Cause.die(t))
     }
 
   /**
