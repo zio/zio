@@ -1787,6 +1787,12 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     new ZStream.GroupBy[R, E, K, A] {
       def grouped(implicit trace: Trace): ZStream[R, E, (K, Dequeue[Take[E, A]])] = {
 
+        // The waits on the queues are `interruptible` because nobody may answer them any more once the stream has ended.
+        // The source runs on its own fiber, and `GroupBy#apply` reads the groups on a fiber of `flatMapPar`. So the end of
+        // the stream can interrupt them, also in an uninterruptible region.
+        def offer(group: Queue[Take[E, A]], take: Take[E, A]): UIO[Any] =
+          group.offer(take).catchSomeCause { case cause if cause.isInterruptedOnly => ZIO.unit }.interruptible
+
         def groupByKey(
           map: mutable.Map[K, Queue[Take[E, A]]],
           outerQueue: Queue[Take[E, (K, Queue[Take[E, A]])]]
@@ -1797,16 +1803,12 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
                 ZIO.foreachDiscard(ZStream.groupBy(in)(f)) { case (key, values) =>
                   map.get(key) match {
                     case Some(innerQueue) =>
-                      innerQueue.offer(Take.chunk(values)).catchSomeCause {
-                        case cause if cause.isInterruptedOnly => ZIO.unit
-                      }
+                      offer(innerQueue, Take.chunk(values))
                     case None =>
                       Queue.bounded[Take[E, A]](buffer).flatMap { innerQueue =>
                         ZIO.succeed(map += key -> innerQueue) *>
                           outerQueue.offer(Take.single(key -> innerQueue)) *>
-                          innerQueue.offer(Take.chunk(values)).catchSomeCause {
-                            case cause if cause.isInterruptedOnly => ZIO.unit
-                          }
+                          offer(innerQueue, Take.chunk(values))
                       }
                   }
                 }
@@ -1815,7 +1817,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
             _ =>
               ZChannel.fromZIO {
                 ZIO.foreachDiscard(map) { case (_, innerQueue) =>
-                  innerQueue.offer(Take.end).catchSomeCause { case cause if cause.isInterruptedOnly => ZIO.unit }
+                  offer(innerQueue, Take.end)
                 } *> outerQueue.offer(Take.end)
               }
           )
@@ -1826,7 +1828,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
             queue <- Queue.unbounded[Take[E, (K, Queue[Take[E, A]])]]
             _     <- scope.addFinalizer(queue.shutdown)
             _     <- (self.channel >>> groupByKey(map, queue)).drain.runIn(scope).forkIn(scope)
-          } yield ZStream.fromQueueWithShutdown(queue).flattenTake
+          } yield ZStream.repeatZIOChunk(queue.takeBetween(1, ZStream.DefaultChunkSize).interruptible).flattenTake
         }
       }
     }
