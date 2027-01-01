@@ -160,7 +160,7 @@ object BuildHelper {
           "-Xignore-scala2-macros",
           "-Xmax-inlines:64",
           "-noindent",
-          "-Ybackend-parallelism:4",
+          // No `-Ybackend-parallelism`, unlike Scala 2.13: it's experimental in Scala 3.9, and can crash the compiler
           "-Wconf:msg=Implicit parameters should be provided with a `using` clause:s"
         ) ++ optimizerOptions(optimize, ScalaVersion.`3`, projectName = projectName)
       case Some((2, 13)) =>
