@@ -12,6 +12,8 @@ inThisBuild(
     organization  := "dev.zio",
     homepage      := Some(url("https://zio.dev")),
     versionScheme := Some("early-semver"),
+    // Some modules use libraries built with another version of ZIO, and a shallow clone has version 0.0.0
+    evictionErrorLevel := Level.Warn,
     licenses := List(
       "Apache-2.0" -> url("http://www.apache.org/licenses/LICENSE-2.0")
     ),
