@@ -1841,7 +1841,8 @@ object Schedule {
      * at `OffsetDateTime.MAX`.
      */
     final def size: Duration = {
-      val duration = Duration.fromInterval(start, end)
+      // `OffsetDateTime.MAX` cannot change its offset on Scala.js and Scala Native, so this compares instants
+      val duration = java.time.Duration.between(start.toInstant, end.toInstant)
       if (duration.compareTo(Duration.Infinity) >= 0) Duration.Infinity
       else duration
     }
