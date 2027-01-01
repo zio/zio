@@ -879,13 +879,20 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       lazy val channel: ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Chunk[In]] =
         ZChannel.readWithCause(
           in => {
-            val last = in.indexWhere(p)
-            if (last < 0) {
-              in.foreach(builder += _)
-              channel
-            } else {
-              val (collected, leftovers) = in.splitAt(last + 1)
-              collected.foreach(builder += _)
+            // Read by index: this sink can run many times on the same chunk, and the iterator of some chunks is expensive
+            // to create
+            val length = in.length
+            var index  = 0
+            var found  = false
+            while (!found && index < length) {
+              val a = in(index)
+              builder += a
+              found = p(a)
+              index += 1
+            }
+            if (!found) channel
+            else {
+              val leftovers = in.drop(index)
               if (leftovers.isEmpty) ZChannel.succeed(builder.result())
               else ZChannel.write(leftovers) *> ZChannel.succeed(builder.result())
             }
@@ -1496,7 +1503,9 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       // function is allocated per element. An `Exit.Success` is consumed by the `while` loop, without recursing, so a
       // long run of them cannot overflow the stack.
       final class FoldChunk(chunk: Chunk[In]) extends (S => ZIO[Env, Err, Reader]) {
-        private[this] val it = chunk.chunkIterator
+        // Read by index: this sink can run many times on the same chunk, and the iterator of some chunks is expensive to
+        // create
+        private[this] val length = chunk.length
         // Where the next call starts: only written before an effect, the loop itself uses a local variable
         private[this] var idx = 0
 
@@ -1508,8 +1517,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
           var i                           = idx
           var next: ZIO[Env, Err, Reader] = null
           while (next eq null) {
-            if (it.hasNextAt(i)) {
-              val effect = f(s, it.nextAt(i))
+            if (i < length) {
+              val effect = f(s, chunk(i))
               i += 1
               effect match {
                 case Exit.Success(s1) => if (contFn(s1)) s = s1 else next = stop(s1, i)
@@ -1594,21 +1603,24 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
     // consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
     // stack. Any other effect ends the `while` loop: the rest of the chunk runs in its `flatMap`,
     // which the fiber runs without growing the stack.
-    def loop(chunk: Chunk[In], it: Chunk.ChunkIterator[In], start: Int): ZIO[R, Nothing, Process] = {
+    // Read by index: this sink can run many times on the same chunk, and the iterator of some chunks is expensive to
+    // create.
+    def loop(chunk: Chunk[In], start: Int): ZIO[R, Nothing, Process] = {
+      val length                         = chunk.length
       var idx                            = start
       var next: ZIO[R, Nothing, Process] = null
       while (next eq null) {
-        if (it.hasNextAt(idx)) {
+        if (idx < length) {
           // Copied so that the closure below does not capture the `var`, which would box it.
           val i = idx
-          f(it.nextAt(i)) match {
+          f(chunk(i)) match {
             case Exit.Success(b) =>
               if (b) idx = i + 1
               else next = Exit.succeed(ZChannel.write(chunk.drop(i)))
             case effect =>
               next = effect.foldZIO(
                 e => Exit.succeed(ZChannel.write(chunk.drop(i)) *> ZChannel.fail(e)),
-                b => if (b) loop(chunk, it, i + 1) else Exit.succeed(ZChannel.write(chunk.drop(i)))
+                b => if (b) loop(chunk, i + 1) else Exit.succeed(ZChannel.write(chunk.drop(i)))
               )
           }
         } else next = Exit.succeed(process)
@@ -1618,7 +1630,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
 
     lazy val process: Process =
       ZChannel.readWithCause(
-        in => ZChannel.unwrap(loop(in, in.chunkIterator, 0)),
+        in => ZChannel.unwrap(loop(in, 0)),
         halt => ZChannel.refailCause(halt),
         ZChannel.unitChannelFn
       )

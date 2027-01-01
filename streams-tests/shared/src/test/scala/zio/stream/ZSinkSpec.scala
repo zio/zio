@@ -529,6 +529,24 @@ object ZSinkSpec extends ZIOBaseSpec {
           result <- ZStream(1, 2, 5).run(ZSink.collectAllUntil[Int](_ > 4))
         } yield assertTrue(Chunk.classTagOf(result) == ClassTag.Int)
       } @@ TestAspect.exceptJS, // on Scala.js, every chunk is built with the tag of references
+      test("collectAllUntil fails when the stream fails") {
+        for {
+          exit <- (ZStream(1, 2) ++ ZStream.fail("Boom")).run(ZSink.collectAllUntil[Int](_ > 4)).exit
+        } yield assertTrue(exit == Exit.fail("Boom"))
+      },
+      test("collectAllUntil gives the predicate the elements of an updated chunk as they are") {
+        val chunk = Chunk[Any](1, 2, 3).updated(1, null)
+        for {
+          result <- ZStream.fromChunk(chunk).run(ZSink.collectAllUntil[Any](_ == null))
+        } yield assertTrue(result.length == 2)
+      },
+      test("collectAllUntilZIO keeps all the elements of a packed chunk") {
+        val bytes = Chunk.fill(32)(true).toPackedByte // four times -1
+        for {
+          result <-
+            ZStream.fromChunk(bytes).transduce(ZSink.collectAllUntilZIO((_: Byte) => ZIO.succeed(true))).runCollect
+        } yield assertTrue(result.flatten == Chunk[Byte](-1, -1, -1, -1))
+      },
       test("collectAllWhile") {
         val sink   = ZSink.collectAllWhile[Int](_ < 5) <* ZSink.collectAllWhile[Int](_ >= 5)
         val input  = List(Chunk(3, 4, 5, 6, 7, 2), Chunk.empty, Chunk(3, 4, 5, 6, 5, 4, 3, 2), Chunk.empty)
@@ -559,6 +577,15 @@ object ZSinkSpec extends ZIOBaseSpec {
         }
       ),
       suite("foldZIO")(
+        test("gives the function the elements of an updated chunk as they are") {
+          val chunk = Chunk[Any](1, 2, 3).updated(1, null)
+          val sink = ZSink.foldZIO[Any, Nothing, Any, Int](0)(_ => true) { (nulls, element) =>
+            ZIO.succeed(if (element == null) nulls + 1 else nulls)
+          }
+          for {
+            nulls <- ZStream.fromChunk(chunk).run(sink)
+          } yield assertTrue(nulls == 1)
+        },
         test("empty")(
           assertZIO(
             ZStream.empty
@@ -954,6 +981,13 @@ object ZSinkSpec extends ZIOBaseSpec {
       //   }
       // ),
       suite("foreachWhile")(
+        test("gives the function the elements of an updated chunk as they are") {
+          val chunk = Chunk[Any](1, 2, 3).updated(1, null)
+          for {
+            result <-
+              ZStream.fromChunk(chunk).run(ZSink.foreachWhile((a: Any) => ZIO.succeed(a != null)).collectLeftover)
+          } yield assertTrue(result._2.length == 2)
+        },
         test("handles leftovers") {
           val leftover = ZStream
             .fromIterable(1 to 5)
