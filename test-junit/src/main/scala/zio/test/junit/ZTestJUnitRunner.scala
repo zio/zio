@@ -122,7 +122,8 @@ class ZTestJUnitRunner(klass: Class[_]) extends Runner with Filterable {
    * Runs the spec and reports each test to `notifier` only when the test ends:
    * a passed test as started and finished, a failed test as started, failed and
    * finished (the failure of a test that dies has the defect as its cause), and
-   * an ignored test as ignored.
+   * an ignored test as ignored. When the effect that builds a suite fails, its
+   * tests can't run, and the suite is reported as a failed test.
    *
    * The spec runs with the live environment, the test environment and its
    * `bootstrap` layer. Tests that the filter (see `filter`) removes don't run.
@@ -214,7 +215,13 @@ class ZTestJUnitRunner(klass: Class[_]) extends Runner with Filterable {
           Spec.LabeledCase(label, Spec(loop(spec.caseValue, path :+ label)))
         case Spec.ScopedCase(scoped) =>
           Spec.ScopedCase[R, E, Spec[R, E]](
-            scoped.map(spec => Spec(loop(spec.caseValue, path)))
+            // The tests of a suite whose effect fails don't exist, so the
+            // failure is reported under the label of the suite.
+            scoped.tapErrorCause { cause =>
+              val label = path.lastOption.getOrElse("")
+              notifier.fireTestStarted(label, path) *> reportRuntimeFailure(notifier, path, label, cause)
+            }
+              .map(spec => Spec(loop(spec.caseValue, path)))
           )
         case Spec.MultipleCase(specs) =>
           Spec.MultipleCase(specs.map(spec => Spec(loop(spec.caseValue, path))))
