@@ -1051,24 +1051,28 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def combine[R1 <: R, E1 >: E, S, A2, A3](that: => ZStream[R1, E1, A2])(s: => S)(
     f: (S, ZIO[R, Option[E], A], ZIO[R1, Option[E1], A2]) => ZIO[R1, Nothing, Exit[Option[E1], (A3, S)]]
   )(implicit trace: Trace): ZStream[R1, E1, A3] = {
+    // `interruptible` because the consumer answers these waits, and may no longer do it once the stream has ended. Each
+    // producer runs on its own fiber, so the end of the stream can interrupt them, also in an uninterruptible region.
     def producer[Err, Elem](
       handoff: ZStream.Handoff[Exit[Option[Err], Elem]],
       latch: ZStream.Handoff[Unit]
     ): ZChannel[R1, Err, Elem, Any, Nothing, Nothing, Any] =
-      ZChannel.fromZIO(latch.take) *>
+      ZChannel.fromZIO(latch.take.interruptible) *>
         ZChannel.readWithCause[R1, Err, Elem, Any, Nothing, Nothing, Any](
-          value => ZChannel.fromZIO(handoff.offer(Exit.succeed(value))) *> producer(handoff, latch),
-          cause => ZChannel.fromZIO(handoff.offer(Exit.failCause(cause.map(Some(_))))),
-          _ => ZChannel.fromZIO(handoff.offer(Exit.failNone)) *> producer(handoff, latch)
+          value => ZChannel.fromZIO(handoff.offer(Exit.succeed(value)).interruptible) *> producer(handoff, latch),
+          cause => ZChannel.fromZIO(handoff.offer(Exit.failCause(cause.map(Some(_)))).interruptible),
+          _ => ZChannel.fromZIO(handoff.offer(Exit.failNone).interruptible) *> producer(handoff, latch)
         )
 
     new ZStream(
       ZChannel.unwrapScopedWith { scope =>
         for {
-          left     <- ZStream.Handoff.make[Exit[Option[E], A]]
-          right    <- ZStream.Handoff.make[Exit[Option[E1], A2]]
-          latchL   <- ZStream.Handoff.make[Unit]
-          latchR   <- ZStream.Handoff.make[Unit]
+          left   <- ZStream.Handoff.make[Exit[Option[E], A]]
+          right  <- ZStream.Handoff.make[Exit[Option[E1], A2]]
+          latchL <- ZStream.Handoff.make[Unit]
+          latchR <- ZStream.Handoff.make[Unit]
+          // Runs once both producers have ended: another fiber may still wait for them.
+          _        <- scope.addFinalizer(left.shutdown *> right.shutdown *> latchL.shutdown *> latchR.shutdown)
           _        <- (self.channel.concatMap(ZChannel.writeChunk(_)) >>> producer(left, latchL)).runIn(scope).forkIn(scope)
           _        <- (that.channel.concatMap(ZChannel.writeChunk(_)) >>> producer(right, latchR)).runIn(scope).forkIn(scope)
           pullLeft  = latchL.offer(()) *> left.take.unexit
@@ -1097,24 +1101,28 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       ZIO[R1, Option[E1], Chunk[A2]]
     ) => ZIO[R1, Nothing, Exit[Option[E1], (Chunk[A3], S)]]
   )(implicit trace: Trace): ZStream[R1, E1, A3] = {
+    // `interruptible` because the consumer answers these waits, and may no longer do it once the stream has ended. Each
+    // producer runs on its own fiber, so the end of the stream can interrupt them, also in an uninterruptible region.
     def producer[Err, Elem](
       handoff: ZStream.Handoff[Take[Err, Elem]],
       latch: ZStream.Handoff[Unit]
     ): ZChannel[R1, Err, Chunk[Elem], Any, Nothing, Nothing, Any] =
-      ZChannel.fromZIO(latch.take) *>
+      ZChannel.fromZIO(latch.take.interruptible) *>
         ZChannel.readWithCause[R1, Err, Chunk[Elem], Any, Nothing, Nothing, Any](
-          chunk => ZChannel.fromZIO(handoff.offer(Take.chunk(chunk))) *> producer(handoff, latch),
-          cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause))),
-          _ => ZChannel.fromZIO(handoff.offer(Take.end))
+          chunk => ZChannel.fromZIO(handoff.offer(Take.chunk(chunk)).interruptible) *> producer(handoff, latch),
+          cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause)).interruptible),
+          _ => ZChannel.fromZIO(handoff.offer(Take.end).interruptible)
         )
 
     new ZStream(
       ZChannel.unwrapScopedWith { scope =>
         for {
-          left     <- ZStream.Handoff.make[Take[E, A]]
-          right    <- ZStream.Handoff.make[Take[E1, A2]]
-          latchL   <- ZStream.Handoff.make[Unit]
-          latchR   <- ZStream.Handoff.make[Unit]
+          left   <- ZStream.Handoff.make[Take[E, A]]
+          right  <- ZStream.Handoff.make[Take[E1, A2]]
+          latchL <- ZStream.Handoff.make[Unit]
+          latchR <- ZStream.Handoff.make[Unit]
+          // Runs once both producers have ended: another fiber may still wait for them.
+          _        <- scope.addFinalizer(left.shutdown *> right.shutdown *> latchL.shutdown *> latchR.shutdown)
           _        <- (self.channel >>> producer(left, latchL)).runIn(scope).forkIn(scope)
           _        <- (that.channel >>> producer(right, latchR)).runIn(scope).forkIn(scope)
           pullLeft  = latchL.offer(()) *> left.take.flatMap(_.exit)
@@ -1961,11 +1969,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def interleaveWith[R1 <: R, E1 >: E, A1 >: A](
     that: => ZStream[R1, E1, A1]
   )(b: => ZStream[R1, E1, Boolean])(implicit trace: Trace): ZStream[R1, E1, A1] = {
+    // `interruptible` because the consumer answers these waits, and may no longer do it once the stream has ended. Each
+    // producer runs on its own fiber, so the end of the stream can interrupt them, also in an uninterruptible region.
     def producer(handoff: ZStream.Handoff[Take[E1, A1]]): ZChannel[R1, E1, A1, Any, Nothing, Nothing, Unit] =
       ZChannel.readWithCause[R1, E1, A1, Any, Nothing, Nothing, Unit](
-        value => ZChannel.fromZIO(handoff.offer(Take.single(value))) *> producer(handoff),
-        cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause))),
-        _ => ZChannel.fromZIO(handoff.offer(Take.end))
+        value => ZChannel.fromZIO(handoff.offer(Take.single(value)).interruptible) *> producer(handoff),
+        cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause)).interruptible),
+        _ => ZChannel.fromZIO(handoff.offer(Take.end).interruptible)
       )
 
     new ZStream(
@@ -1973,8 +1983,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         for {
           left  <- ZStream.Handoff.make[Take[E1, A1]]
           right <- ZStream.Handoff.make[Take[E1, A1]]
-          _     <- (self.channel.concatMap(ZChannel.writeChunk(_)) >>> producer(left)).runIn(scope).forkIn(scope)
-          _     <- (that.channel.concatMap(ZChannel.writeChunk(_)) >>> producer(right)).runIn(scope).forkIn(scope)
+          // Runs once both producers have ended: another fiber may still wait for them.
+          _ <- scope.addFinalizer(left.shutdown *> right.shutdown)
+          _ <- (self.channel.concatMap(ZChannel.writeChunk(_)) >>> producer(left)).runIn(scope).forkIn(scope)
+          _ <- (that.channel.concatMap(ZChannel.writeChunk(_)) >>> producer(right)).runIn(scope).forkIn(scope)
         } yield {
           def process(leftDone: Boolean, rightDone: Boolean): ZChannel[R1, E1, Boolean, Any, E1, Chunk[A1], Unit] =
             ZChannel.readWithCause[R1, E1, Boolean, Any, E1, Chunk[A1], Unit](
@@ -6910,6 +6922,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * A synchronous queue-like abstraction that allows a producer to offer an
    * element and wait for it to be taken, and allows a consumer to wait for an
    * element to be available.
+   *
+   * After `shutdown`, `offer`, `take` and `poll` are interrupted. So are the
+   * calls that were already waiting.
    */
   private[zio] class Handoff[A](ref: Ref[Handoff.State[A]]) {
     def offer(a: A)(implicit trace: Trace): UIO[Unit] =
@@ -6921,6 +6936,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
           case Handoff.State.Empty(notifyConsumer) =>
             val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
             (notifyConsumer.succeedUnit *> p.await, Handoff.State.Full(a, p))
+          case Handoff.State.Shutdown => (ZIO.interrupt, Handoff.State.Shutdown)
         }.flatten
       }
 
@@ -6931,6 +6947,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
             val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
             (notifyProducer.succeedUnit.as(a), Handoff.State.Empty(p))
           case s @ Handoff.State.Empty(notifyConsumer) => (notifyConsumer.await *> take, s)
+          case Handoff.State.Shutdown                  => (ZIO.interrupt, Handoff.State.Shutdown)
         }.flatten
       }
 
@@ -6942,9 +6959,20 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
               val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
               (notifyProducer.succeedUnit.as(Some(a)), Handoff.State.Empty(p))
             case s @ Handoff.State.Empty(_) => (Exit.none, s)
+            case Handoff.State.Shutdown     => (ZIO.interrupt, Handoff.State.Shutdown)
           }
           .flatten
       }
+
+    def shutdown(implicit trace: Trace): UIO[Unit] =
+      ref
+        .modify[UIO[Any]] {
+          case Handoff.State.Full(_, notifyProducer) => (notifyProducer.interrupt, Handoff.State.Shutdown)
+          case Handoff.State.Empty(notifyConsumer)   => (notifyConsumer.interrupt, Handoff.State.Shutdown)
+          case Handoff.State.Shutdown                => (Exit.unit, Handoff.State.Shutdown)
+        }
+        .flatten
+        .unit
   }
 
   private[zio] object Handoff {
@@ -6958,6 +6986,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     object State {
       case class Empty(notifyConsumer: Promise[Nothing, Unit])          extends State[Nothing]
       case class Full[+A](a: A, notifyProducer: Promise[Nothing, Unit]) extends State[A]
+      case object Shutdown                                              extends State[Nothing]
     }
   }
 

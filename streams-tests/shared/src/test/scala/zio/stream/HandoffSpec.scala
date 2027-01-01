@@ -134,6 +134,54 @@ object HandoffSpec extends ZIOBaseSpec {
             _       <- second.join
           } yield assertTrue(value1.contains(1), value2 == 2)
         }
+      ),
+      suite("shutdown")(
+        test("interrupts a waiting offer") {
+          for {
+            handoff <- Handoff.make[Int]
+            offer   <- handoff.offer(1).fork
+            _       <- awaitSuspended(offer)
+            _       <- handoff.shutdown
+            exit    <- offer.await
+          } yield assertTrue(exit.isInterrupted)
+        },
+        test("interrupts a waiting take") {
+          for {
+            handoff <- Handoff.make[Int]
+            take    <- handoff.take.fork
+            _       <- awaitSuspended(take)
+            _       <- handoff.shutdown
+            exit    <- take.await
+          } yield assertTrue(exit.isInterrupted)
+        },
+        test("interrupts a later offer") {
+          for {
+            handoff <- Handoff.make[Int]
+            _       <- handoff.shutdown
+            exit    <- handoff.offer(1).exit
+          } yield assertTrue(exit.isInterrupted)
+        },
+        test("interrupts a later take") {
+          for {
+            handoff <- Handoff.make[Int]
+            _       <- handoff.shutdown
+            exit    <- handoff.take.exit
+          } yield assertTrue(exit.isInterrupted)
+        },
+        test("interrupts a later poll") {
+          for {
+            handoff <- Handoff.make[Int]
+            _       <- handoff.shutdown
+            exit    <- handoff.poll.exit
+          } yield assertTrue(exit.isInterrupted)
+        },
+        test("does nothing the second time") {
+          for {
+            handoff <- Handoff.make[Int]
+            _       <- handoff.shutdown
+            exit    <- handoff.shutdown.exit
+          } yield assertTrue(exit == Exit.unit)
+        }
       )
     )
 }
