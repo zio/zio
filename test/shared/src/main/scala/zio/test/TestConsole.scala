@@ -201,7 +201,7 @@ object TestConsole extends Serializable {
       ZIO.suspendSucceed {
         val value = line
         ZIO.succeed(unsafe.print(value)(Unsafe.unsafe)) *>
-          live.provide(Console.print(value)).whenZIO(debugState.get).unit
+          debugState.getWith(if (_) live.provide(Console.print(value)) else Exit.unit)
       }
 
     /**
@@ -211,7 +211,7 @@ object TestConsole extends Serializable {
       ZIO.suspendSucceed {
         val value = line
         ZIO.succeed(unsafe.printError(value)(Unsafe.unsafe)) *>
-          live.provide(Console.printError(value)).whenZIO(debugState.get).unit
+          debugState.getWith(if (_) live.provide(Console.printError(value)) else Exit.unit)
       }
 
     /**
@@ -223,7 +223,7 @@ object TestConsole extends Serializable {
         val value = line
         annotations.annotate(TestAnnotation.output, Chunk(ConsoleIO.Output(String.valueOf(value)))) *>
           ZIO.succeed(unsafe.printLine(value)(Unsafe.unsafe)) *>
-          live.provide(Console.printLine(value)).whenZIO(debugState.get).unit
+          debugState.getWith(if (_) live.provide(Console.printLine(value)) else Exit.unit)
       }
 
     /**
@@ -234,7 +234,7 @@ object TestConsole extends Serializable {
       ZIO.suspendSucceed {
         val value = line
         ZIO.succeed(unsafe.printLineError(value)(Unsafe.unsafe)) *>
-          live.provide(Console.printLineError(value)).whenZIO(debugState.get).unit
+          debugState.getWith(if (_) live.provide(Console.printLineError(value)) else Exit.unit)
       }
 
     /**

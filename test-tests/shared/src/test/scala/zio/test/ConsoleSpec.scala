@@ -6,6 +6,8 @@ import zio.test.TestAspect.{exceptJS, nonFlaky, silent}
 import zio.test.TestConsole._
 import zio.{Console, ZIO}
 
+import java.util.concurrent.atomic.AtomicInteger
+
 object ConsoleSpec extends ZIOBaseSpec {
 
   def spec =
@@ -115,6 +117,64 @@ object ConsoleSpec extends ZIOBaseSpec {
           output <- TestConsole.output
           _      <- printLine("Input")
         } yield assert(output)(isEmpty)
-      } @@ exceptJS(nonFlaky)
+      } @@ exceptJS(nonFlaky),
+      test("print doesn't echo its value in silent mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.silent(print(value))
+        } yield assertTrue(value.count.get == 1)
+      },
+      test("print echoes its value in debug mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.debug(print(value))
+        } yield assertTrue(value.count.get == 2)
+      },
+      test("printError doesn't echo its value in silent mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.silent(printError(value))
+        } yield assertTrue(value.count.get == 1)
+      },
+      test("printError echoes its value in debug mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.debug(printError(value))
+        } yield assertTrue(value.count.get == 2)
+      },
+      test("printLine doesn't echo its value in silent mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.silent(printLine(value))
+        } yield assertTrue(value.count.get == 2)
+      },
+      test("printLine echoes its value in debug mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.debug(printLine(value))
+        } yield assertTrue(value.count.get == 3)
+      },
+      test("printLineError doesn't echo its value in silent mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.silent(printLineError(value))
+        } yield assertTrue(value.count.get == 1)
+      },
+      test("printLineError echoes its value in debug mode") {
+        val value = new CountsToString
+        for {
+          _ <- TestConsole.debug(printLineError(value))
+        } yield assertTrue(value.count.get == 2)
+      }
     ) @@ silent
+
+  // `TestConsole` turns a value into text to record it, and once more to echo it.
+  final class CountsToString {
+    val count = new AtomicInteger(0)
+
+    override def toString: String = {
+      count.incrementAndGet()
+      ""
+    }
+  }
 }
