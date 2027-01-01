@@ -736,6 +736,28 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             )
         }
       ),
+      suite("Small buffers")(
+        test("encodeCharsWith encodes characters that are larger than its buffer") {
+          val text = "a\u4e2d\ud83d\ude00b"
+          check(Gen.int(1, 4)) { bufferSize =>
+            ZStream
+              .fromChunk(Chunk.fromArray(text.toCharArray))
+              .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, bufferSize))
+              .runCollect
+              .map(out => assertTrue(out == Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8))))
+          }
+        },
+        test("decodeCharsWith decodes characters that are larger than its buffer") {
+          val text = "a\u4e2d\ud83d\ude00b"
+          check(Gen.int(1, 4)) { bufferSize =>
+            ZStream
+              .fromChunk(Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8)))
+              .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, bufferSize))
+              .runCollect
+              .map(out => assertTrue(out.mkString == text))
+          }
+        }
+      ),
       suite("Coding errors")(
         test("decodeCharsWithDecoder replaces malformed input when the decoder is set to REPLACE") {
           ZStream

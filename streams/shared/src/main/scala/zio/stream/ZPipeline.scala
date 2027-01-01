@@ -775,6 +775,14 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
 object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   /**
+   * The smallest buffer that the pipelines that encode or decode characters
+   * use. A coder that finds no room for a whole character asks for more room,
+   * so with a smaller buffer it would ask forever. No character of a supported
+   * charset needs more than 16 bytes, or more than 2 `Char`s.
+   */
+  private final val MinCoderBufferSize = 16
+
+  /**
    * Aggregates elements of this stream using the provided sink for as long as
    * the downstream operators on the stream are busy.
    *
@@ -1231,8 +1239,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, Char] =
     ZPipeline.suspend {
       val decoder    = charsetDecoder
-      val byteBuffer = ByteBuffer.allocate(bufSize)
-      val charBuffer = CharBuffer.allocate((bufSize.toFloat * decoder.averageCharsPerByte).round)
+      val bufSize0   = math.max(bufSize, MinCoderBufferSize)
+      val byteBuffer = ByteBuffer.allocate(bufSize0)
+      val charBuffer =
+        CharBuffer.allocate(math.max((bufSize0.toFloat * decoder.averageCharsPerByte).round, MinCoderBufferSize))
 
       def handleCoderResult(coderResult: CoderResult): Chunk[Char] =
         if (coderResult.isUnderflow || coderResult.isOverflow) {
@@ -1447,9 +1457,11 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
     bufferSize: => Int = 4096
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Char, Byte] =
     ZPipeline.suspend {
-      val encoder    = charset.newEncoder()
-      val charBuffer = CharBuffer.allocate((bufferSize.toFloat / encoder.averageBytesPerChar).round)
-      val byteBuffer = ByteBuffer.allocate(bufferSize)
+      val encoder     = charset.newEncoder()
+      val bufferSize0 = math.max(bufferSize, MinCoderBufferSize)
+      val charBuffer =
+        CharBuffer.allocate(math.max((bufferSize0.toFloat / encoder.averageBytesPerChar).round, MinCoderBufferSize))
+      val byteBuffer = ByteBuffer.allocate(bufferSize0)
 
       def handleCoderResult(coderResult: CoderResult): Chunk[Byte] =
         if (coderResult.isUnderflow || coderResult.isOverflow) {
