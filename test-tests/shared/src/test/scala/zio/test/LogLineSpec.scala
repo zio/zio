@@ -18,6 +18,8 @@ object LogLineSpec extends ZIOBaseSpec {
           fr("a").bold * 3 == fr("aaa").bold,
           error("a").underlined * 3 == error("aaa").underlined,
           fr("a").bold.ansi(AnsiColor.MAGENTA) * 3 == fr("aaa").bold.ansi(AnsiColor.MAGENTA),
+          fr("a").underlined.bold.underlined * 3 == fr("aaa").underlined.bold.underlined,
+          fr("a").bold * 0 == fr("").bold,
           ConsoleRenderer.renderToStringLines((fr("a").bold * 3).toLine.toMessage) == List("\u001b[1maaa\u001b[0m")
         )
       }
