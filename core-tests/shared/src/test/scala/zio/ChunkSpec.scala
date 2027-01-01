@@ -859,7 +859,8 @@ object ChunkSpec extends ZIOBaseSpec {
         Chunk.fromArray(Array(1.0f, 2.0f, 3.0f)).filter(_ != 3.0f).toList == List(1.0f, 2.0f),
         Chunk.fromArray(Array('a', 'b', 'c')).filter(_ != 'c').toList == List('a', 'b'),
         Chunk.fromArray(Array(true, true, false)).filter(b => b).toList == List(true, true),
-        Chunk.fromArray(Array("a", "b", "c")).filter(_ != "c").toList == List("a", "b")
+        Chunk.fromArray(Array("a", "b", "c")).filter(_ != "c").toList == List("a", "b"),
+        Chunk.fromIterable(Vector(1, 2, 3)).filter(_ != 3).toList == List(1, 2)
       )
     },
     test("filterConstFalseResultsInEmptyChunk") {

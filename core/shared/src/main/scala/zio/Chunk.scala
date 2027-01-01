@@ -38,9 +38,12 @@ import scala.util.hashing.MurmurHash3
  * `Chunk.fromArray(Array(1, 2, 3))`, keep them in a primitive array without
  * boxing. A chunk can also mix primitive types, as in `Chunk[AnyVal](1, 2.0)`.
  * On the JVM, a `null` that follows a primitive first element becomes that
- * primitive's zero value: `Chunk[Any](1, null)` is `Chunk(1, 0)`. Besides the
- * Scala collection operations, a chunk has effectful variants such as `mapZIO`,
- * `filterZIO` and `foldZIO`.
+ * primitive's zero value: `Chunk[Any](1, null)` is `Chunk(1, 0)`. A `null`
+ * added to a chunk of primitive values with `+:`, `:+` or `updated` can become
+ * zero later, for example in `toList`.
+ *
+ * Besides the Scala collection operations, a chunk has effectful variants such
+ * as `mapZIO`, `filterZIO` and `foldZIO`.
  *
  * {{{
  * val numbers: Chunk[Int] = Chunk(1, 2, 3) ++ Chunk.fromIterable(List(4, 5))
@@ -530,7 +533,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Returns the elements of this chunk that satisfy the predicate, in their
-   * original order.
+   * original order. When all of them do, it returns this chunk itself.
    */
   override def filter(f: A => Boolean): Chunk[A] = {
     val iterator = self.chunkIterator
@@ -1692,7 +1695,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
   /**
    * Returns the class tag of an array for elements of `classTag`, followed by
-   * the ones of the chunk. An array of primitives is kept when it can, because
+   * the ones of the chunk. Keeps an array of primitives when possible, because
    * boxing its elements is slow. An element of another class then throws when
    * it's copied into the array.
    */

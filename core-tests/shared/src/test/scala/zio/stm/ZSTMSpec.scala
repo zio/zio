@@ -3,7 +3,7 @@ package stm
 
 import zio.stm.ZSTM.internal.{State, tryCommitAsync}
 import zio.test.Assertion._
-import zio.test.TestAspect.{exceptJS, nonFlaky}
+import zio.test.TestAspect.{exceptJS, nonFlaky, timeout}
 import zio.test._
 
 import java.util.concurrent.atomic.AtomicReference
@@ -929,6 +929,17 @@ object ZSTMSpec extends ZIOBaseSpec {
       }
     ),
     suite("orElse")(
+      test("dies when its right side throws after the transaction has waited") {
+        val boom                      = new RuntimeException("boom")
+        def right: STM[Nothing, Unit] = throw boom
+        for {
+          ref   <- TRef.makeCommit(0)
+          fiber <- ref.get.flatMap(n => if (n == 0) STM.retry else STM.retry orElse right).commit.fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          _     <- ref.set(1).commit
+          exit  <- fiber.await
+        } yield assertTrue(exit.causeOption.exists(_.defects == List(boom)))
+      } @@ timeout(10.seconds),
       test("tries alternative once left retries") {
         for {
           ref  <- TRef.makeCommit(0)
