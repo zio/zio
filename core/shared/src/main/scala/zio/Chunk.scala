@@ -384,10 +384,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Drops the first `n` elements of the chunk. Returns the chunk unchanged when
-   * `n <= 0`, and an empty chunk when `n` is at least the length. On the chunks
-   * of booleans that `asBitsByte`, `asBitsInt`, `asBitsLong`, `&`, `|`, `^`,
-   * `negate` and `ChunkBuilder.Boolean` return, a negative `n` gives a chunk
-   * with more elements than the original instead.
+   * `n <= 0`, and an empty chunk when `n` is at least the length.
    */
   override def drop(n: Int): Chunk[A] = {
     val len = self.length
@@ -998,10 +995,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Takes the first `n` elements of the chunk. Returns an empty chunk when `n
-   * <= 0`, and the chunk unchanged when `n` is at least the length. On the
-   * chunks of booleans that `asBitsByte`, `asBitsInt`, `asBitsLong`, `&`, `|`,
-   * `^`, `negate` and `ChunkBuilder.Boolean` return, a negative `n` gives a
-   * chunk with a negative length instead.
+   * <= 0`, and the chunk unchanged when `n` is at least the length.
    */
   override def take(n: Int): Chunk[A] =
     if (n <= 0) Chunk.Empty
@@ -2329,8 +2323,15 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     protected def newBitChunk(chunk: Chunk[T], min: Int, max: Int): BitChunk[T]
 
+    // The elements that hold the bits, when both indexes are on an element
+    // boundary. An unsliced chunk is returned as it is, without using
+    // maxBitIndex as a position: it overflows when there are 2^31 bits or more.
+    protected def wholeElements: Chunk[T] =
+      if (minBitIndex == 0 && maxBitIndex == chunk.length << bitsLog2) chunk
+      else chunk.take(maxBitIndex >> bitsLog2).drop(minBitIndex >> bitsLog2)
+
     override def drop(n: Int): Chunk[Boolean] = {
-      val index  = (minBitIndex + n) min maxBitIndex
+      val index  = minBitIndex + ((n max 0) min length)
       val toDrop = index >> bitsLog2
       val min    = index & bits - 1
       val max    = maxBitIndex - index + min
@@ -2338,7 +2339,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override def take(n: Int): Chunk[Boolean] = {
-      val index  = (minBitIndex + n) min maxBitIndex
+      val index  = minBitIndex + ((n max 0) min length)
       val toTake = (index + bits - 1) >> bitsLog2
       newBitChunk(chunk.take(toTake), minBitIndex, index)
     }
@@ -2405,14 +2406,14 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       val lo = from max 0
       if (lo <= 0 && until >= self.length) self
       else if (lo >= self.length || until <= lo) newBitChunk(Chunk.empty, 0, 0)
-      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + until min self.maxBitIndex)
+      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + (until min self.length))
     }
 
     def sliceIterator(offset: Int, length: Int): ChunkIterator[Boolean] = {
       val lo = offset max 0
       if (lo <= 0 && length >= self.length) self
       else if (lo >= self.length || length <= 0) ChunkIterator.empty
-      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + lo + length min self.maxBitIndex)
+      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + lo + (length min (self.length - lo)))
     }
 
   }
@@ -2484,7 +2485,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         val maxByte      = bytes(maxByteIndex)
         val maxByteValue = (maxByte & 0xff) >> bits - (maxBitIndex & bits - 1)
         bytes.slice(minByteIndex, maxByteIndex) :+ maxByteValue.toByte
-      } else bytes
+      } else wholeElements
 
     private def nthByte(n: Int): Byte = {
       val offset    = minBitIndex & 7
@@ -2653,8 +2654,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         if (self.endianness == endianness) fullInts :+ respectEndian(endianness, maxIntValue)
         else fullInts.map(Integer.reverse) :+ respectEndian(endianness, maxIntValue)
 
-      } else if (self.endianness == endianness) ints
-      else ints.map(Integer.reverse)
+      } else if (self.endianness == endianness) wholeElements
+      else wholeElements.map(Integer.reverse)
 
     private def respectEndian(endianness: BitChunk.Endianness, bigEndianValue: Int) =
       if (endianness == BitChunk.Endianness.BigEndian) bigEndianValue
@@ -2761,8 +2762,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         if (self.endianness == endianness) fullLongs :+ respectEndian(endianness, maxLongValue)
         else fullLongs.map(java.lang.Long.reverse) :+ respectEndian(endianness, maxLongValue)
 
-      } else if (self.endianness == endianness) longs
-      else longs.map(java.lang.Long.reverse)
+      } else if (self.endianness == endianness) wholeElements
+      else wholeElements.map(java.lang.Long.reverse)
 
     private def respectEndian(endianness: BitChunk.Endianness, bigEndianValue: Long) =
       if (endianness == BitChunk.Endianness.BigEndian) bigEndianValue
@@ -2788,7 +2789,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         throw new IndexOutOfBoundsException(s"Packed boolean chunk index $n out of bounds [0, $length)")
       else {
         val offset     = n * bits
-        val bitsToRead = if ((n + 1) * bits > unpacked.length) unpacked.length % bits else bits
+        val bitsToRead = bits min (unpacked.length - offset)
         var elem       = zero
         var i          = bitsToRead - 1
         while (i >= 0) {
@@ -2823,8 +2824,16 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       self(index)
 
     def sliceIterator(offset: Int, length: Int): ChunkIterator[T] =
-      if (offset < 0 && offset >= this.length) self
-      else ChunkPackedBoolean(unpacked.slice(offset * bits, length * bits), bits, endianness)
+      if (offset <= 0 && length >= this.length) self
+      else if (offset >= this.length || length <= 0) ChunkIterator.empty
+      else {
+        val from  = offset max 0
+        val count = length min (this.length - from)
+        val start = from * bits
+        // Limited before it is added to `start`: the last element can end at bit 2^31, which is not an `Int`
+        val size = (count * bits) min (unpacked.length - start)
+        ChunkPackedBoolean(unpacked.slice(start, start + size), bits, endianness)
+      }
   }
 
   private case object Empty extends Chunk[Nothing] { self =>
