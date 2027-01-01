@@ -1111,7 +1111,9 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
 
   def awaitRead(implicit trace: Trace): UIO[Any] =
     ref.modify {
-      case s @ State.Empty(notifyProducer) => (notifyProducer.await, s)
+      // `interruptible` because the channel that reads interrupts this wait when it ends without reading everything,
+      // also in an uninterruptible region. Only this wait: the effects of the source stay uninterruptible there.
+      case s @ State.Empty(notifyProducer) => (notifyProducer.await.interruptible, s)
       case s                               => (ZIO.unit, s)
     }.flatten
 }

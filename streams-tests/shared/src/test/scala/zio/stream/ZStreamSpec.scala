@@ -2301,6 +2301,28 @@ object ZStreamSpec extends ZIOBaseSpec {
           } @@ TestAspect.jvmOnly
         ),
         suite("flatMapPar")(
+          test("waits for the running effect of its source when an element fails in an uninterruptible region") {
+            for {
+              started <- Promise.make[Nothing, Unit]
+              ended   <- Ref.make(false)
+              effect   = started.succeed(()) *> ZIO.sleep(100.millis) *> ended.set(true).as(2)
+              failing  = ZStream.fromZIO(started.await *> ZIO.fail("error"))
+              fiber <- (ZStream(1) ++ ZStream.fromZIO(effect))
+                         .flatMapPar(1)(_ => failing)
+                         .runCollect
+                         .exit
+                         .uninterruptible
+                         .forkDaemon
+              exit   <- fiber.join.timeout(30.seconds)
+              result <- ended.get
+            } yield assertTrue(exit == Some(Exit.fail("error")), result)
+          } @@ TestAspect.withLiveClock,
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber  <- ZStream.repeat(1).flatMapPar(1)(ZStream.succeed(_)).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("guarantee ordering")(check(tinyListOf(Gen.int)) { (m: List[Int]) =>
             for {
               flatMap    <- ZStream.fromIterable(m).flatMap(i => ZStream(i, i)).runCollect
@@ -2480,6 +2502,13 @@ object ZStreamSpec extends ZIOBaseSpec {
           } @@ TestAspect.timeout(20.seconds) @@ exceptJS(nonFlaky(300))
         ),
         suite("flatMapParSwitch")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber <-
+                ZStream.repeat(1).flatMapParSwitch(1)(ZStream.succeed(_)).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("guarantee ordering no parallelism") {
             for {
               lastExecuted <- Ref.make(false)
@@ -3672,6 +3701,23 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("mapZIOPar")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber  <- ZStream.repeat(1).mapZIOPar(1)(ZIO.succeed(_)).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
+          test("waits for the running effect of its source when an element fails in an uninterruptible region") {
+            for {
+              started <- Promise.make[Nothing, Unit]
+              ended   <- Ref.make(false)
+              effect   = started.succeed(()) *> ZIO.sleep(100.millis) *> ended.set(true).as(2)
+              stream   = (ZStream(1) ++ ZStream.fromZIO(effect)).mapZIOPar(1)(_ => started.await *> ZIO.fail("error"))
+              fiber   <- stream.runCollect.exit.uninterruptible.forkDaemon
+              exit    <- fiber.join.timeout(30.seconds)
+              result  <- ended.get
+            } yield assertTrue(exit == Some(Exit.fail("error")), result)
+          } @@ TestAspect.withLiveClock,
           test("foreachParN equivalence") {
             checkN(10)(Gen.small(Gen.listOfN(_)(Gen.byte)), Gen.function(Gen.successes(Gen.byte))) { (data, f) =>
               val s = ZStream.fromIterable(data)
@@ -3899,6 +3945,13 @@ object ZStreamSpec extends ZIOBaseSpec {
           } @@ TestAspect.timeout(2.seconds) @@ TestAspect.nonFlaky
         ),
         suite("mapZIOParUnordered")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber <-
+                ZStream.repeat(1).mapZIOParUnordered(1)(ZIO.succeed(_)).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("foreachParN equivalence") {
             checkN(10)(Gen.small(Gen.listOfN(_)(Gen.byte)), Gen.function(Gen.successes(Gen.byte))) { (data, f) =>
               val s = ZStream.fromIterable(data)
