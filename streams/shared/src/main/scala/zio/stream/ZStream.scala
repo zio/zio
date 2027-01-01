@@ -6923,8 +6923,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * element and wait for it to be taken, and allows a consumer to wait for an
    * element to be available.
    *
-   * After `shutdown`, `offer` and `take` are interrupted, also the ones that
-   * were waiting.
+   * After `shutdown`, `offer`, `take` and `poll` are interrupted. So are the
+   * calls that were already waiting.
    */
   private[zio] class Handoff[A](ref: Ref[Handoff.State[A]]) {
     def offer(a: A)(implicit trace: Trace): UIO[Unit] =

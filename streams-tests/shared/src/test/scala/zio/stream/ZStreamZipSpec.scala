@@ -53,7 +53,7 @@ object ZStreamZipSpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk(2)))
         } @@ TestAspect.withLiveClock,
-        test("ends when another fiber waits for a source in an uninterruptible region") {
+        test("ends when another fiber waits for its left source in an uninterruptible region") {
           for {
             started  <- Promise.make[Nothing, Unit]
             slowEmpty = ZStream.execute(started.succeed(()) *> ZIO.sleep(100.millis))
@@ -64,10 +64,31 @@ object ZStreamZipSpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk.empty))
         } @@ TestAspect.withLiveClock,
-        test("ends when another fiber waits for a source that failed in an uninterruptible region") {
+        test("ends when another fiber waits for its right source in an uninterruptible region") {
+          for {
+            started  <- Promise.make[Nothing, Unit]
+            slowEmpty = ZStream.execute(started.succeed(()) *> ZIO.sleep(100.millis))
+            stream = ZStream.empty.combine[Any, Nothing, Unit, Int, Int](slowEmpty)(()) { (_, _, right) =>
+                       right.as((1, ())).exit
+                     }
+            fiber  <- ZStream.execute(started.await).zipLatest(stream).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk.empty))
+        } @@ TestAspect.withLiveClock,
+        test("ends when another fiber waits for a left source that failed in an uninterruptible region") {
           val slowEmpty = ZStream.execute(ZIO.sleep(100.millis))
           val stream = ZStream.fail("boom").combine[Any, String, Unit, Int, Int](ZStream.empty)(()) { (_, left, _) =>
             left.exit *> left.as((1, ())).exit
+          }
+          for {
+            fiber  <- slowEmpty.zipLatest(stream).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk.empty))
+        } @@ TestAspect.withLiveClock,
+        test("ends when another fiber waits for a right source that failed in an uninterruptible region") {
+          val slowEmpty = ZStream.execute(ZIO.sleep(100.millis))
+          val stream = ZStream.empty.combine[Any, String, Unit, Int, Int](ZStream.fail("boom"))(()) { (_, _, right) =>
+            right.exit *> right.as((1, ())).exit
           }
           for {
             fiber  <- slowEmpty.zipLatest(stream).runCollect.uninterruptible.forkDaemon
@@ -135,7 +156,7 @@ object ZStreamZipSpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk(2)))
         } @@ TestAspect.withLiveClock,
-        test("ends when another fiber waits for a source in an uninterruptible region") {
+        test("ends when another fiber waits for its left source in an uninterruptible region") {
           for {
             started  <- Promise.make[Nothing, Unit]
             slowEmpty = ZStream.execute(started.succeed(()) *> ZIO.sleep(100.millis))
@@ -146,11 +167,33 @@ object ZStreamZipSpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk.empty))
         } @@ TestAspect.withLiveClock,
-        test("ends when another fiber waits for a source that failed in an uninterruptible region") {
+        test("ends when another fiber waits for its right source in an uninterruptible region") {
+          for {
+            started  <- Promise.make[Nothing, Unit]
+            slowEmpty = ZStream.execute(started.succeed(()) *> ZIO.sleep(100.millis))
+            stream = ZStream.empty.combineChunks[Any, Nothing, Unit, Int, Int](slowEmpty)(()) { (_, _, right) =>
+                       right.as((Chunk(1), ())).exit
+                     }
+            fiber  <- ZStream.execute(started.await).zipLatest(stream).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk.empty))
+        } @@ TestAspect.withLiveClock,
+        test("ends when another fiber waits for a left source that failed in an uninterruptible region") {
           val slowEmpty = ZStream.execute(ZIO.sleep(100.millis))
           val stream =
             ZStream.fail("boom").combineChunks[Any, String, Unit, Int, Int](ZStream.empty)(()) { (_, left, _) =>
               left.exit *> left.as((Chunk(1), ())).exit
+            }
+          for {
+            fiber  <- slowEmpty.zipLatest(stream).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk.empty))
+        } @@ TestAspect.withLiveClock,
+        test("ends when another fiber waits for a right source that failed in an uninterruptible region") {
+          val slowEmpty = ZStream.execute(ZIO.sleep(100.millis))
+          val stream =
+            ZStream.empty.combineChunks[Any, String, Unit, Int, Int](ZStream.fail("boom"))(()) { (_, _, right) =>
+              right.exit *> right.as((Chunk(1), ())).exit
             }
           for {
             fiber  <- slowEmpty.zipLatest(stream).runCollect.uninterruptible.forkDaemon
@@ -192,13 +235,23 @@ object ZStreamZipSpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk(1)))
         } @@ TestAspect.withLiveClock,
-        test("ends when another fiber waits for a source in an uninterruptible region") {
+        test("ends when another fiber waits for its left source in an uninterruptible region") {
           for {
             started  <- Promise.make[Nothing, Unit]
             slowEmpty = ZStream.execute(started.succeed(()) *> ZIO.sleep(100.millis))
             stream    = slowEmpty.interleave(ZStream.empty)
             fiber    <- ZStream.execute(started.await).zipLatest(stream).runCollect.uninterruptible.forkDaemon
             result   <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk.empty))
+        } @@ TestAspect.withLiveClock,
+        test("ends when another fiber waits for its right source in an uninterruptible region") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            // `interleave` first reads the end of its left source. The first sleep gives it time to wait for the right one.
+            right   = ZStream.execute(ZIO.sleep(100.millis) *> started.succeed(()) *> ZIO.sleep(100.millis))
+            stream  = ZStream.empty.interleave(right)
+            fiber  <- ZStream.execute(started.await).zipLatest(stream).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk.empty))
         } @@ TestAspect.withLiveClock,
         test("lets the running effect of a source complete in an uninterruptible region") {
