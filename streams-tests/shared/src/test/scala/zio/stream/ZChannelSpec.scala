@@ -607,6 +607,22 @@ object ZChannelSpec extends ZIOBaseSpec {
         }
       ),
       suite("ZChannel#mergeWith")(
+        test("gives all the elements of its input when the finalizer of an interrupted fiber pulls it") {
+          val source  = ZStream.fromIterable(1 to 10).rechunk(1).mapZIO(i => ZIO.sleep(1.millis).as(i))
+          val merged  = ZChannel.identity[Nothing, Chunk[Int], Any].zipPar(ZChannel.unit)
+          val stream  = ZStream.fromChannel(source.channel >>> merged)
+          val pullAll = ZIO.scoped(stream.toPull.flatMap(pull => ZIO.collectAll(List.fill(10)(pull))))
+          for {
+            started <- Promise.make[Nothing, Unit]
+            result  <- Promise.make[Nothing, Exit[Option[Nothing], List[Chunk[Int]]]]
+            fiber <- (started.succeed(()) *> ZIO.never)
+                       .onInterrupt(pullAll.exit.flatMap(result.succeed(_)))
+                       .fork
+            _    <- started.await
+            _    <- fiber.interrupt
+            exit <- result.await
+          } yield assertTrue(exit == Exit.succeed((1 to 10).map(Chunk(_)).toList))
+        } @@ TestAspect.withLiveClock,
         test("simple merge") {
           val conduit = ZChannel
             .writeAll(1, 2, 3)

@@ -289,7 +289,9 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
 
                 result = ChannelState.Effect(
                   drainer.forkDaemon.map { fiber =>
-                    addFinalizer(exit => fiber.interrupt *> restorePipe(exit, inputExecutor))
+                    // `close`, because a reader that still waits for an element would otherwise wait forever: in an
+                    // uninterruptible region, this fiber can be interrupted before the fibers that read
+                    addFinalizer(exit => fiber.interrupt *> bridgeInput.close *> restorePipe(exit, inputExecutor))
                   }
                 )
               }
@@ -1029,6 +1031,13 @@ private[stream] sealed trait AsyncInputProducer[-Err, -Elem, -Done] {
   def done(a: Done)(implicit trace: Trace): UIO[Any]
   def error(cause: Cause[Err])(implicit trace: Trace): UIO[Any]
   def awaitRead(implicit trace: Trace): UIO[Any]
+
+  /**
+   * Interrupts the consumers that wait for an element, and the ones that read
+   * later. To call once the producer has stopped. Does nothing when it already
+   * sent a done or error signal.
+   */
+  def close(implicit trace: Trace): UIO[Any]
 }
 
 /**
@@ -1094,30 +1103,29 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
       ref.modify {
         case State.Emit(notifyConsumers) =>
           val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
-          (awaitElement(p).foldCause(onError, _.fold(onDone, onElement)), State.Emit(notifyConsumers.enqueue(p)))
+          (p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(notifyConsumers.enqueue(p)))
         case s @ State.Error(a) => (ZIO.succeed(onError(a)), s)
         case s @ State.Done(a)  => (ZIO.succeed(onDone(a)), s)
         case s @ State.Empty(notifyProducer) =>
           val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
-          (
-            notifyProducer.succeedUnit *> awaitElement(p).foldCause(onError, _.fold(onDone, onElement)),
-            State.Emit(Queue(p))
-          )
+          (notifyProducer.succeedUnit *> p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(Queue(p)))
       }.flatten
     }
-
-  // `interruptible` because the producer can be interrupted in `awaitRead`, also in an uninterruptible region. It then
-  // never answers, and only an interruption ends this wait.
-  private def awaitElement(
-    element: Promise[Err, Either[Done, Elem]]
-  )(implicit trace: Trace): IO[Err, Either[Done, Elem]] =
-    element.await.interruptible
 
   def take[A](implicit trace: Trace): UIO[Exit[Either[Err, Done], Elem]] =
     takeWith(c => Exit.failCause(c.map(Left(_))), Exit.succeed(_), d => Exit.fail(Right(d)))
 
   def close(implicit trace: Trace): UIO[Any] =
-    ZIO.fiberIdWith(id => error(Cause.interrupt(id)))
+    ZIO.fiberIdWith { fiberId =>
+      val cause = Cause.interrupt(fiberId)
+      ref.modify {
+        case State.Emit(notifyConsumers) =>
+          (ZIO.foreachDiscard(notifyConsumers)(_.failCause(cause)), State.Error(cause))
+        case State.Empty(_)     => (ZIO.unit, State.Error(cause))
+        case s @ State.Error(_) => (ZIO.unit, s)
+        case s @ State.Done(_)  => (ZIO.unit, s)
+      }.flatten
+    }
 
   def awaitRead(implicit trace: Trace): UIO[Any] =
     ref.modify {
