@@ -62,8 +62,11 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
     go()
   }
 
-  override def read(cbuf: Array[Char], off: Int, len: Int): Int =
-    if (done) {
+  override def read(cbuf: Array[Char], off: Int, len: Int): Int = {
+    val isOutsideBuffer = off < 0 || len < 0 || len > cbuf.length - off
+    if (isOutsideBuffer) {
+      throw new IndexOutOfBoundsException(s"off $off, len $len, buffer length ${cbuf.length}")
+    } else if (done) {
       -1
     } else {
       if (len != 0) {
@@ -73,6 +76,7 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
         0
       }
     }
+  }
 
   @tailrec
   private def doRead(cbuf: Array[Char], off: Int, len: Int, written: Int): Int =
@@ -91,11 +95,8 @@ private[zio] class ZReader(private var chunks: Iterator[Chunk[Char]]) extends ja
     }
 
   private def readFromCurrentChunk(cbuf: Array[Char], off: Int, len: Int): Unit = {
-    var i: Int = 0
-    while (i < len) {
-      cbuf.update(off + i, readOne())
-      i += 1
-    }
+    current.toArray(currentPos, cbuf, off, len)
+    currentPos += len
   }
 
   override def close(): Unit = {

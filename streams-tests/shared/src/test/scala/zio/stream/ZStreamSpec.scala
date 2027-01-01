@@ -6003,6 +6003,266 @@ object ZStreamSpec extends ZIOBaseSpec {
               }
             }
           },
+          test("reads an array chunk in several reads") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2, 3, 4, 5)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("reads a slice of an array chunk") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](9, 1, 2, 3, 4, 5, 9).slice(1, 6)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("reads an array chunk with an offset") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk.ByteArray(Array[Byte](9, 1, 2, 3, 4, 5, 9), 1, 5)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("reads a slice of an array chunk with an offset") {
+            ZIO.scoped {
+              ZStream
+                .fromChunk(Chunk.ByteArray(Array[Byte](9, 9, 1, 2, 3, 4, 5, 9), 1, 7).slice(1, 6))
+                .toInputStream
+                .map { is =>
+                  val buffer   = new Array[Byte](4)
+                  val read1    = is.read(buffer, 0, 2)
+                  val content1 = Chunk.fromArray(buffer.clone())
+                  val read2    = is.read(buffer, 0, 4)
+                  val content2 = Chunk.fromArray(buffer.clone())
+                  assertTrue(
+                    read1 == 2,
+                    content1 == Chunk[Byte](1, 2, 0, 0),
+                    read2 == 3,
+                    content2 == Chunk[Byte](3, 4, 5, 0)
+                  )
+                }
+            }
+          },
+          test("reads two concatenated chunks") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2, 3) ++ Chunk[Byte](4, 5)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("reads a chunk with appended elements") {
+            ZIO.scoped {
+              ZStream.fromChunk((Chunk[Byte](1, 2, 3) :+ 4.toByte :+ 5.toByte)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("reads a chunk with prepended elements") {
+            ZIO.scoped {
+              ZStream.fromChunk((1.toByte +: 2.toByte +: 3.toByte +: Chunk[Byte](4, 5))).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("reads a chunk with an updated element") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2, 9, 4, 5).updated(2, 3.toByte)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("reads a chunk made from a vector") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk.fromIterable(Vector[Byte](1, 2, 3, 4, 5))).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Byte](1, 2, 0, 0),
+                  read2 == 3,
+                  content2 == Chunk[Byte](3, 4, 5, 0)
+                )
+              }
+            }
+          },
+          test("fills the buffer from several chunks") {
+            ZIO.scoped {
+              ZStream.fromChunks(Chunk[Byte](1, 2), Chunk[Byte](3), Chunk[Byte](4, 5)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 0, 4)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 1)
+                val content2 = Chunk.fromArray(buffer.clone())
+                val read3    = is.read(buffer, 0, 4)
+                assertTrue(
+                  read1 == 4,
+                  content1 == Chunk[Byte](1, 2, 3, 4),
+                  read2 == 1,
+                  content2 == Chunk[Byte](5, 2, 3, 4),
+                  read3 == -1
+                )
+              }
+            }
+          },
+          test("writes at the given offset of the buffer") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 1, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                assertTrue(read1 == 2, content1 == Chunk[Byte](0, 1, 2, 0))
+              }
+            }
+          },
+          test("reads into a buffer after a single read") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2, 3)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read()
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(read1 == 1, read2 == 2, content2 == Chunk[Byte](2, 3, 0, 0))
+              }
+            }
+          },
+          test("reads nothing when the length is 0") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2)).toInputStream.map { is =>
+                val buffer   = new Array[Byte](4)
+                val read1    = is.read(buffer, 4, 0)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = is.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 0,
+                  content1 == Chunk[Byte](0, 0, 0, 0),
+                  read2 == 2,
+                  content2 == Chunk[Byte](1, 2, 0, 0)
+                )
+              }
+            }
+          },
+          test("throws and reads nothing when the offset is negative") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2)).toInputStream.flatMap { is =>
+                val buffer = new Array[Byte](4)
+                for {
+                  exit <- ZIO.attempt(is.read(buffer, -1, 2)).exit
+                  n    <- ZIO.succeed(is.read(buffer, 0, 4))
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) &&
+                  assertTrue(n == 2, Chunk.fromArray(buffer) == Chunk[Byte](1, 2, 0, 0))
+              }
+            }
+          },
+          test("throws and reads nothing when the length is negative") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2)).toInputStream.flatMap { is =>
+                val buffer = new Array[Byte](4)
+                for {
+                  exit <- ZIO.attempt(is.read(buffer, 0, -1)).exit
+                  n    <- ZIO.succeed(is.read(buffer, 0, 4))
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) &&
+                  assertTrue(n == 2, Chunk.fromArray(buffer) == Chunk[Byte](1, 2, 0, 0))
+              }
+            }
+          },
+          test("throws and reads nothing when the range ends after the buffer") {
+            ZIO.scoped {
+              ZStream.fromChunks(Chunk[Byte](1), Chunk[Byte](2)).toInputStream.flatMap { is =>
+                val buffer = new Array[Byte](4)
+                for {
+                  exit <- ZIO.attempt(is.read(buffer, 3, 2)).exit
+                  n    <- ZIO.succeed(is.read(buffer, 0, 4))
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) &&
+                  assertTrue(n == 2, Chunk.fromArray(buffer) == Chunk[Byte](1, 2, 0, 0))
+              }
+            }
+          },
+          test("throws after the end of the stream when the offset is negative") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Byte](1, 2)).toInputStream.flatMap { is =>
+                val buffer = new Array[Byte](4)
+                for {
+                  n    <- ZIO.succeed(is.read(buffer, 0, 4))
+                  exit <- ZIO.attempt(is.read(buffer, -1, 2)).exit
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) && assertTrue(n == 2)
+              }
+            }
+          },
           test("`available` returns the size of chunk's leftover") {
             ZIO.scoped {
               ZStream
@@ -6219,6 +6479,268 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("toReader")(
+          test("reads an array chunk in several reads") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b', 'c', 'd', 'e')).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                  read2 == 3,
+                  content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                )
+              }
+            }
+          },
+          test("reads a slice of an array chunk") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('i', 'a', 'b', 'c', 'd', 'e', 'i').slice(1, 6)).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                  read2 == 3,
+                  content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                )
+              }
+            }
+          },
+          test("reads an array chunk with an offset") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk.CharArray(Array[Char]('i', 'a', 'b', 'c', 'd', 'e', 'i'), 1, 5)).toReader.map {
+                reader =>
+                  val buffer   = new Array[Char](4)
+                  val read1    = reader.read(buffer, 0, 2)
+                  val content1 = Chunk.fromArray(buffer.clone())
+                  val read2    = reader.read(buffer, 0, 4)
+                  val content2 = Chunk.fromArray(buffer.clone())
+                  assertTrue(
+                    read1 == 2,
+                    content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                    read2 == 3,
+                    content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                  )
+              }
+            }
+          },
+          test("reads a slice of an array chunk with an offset") {
+            ZIO.scoped {
+              ZStream
+                .fromChunk(Chunk.CharArray(Array[Char]('i', 'i', 'a', 'b', 'c', 'd', 'e', 'i'), 1, 7).slice(1, 6))
+                .toReader
+                .map { reader =>
+                  val buffer   = new Array[Char](4)
+                  val read1    = reader.read(buffer, 0, 2)
+                  val content1 = Chunk.fromArray(buffer.clone())
+                  val read2    = reader.read(buffer, 0, 4)
+                  val content2 = Chunk.fromArray(buffer.clone())
+                  assertTrue(
+                    read1 == 2,
+                    content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                    read2 == 3,
+                    content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                  )
+                }
+            }
+          },
+          test("reads two concatenated chunks") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b', 'c') ++ Chunk[Char]('d', 'e')).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                  read2 == 3,
+                  content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                )
+              }
+            }
+          },
+          test("reads a chunk with appended elements") {
+            ZIO.scoped {
+              ZStream.fromChunk((Chunk[Char]('a', 'b', 'c') :+ 'd' :+ 'e')).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                  read2 == 3,
+                  content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                )
+              }
+            }
+          },
+          test("reads a chunk with prepended elements") {
+            ZIO.scoped {
+              ZStream.fromChunk(('a' +: 'b' +: 'c' +: Chunk[Char]('d', 'e'))).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                  read2 == 3,
+                  content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                )
+              }
+            }
+          },
+          test("reads a chunk with an updated element") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b', 'i', 'd', 'e').updated(2, 'c')).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                  read2 == 3,
+                  content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                )
+              }
+            }
+          },
+          test("reads a chunk made from a vector") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk.fromIterable(Vector[Char]('a', 'b', 'c', 'd', 'e'))).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 0, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 2,
+                  content1 == Chunk[Char]('a', 'b', '\u0000', '\u0000'),
+                  read2 == 3,
+                  content2 == Chunk[Char]('c', 'd', 'e', '\u0000')
+                )
+              }
+            }
+          },
+          test("fills the buffer from several chunks") {
+            ZIO.scoped {
+              ZStream.fromChunks(Chunk[Char]('a', 'b'), Chunk[Char]('c'), Chunk[Char]('d', 'e')).toReader.map {
+                reader =>
+                  val buffer   = new Array[Char](4)
+                  val read1    = reader.read(buffer, 0, 4)
+                  val content1 = Chunk.fromArray(buffer.clone())
+                  val read2    = reader.read(buffer, 0, 1)
+                  val content2 = Chunk.fromArray(buffer.clone())
+                  val read3    = reader.read(buffer, 0, 4)
+                  assertTrue(
+                    read1 == 4,
+                    content1 == Chunk[Char]('a', 'b', 'c', 'd'),
+                    read2 == 1,
+                    content2 == Chunk[Char]('e', 'b', 'c', 'd'),
+                    read3 == -1
+                  )
+              }
+            }
+          },
+          test("writes at the given offset of the buffer") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b')).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 1, 2)
+                val content1 = Chunk.fromArray(buffer.clone())
+                assertTrue(read1 == 2, content1 == Chunk[Char]('\u0000', 'a', 'b', '\u0000'))
+              }
+            }
+          },
+          test("reads into a buffer after a single read") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b', 'c')).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read()
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(read1 == 'a', read2 == 2, content2 == Chunk[Char]('b', 'c', '\u0000', '\u0000'))
+              }
+            }
+          },
+          test("reads nothing when the length is 0") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b')).toReader.map { reader =>
+                val buffer   = new Array[Char](4)
+                val read1    = reader.read(buffer, 4, 0)
+                val content1 = Chunk.fromArray(buffer.clone())
+                val read2    = reader.read(buffer, 0, 4)
+                val content2 = Chunk.fromArray(buffer.clone())
+                assertTrue(
+                  read1 == 0,
+                  content1 == Chunk[Char]('\u0000', '\u0000', '\u0000', '\u0000'),
+                  read2 == 2,
+                  content2 == Chunk[Char]('a', 'b', '\u0000', '\u0000')
+                )
+              }
+            }
+          },
+          test("throws and reads nothing when the offset is negative") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b')).toReader.flatMap { reader =>
+                val buffer = new Array[Char](4)
+                for {
+                  exit <- ZIO.attempt(reader.read(buffer, -1, 2)).exit
+                  n    <- ZIO.succeed(reader.read(buffer, 0, 4))
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) &&
+                  assertTrue(n == 2, Chunk.fromArray(buffer) == Chunk[Char]('a', 'b', '\u0000', '\u0000'))
+              }
+            }
+          },
+          test("throws and reads nothing when the length is negative") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b')).toReader.flatMap { reader =>
+                val buffer = new Array[Char](4)
+                for {
+                  exit <- ZIO.attempt(reader.read(buffer, 0, -1)).exit
+                  n    <- ZIO.succeed(reader.read(buffer, 0, 4))
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) &&
+                  assertTrue(n == 2, Chunk.fromArray(buffer) == Chunk[Char]('a', 'b', '\u0000', '\u0000'))
+              }
+            }
+          },
+          test("throws and reads nothing when the range ends after the buffer") {
+            ZIO.scoped {
+              ZStream.fromChunks(Chunk[Char]('a'), Chunk[Char]('b')).toReader.flatMap { reader =>
+                val buffer = new Array[Char](4)
+                for {
+                  exit <- ZIO.attempt(reader.read(buffer, 3, 2)).exit
+                  n    <- ZIO.succeed(reader.read(buffer, 0, 4))
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) &&
+                  assertTrue(n == 2, Chunk.fromArray(buffer) == Chunk[Char]('a', 'b', '\u0000', '\u0000'))
+              }
+            }
+          },
+          test("throws after the end of the stream when the offset is negative") {
+            ZIO.scoped {
+              ZStream.fromChunk(Chunk[Char]('a', 'b')).toReader.flatMap { reader =>
+                val buffer = new Array[Char](4)
+                for {
+                  n    <- ZIO.succeed(reader.read(buffer, 0, 4))
+                  exit <- ZIO.attempt(reader.read(buffer, -1, 2)).exit
+                } yield assert(exit)(fails(isSubtype[IndexOutOfBoundsException](anything))) && assertTrue(n == 2)
+              }
+            }
+          },
           test("read one-by-one") {
             check(tinyListOf(Gen.chunkOf(Gen.char))) { chunks =>
               val content = chunks.flatMap(_.toList)
