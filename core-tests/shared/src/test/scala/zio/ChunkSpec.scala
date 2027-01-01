@@ -318,6 +318,10 @@ object ChunkSpec extends ZIOBaseSpec {
         assert(c.flatMap(f).toList)(equalTo(c.toList.flatMap(f.andThen(_.toList))))
       }
     },
+    test("flatMap keeps ints in an array of ints") {
+      val chunk = Chunk(1, 3).flatMap(i => Chunk(i, i + 1))
+      assertTrue(chunk == Chunk(1, 2, 3, 4), chunk.isInstanceOf[Chunk.IntArray])
+    } @@ TestAspect.exceptJS, // on Scala.js, every chunk is built with the tag of references
     suite("flatMap with elements of different classes")(
       test("keeps primitive values of different types and strings") {
         val chunk = Chunk[Any](1, "a", 2L, 'c').flatMap(Chunk.single(_))

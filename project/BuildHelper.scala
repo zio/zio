@@ -12,9 +12,25 @@ import scala.scalanative.sbtplugin.ScalaNativePlugin.autoImport.*
 object BuildHelper {
   val Scala212: String = "2.12.21"
   val Scala213: String = "2.13.18"
-  val Scala3: String   = "3.3.9"
+  val Scala3: String   = "3.9.0"
 
-  val JdkReleaseVersion: String = "11"
+  val JdkReleaseVersion: String = "17"
+
+  /**
+   * Compiles with `-release 15` on Scala 2.12. For `test-magnolia-tests`, which
+   * isn't published.
+   *
+   * From JDK 16, classes such as `java.time.Instant` carry the annotation
+   * `@jdk.internal.ValueBased`. `-release` hides that annotation, and Scala
+   * 2.12 then fails to compile a `DeriveGen` for these classes.
+   */
+  lazy val lowerJdkReleaseOnScala212: Seq[Setting[_]] = Seq(
+    scalacOptions := {
+      val options = scalacOptions.value
+      if (scalaVersion.value == Scala212) options.map(option => if (option == JdkReleaseVersion) "15" else option)
+      else options
+    }
+  )
 
   lazy val isRelease = {
     val value = sys.env.contains("CI_RELEASE_MODE")
@@ -48,7 +64,7 @@ object BuildHelper {
     "-Ywarn-value-discard"
   )
 
-  private def optimizerOptions(optimize: Boolean, isScala213: Boolean, projectName: String) =
+  private def optimizerOptions(optimize: Boolean, scalaVersion: ScalaVersion, projectName: String) =
     if (optimize) {
       val inlineFrom = projectName match {
         case "zio"         => List("zio.**")
@@ -56,20 +72,26 @@ object BuildHelper {
         case "zio-test"    => Nil
         case _             => List("zio.internal.**")
       }
-      val scala213Flags =
-        if (isScala213)
-          Seq(
-            "-opt-inline-from:scala.**", // We get some weird errors when trying to inline Scala 2.12 std lib
-            "-Ybackend-parallelism:4"
-          )
-        else Nil
-      scala213Flags ++ Seq(
-        "-opt:l:method",
-        "-opt:l:inline",
-        // To remove calls to `assert` in releases. Assertions are level 2000
-        "-Xelide-below",
-        "2001"
-      ) ++ inlineFrom.map(p => s"-opt-inline-from:$p")
+      scalaVersion match {
+        case ScalaVersion.`3` =>
+          // No `-opt-inline`. Scala 3.9.0 can crash or generate wrong code with it. And code inlined from `scala.**` can
+          // refer to internal classes of the standard library, which are different for a user of a newer Scala version.
+          Seq("-opt")
+        case _ =>
+          val scala213Flags =
+            if (scalaVersion == ScalaVersion.`2.13`)
+              Seq(
+                "-opt-inline-from:scala.**" // We get some weird errors when trying to inline Scala 2.12 std lib
+              )
+            else Nil
+          scala213Flags ++ Seq(
+            "-opt:l:method",
+            "-opt:l:inline",
+            // To remove calls to `assert` in releases. Assertions are level 2000
+            "-Xelide-below",
+            "2001"
+          ) ++ inlineFrom.map(p => s"-opt-inline-from:$p")
+      }
     } else Nil
 
   def buildInfoSettings(packageName: String) =
@@ -138,13 +160,14 @@ object BuildHelper {
           "-Xignore-scala2-macros",
           "-Xmax-inlines:64",
           "-noindent",
-          "-Yfuture-lazy-vals"
-        )
+          // No `-Ybackend-parallelism`, unlike Scala 2.13: it's experimental in Scala 3.9, and can crash the compiler
+          "-Wconf:msg=Implicit parameters should be provided with a `using` clause:s"
+        ) ++ optimizerOptions(optimize, ScalaVersion.`3`, projectName = projectName)
       case Some((2, 13)) =>
         Seq(
           "-Ywarn-unused:params,-implicits",
           "-Ybackend-parallelism:4"
-        ) ++ std2xOptions ++ optimizerOptions(optimize, isScala213 = true, projectName = projectName)
+        ) ++ std2xOptions ++ optimizerOptions(optimize, ScalaVersion.`2.13`, projectName = projectName)
       case Some((2, 12)) =>
         Seq(
           "-opt-warnings",
@@ -161,7 +184,7 @@ object BuildHelper {
           "-Xsource:2.13",
           "-Xmax-classfile-name",
           "242"
-        ) ++ std2xOptions ++ optimizerOptions(optimize, isScala213 = false, projectName = projectName)
+        ) ++ std2xOptions ++ optimizerOptions(optimize, ScalaVersion.`2.12`, projectName = projectName)
       case _ => Seq.empty
     }
 
@@ -269,9 +292,7 @@ object BuildHelper {
     },
     scalacOptions += "-P:scalanative:genStaticForwardersForNonTopLevelObjects",
     Test / fork := false,
-    bspEnabled  := false,
-    // We get issues with this in Scala native. In either way, it's not needed since it doesn't run on the JVM
-    scalacOptions -= "-Yfuture-lazy-vals"
+    bspEnabled  := false
   )
 
   def jsSettings: List[Def.Setting[_]] = List(
@@ -312,4 +333,12 @@ object BuildHelper {
   implicit class ModuleHelper(p: Project) {
     def module: Project = p.in(file(p.id)).settings(stdSettings(p.id))
   }
+
+  private sealed trait ScalaVersion
+  private object ScalaVersion {
+    case object `2.12` extends ScalaVersion
+    case object `2.13` extends ScalaVersion
+    case object `3`    extends ScalaVersion
+  }
+
 }

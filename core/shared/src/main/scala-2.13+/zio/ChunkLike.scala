@@ -124,7 +124,7 @@ trait ChunkLike[+A]
       // The class tag of the first non-empty inner chunk fits only when every element is of that class. When one is
       // not, the copy throws, and the elements go into an array of references instead, as in `toArray`.
       val dest =
-        try copyChunks(chunks, Array.ofDim(total)(B0))
+        try copyChunks(chunks, B0.newArray(total))
         catch {
           case _: ClassCastException | _: ArrayStoreException =>
             copyChunks(chunks, Array.ofDim[AnyRef](total).asInstanceOf[Array[B]])

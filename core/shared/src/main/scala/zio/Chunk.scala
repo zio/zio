@@ -508,7 +508,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   override def equals(that: Any): Boolean =
     (self eq that.asInstanceOf[AnyRef]) || (that match {
-      case that: scala.collection.Seq[_] => self.corresponds(that)(_ == _)
+      case that: scala.collection.Seq[?] => self.corresponds(that)(_ == _)
       case _                             => false
     })
 
@@ -1324,7 +1324,10 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   private final def toArrayOrNull[A1 >: A]: Array[A1] =
     if (self eq Chunk.Empty) null
-    else self.toArray(Chunk.classTagOf(self))
+    else {
+      implicit val ct: ClassTag[A1] = Chunk.classTagOf(self)
+      self.toArray[A1]
+    }
 }
 
 /**
@@ -1536,8 +1539,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    */
   def fromJavaIterable[A](iterable: java.lang.Iterable[A]): Chunk[A] = {
     val builder = ChunkBuilder.make[A]()
-    if (iterable.isInstanceOf[java.util.Collection[_]]) {
-      builder.sizeHint(iterable.asInstanceOf[java.util.Collection[_]].size())
+    if (iterable.isInstanceOf[java.util.Collection[?]]) {
+      builder.sizeHint(iterable.asInstanceOf[java.util.Collection[?]].size())
     }
     val iterator = iterable.iterator()
     while (iterator.hasNext()) {
@@ -1659,17 +1662,17 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    */
   private[zio] def classTagOf[A](chunk: Chunk[A]): ClassTag[A] =
     chunk match {
-      case x: AppendN[_]            => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Arr[_]                => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Concat[_]             => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: AppendN[?]            => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Arr[?]                => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Concat[?]             => x.classTag.asInstanceOf[ClassTag[A]]
       case _: Empty.type            => classTag[java.lang.Object].asInstanceOf[ClassTag[A]]
-      case x: PrependN[_]           => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Singleton[_]          => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Slice[_]              => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: Update[_]             => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: VectorChunk[_]        => x.classTag.asInstanceOf[ClassTag[A]]
-      case x: ChunkPackedBoolean[_] => x.classTag.asInstanceOf[ClassTag[A]]
-      case _: BitChunk[_]           => ClassTag.Boolean.asInstanceOf[ClassTag[A]]
+      case x: PrependN[?]           => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Singleton[?]          => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Slice[?]              => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: Update[?]             => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: VectorChunk[?]        => x.classTag.asInstanceOf[ClassTag[A]]
+      case x: ChunkPackedBoolean[?] => x.classTag.asInstanceOf[ClassTag[A]]
+      case _: BitChunk[?]           => ClassTag.Boolean.asInstanceOf[ClassTag[A]]
     }
 
   /**
@@ -2969,7 +2972,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3083,7 +3086,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3197,7 +3200,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3311,7 +3314,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3425,7 +3428,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3539,7 +3542,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3651,7 +3654,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
@@ -3767,7 +3770,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else {
         val oldArr = array
         val head   = f(oldArr(offset))
-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
+        var newArr = Chunk.Tags.fromValue(head).newArray(len)
         var i      = 1
         newArr(0) = head
         while (i < len) {
