@@ -3,7 +3,7 @@ package zio.test.junit
 import org.junit.runner.Description
 import org.junit.runner.manipulation.{Filter, NoTestsRemainException}
 import org.junit.runner.notification.{RunListener, RunNotifier}
-import zio.ZIO
+import zio.{Chunk, ZIO}
 import zio.test._
 
 import scala.collection.mutable.ListBuffer
@@ -31,6 +31,21 @@ object ZTestJUnitRunnerSpec extends ZIOSpecDefault {
       assertZIO(ZIO.attempt(runner.filter(byName("missing"))).exit)(
         Assertion.fails(Assertion.isSubtype[NoTestsRemainException](Assertion.anything))
       )
+    },
+    test("filters the tests of a suite that is built by an effect") {
+      val runner = new ZTestJUnitRunner(classOf[EffectfulTests])
+      runner.filter(byName("a"))
+      assertZIO(run(runner))(Assertion.equalTo(List("a")))
+    },
+    test("filters the tests of a sequential suite") {
+      val runner = new ZTestJUnitRunner(classOf[EffectfulTests])
+      runner.filter(byName("c"))
+      assertZIO(run(runner))(Assertion.equalTo(List("c")))
+    },
+    test("runs no test when the filter accepts no test of a suite that is built by an effect") {
+      val runner = new ZTestJUnitRunner(classOf[EffectfulTests])
+      runner.filter(byName("missing"))
+      assertZIO(run(runner))(Assertion.isEmpty)
     }
   )
 
@@ -60,5 +75,12 @@ class TwoTests extends ZIOSpecDefault {
   def spec = suite("suite")(
     test("a")(assertCompletes),
     test("b")(assertCompletes)
+  )
+}
+
+class EffectfulTests extends ZIOSpecDefault {
+  def spec = suite("suite")(
+    suite("effect")(ZIO.succeed(Chunk(test("a")(assertCompletes), test("b")(assertCompletes)))),
+    suite("sequential")(test("c")(assertCompletes)) @@ TestAspect.sequential
   )
 }
