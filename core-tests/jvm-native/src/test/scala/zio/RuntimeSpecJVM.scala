@@ -40,6 +40,27 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
                      }
         } yield assertTrue(started.forall(_ == true))
       },
+      test("submit and submitAndYield from a worker of another scheduler") {
+        val other = Executor.makeDefault(autoBlocking = false)
+
+        // Whether the task runs on `other`, and whether it runs on the default executor.
+        def ranOn(submit: Runnable => Any): UIO[(Boolean, Boolean)] =
+          for {
+            promise <- Promise.make[Nothing, (Boolean, Boolean)]
+            _ <- ZIO.succeed(submit { () =>
+                   val result = (other.isCurrentThreadInExecutor, Runtime.defaultExecutor.isCurrentThreadInExecutor)
+                   promise.unsafe.done(Exit.succeed(result))(Unsafe)
+                 })
+            result <- promise.await
+          } yield result
+
+        ZIO.onExecutor(Runtime.defaultExecutor) {
+          for {
+            submitted <- ranOn(other.submitOrThrow(_)(Unsafe))
+            yielded   <- ranOn(other.submitAndYieldOrThrow(_)(Unsafe))
+          } yield assertTrue(submitted == ((true, false)), yielded == ((true, false)))
+        }
+      },
       test("ZScheduler supports scala.concurrent.blocking and scala.concurrent.Await") {
         val promise = scala.concurrent.Promise[Unit]()
         val latch   = new CountDownLatch(50)
