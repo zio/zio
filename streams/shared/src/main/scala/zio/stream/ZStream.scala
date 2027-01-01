@@ -1051,15 +1051,17 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def combine[R1 <: R, E1 >: E, S, A2, A3](that: => ZStream[R1, E1, A2])(s: => S)(
     f: (S, ZIO[R, Option[E], A], ZIO[R1, Option[E1], A2]) => ZIO[R1, Nothing, Exit[Option[E1], (A3, S)]]
   )(implicit trace: Trace): ZStream[R1, E1, A3] = {
+    // `interruptible` because the consumer answers these waits, and no longer does once the stream has ended. Each
+    // producer runs on its own fiber, so the end of the stream can interrupt them, also in an uninterruptible region.
     def producer[Err, Elem](
       handoff: ZStream.Handoff[Exit[Option[Err], Elem]],
       latch: ZStream.Handoff[Unit]
     ): ZChannel[R1, Err, Elem, Any, Nothing, Nothing, Any] =
-      ZChannel.fromZIO(latch.take) *>
+      ZChannel.fromZIO(latch.take.interruptible) *>
         ZChannel.readWithCause[R1, Err, Elem, Any, Nothing, Nothing, Any](
-          value => ZChannel.fromZIO(handoff.offer(Exit.succeed(value))) *> producer(handoff, latch),
-          cause => ZChannel.fromZIO(handoff.offer(Exit.failCause(cause.map(Some(_))))),
-          _ => ZChannel.fromZIO(handoff.offer(Exit.failNone)) *> producer(handoff, latch)
+          value => ZChannel.fromZIO(handoff.offer(Exit.succeed(value)).interruptible) *> producer(handoff, latch),
+          cause => ZChannel.fromZIO(handoff.offer(Exit.failCause(cause.map(Some(_)))).interruptible),
+          _ => ZChannel.fromZIO(handoff.offer(Exit.failNone).interruptible) *> producer(handoff, latch)
         )
 
     new ZStream(
@@ -1097,15 +1099,17 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       ZIO[R1, Option[E1], Chunk[A2]]
     ) => ZIO[R1, Nothing, Exit[Option[E1], (Chunk[A3], S)]]
   )(implicit trace: Trace): ZStream[R1, E1, A3] = {
+    // `interruptible` because the consumer answers these waits, and no longer does once the stream has ended. Each
+    // producer runs on its own fiber, so the end of the stream can interrupt them, also in an uninterruptible region.
     def producer[Err, Elem](
       handoff: ZStream.Handoff[Take[Err, Elem]],
       latch: ZStream.Handoff[Unit]
     ): ZChannel[R1, Err, Chunk[Elem], Any, Nothing, Nothing, Any] =
-      ZChannel.fromZIO(latch.take) *>
+      ZChannel.fromZIO(latch.take.interruptible) *>
         ZChannel.readWithCause[R1, Err, Chunk[Elem], Any, Nothing, Nothing, Any](
-          chunk => ZChannel.fromZIO(handoff.offer(Take.chunk(chunk))) *> producer(handoff, latch),
-          cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause))),
-          _ => ZChannel.fromZIO(handoff.offer(Take.end))
+          chunk => ZChannel.fromZIO(handoff.offer(Take.chunk(chunk)).interruptible) *> producer(handoff, latch),
+          cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause)).interruptible),
+          _ => ZChannel.fromZIO(handoff.offer(Take.end).interruptible)
         )
 
     new ZStream(
@@ -1961,11 +1965,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def interleaveWith[R1 <: R, E1 >: E, A1 >: A](
     that: => ZStream[R1, E1, A1]
   )(b: => ZStream[R1, E1, Boolean])(implicit trace: Trace): ZStream[R1, E1, A1] = {
+    // `interruptible` because the consumer answers these waits, and no longer does once the stream has ended. Each
+    // producer runs on its own fiber, so the end of the stream can interrupt them, also in an uninterruptible region.
     def producer(handoff: ZStream.Handoff[Take[E1, A1]]): ZChannel[R1, E1, A1, Any, Nothing, Nothing, Unit] =
       ZChannel.readWithCause[R1, E1, A1, Any, Nothing, Nothing, Unit](
-        value => ZChannel.fromZIO(handoff.offer(Take.single(value))) *> producer(handoff),
-        cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause))),
-        _ => ZChannel.fromZIO(handoff.offer(Take.end))
+        value => ZChannel.fromZIO(handoff.offer(Take.single(value)).interruptible) *> producer(handoff),
+        cause => ZChannel.fromZIO(handoff.offer(Take.failCause(cause)).interruptible),
+        _ => ZChannel.fromZIO(handoff.offer(Take.end).interruptible)
       )
 
     new ZStream(

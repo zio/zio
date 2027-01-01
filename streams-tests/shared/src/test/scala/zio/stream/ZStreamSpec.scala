@@ -3016,6 +3016,50 @@ object ZStreamSpec extends ZIOBaseSpec {
             )
           }
         ),
+        test("combine ends before its sources in an uninterruptible region") {
+          for {
+            fiber <-
+              ZStream
+                .repeat(1)
+                .combine(ZStream.repeat(2))(())((_, left, right) => left.zipWith(right)((a, b) => (a + b, ())).exit)
+                .take(1)
+                .runCollect
+                .uninterruptible
+                .forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(3)))
+        } @@ TestAspect.withLiveClock,
+        test("combineChunks ends before its sources in an uninterruptible region") {
+          for {
+            fiber <- ZStream(1).forever
+                       .combineChunks(ZStream(2).forever)(())((_, left, right) =>
+                         left.zipWith(right)((a, b) => (a ++ b, ())).exit
+                       )
+                       .take(2)
+                       .runCollect
+                       .uninterruptible
+                       .forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(1, 2)))
+        } @@ TestAspect.withLiveClock,
+        test("interleave ends before its sources in an uninterruptible region") {
+          for {
+            fiber  <- ZStream.repeat(1).interleave(ZStream.repeat(2)).take(2).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(1, 2)))
+        } @@ TestAspect.withLiveClock,
+        test("interleave lets the running effect of a source complete in an uninterruptible region") {
+          for {
+            started   <- Promise.make[Nothing, Unit]
+            completed <- Ref.make(false)
+            left =
+              ZStream(1) ++ ZStream.fromZIO(started.succeed(()) *> ZIO.sleep(100.millis) *> completed.set(true).as(2))
+            stream  = left.interleave(ZStream.repeat(3)).tap(_ => started.await).take(1)
+            fiber  <- stream.runDrain.uninterruptible.forkDaemon
+            _      <- fiber.join.timeout(30.seconds)
+            result <- completed.get
+          } yield assertTrue(result)
+        } @@ TestAspect.withLiveClock,
         test("interleave") {
           val s1 = ZStream(2, 3)
           val s2 = ZStream(5, 6, 7)
@@ -6375,6 +6419,24 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         },
         suite("zipWith")(
+          test("zip ends before its sources in an uninterruptible region") {
+            for {
+              fiber  <- ZStream.repeat(1).zip(ZStream.repeat(2)).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk((1, 2))))
+          } @@ TestAspect.withLiveClock,
+          test("zip ends when one of its finite sources is shorter in an uninterruptible region") {
+            for {
+              fiber  <- ZStream(1, 2).rechunk(1).zip(ZStream(3)).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk((1, 3))))
+          } @@ TestAspect.withLiveClock,
+          test("zip ends when one of its sources fails in an uninterruptible region") {
+            for {
+              fiber  <- ZStream.repeat(1).zip(ZStream.fail("boom")).either.runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(Left("boom"))))
+          } @@ TestAspect.withLiveClock,
           test("zip doesn't pull too much when one of the streams is done") {
             val l = ZStream.fromChunks(Chunk(1, 2), Chunk(3, 4), Chunk(5)) ++ ZStream.fail(
               "Nothing to see here"
