@@ -90,7 +90,7 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
         case State(ep, holder, cnt, waiters) =>
           // Only a waiting fiber needs a promise. `modify` may retry: a promise from a lost attempt is never published.
           val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
-          p.await.onInterrupt(_ => cleanupWaiter(fiberId)).unit -> State(
+          p.await.onInterrupt(_ => cleanupWaiter(fiberId)) -> State(
             ep + 1,
             holder,
             cnt,
@@ -187,10 +187,14 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
     it.next()
   }
 
+  // `unlock` may have given the lock to the fiber just before it was interrupted. Then the next waiting fiber gets it.
   private def cleanupWaiter(fiberId: FiberId): UIO[Any] =
-    state.update { case State(ep, holder, cnt, waiters) =>
-      State(ep, holder, cnt, waiters - fiberId)
-    }
+    state.modify {
+      case State(ep, Some(`fiberId`), _, waiters) =>
+        relock(ep, waiters)
+      case State(ep, holder, cnt, waiters) =>
+        Exit.unit -> State(ep, holder, cnt, waiters - fiberId)
+    }.flatten
 
 }
 
