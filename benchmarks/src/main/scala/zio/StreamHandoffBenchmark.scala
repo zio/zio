@@ -37,4 +37,12 @@ class StreamHandoffBenchmark {
   @Benchmark
   def flatMapPar(): Long =
     unsafeRun(ZStream.range(0, elements, chunkSize).flatMapPar(4)(ZStream.succeed(_)).runCount)
+
+  @Benchmark
+  def interleave(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).interleave(ZStream.range(0, elements, chunkSize)).runCount)
+
+  @Benchmark
+  def zip(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).zip(ZStream.range(0, elements, chunkSize)).runCount)
 }
