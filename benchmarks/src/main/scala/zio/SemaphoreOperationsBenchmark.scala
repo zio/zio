@@ -97,7 +97,7 @@ class SemaphoreContentionBenchmark {
 }
 
 /**
- * `waiters` fibers wait on a semaphore with no permit free, then are all
+ * `waiters` fibers wait on a semaphore whose only permit is held, then are all
  * interrupted: each interruption takes its waiter out of the queue.
  */
 @State(JScope.Thread)
@@ -115,10 +115,14 @@ class SemaphoreInterruptBenchmark {
   def interruptWaiters(): Unit =
     unsafeRun(
       for {
-        sem    <- Semaphore.make(0L)
-        fibers <- ZIO.foreach(1 to waiters)(_ => sem.withPermit(ZIO.unit).fork)
-        _      <- ZIO.foreachDiscard(fibers)(suspended)
-        _      <- Fiber.interruptAll(fibers)
+        sem <- Semaphore.make(1L)
+        _ <- sem.withPermit {
+               for {
+                 fibers <- ZIO.foreach(1 to waiters)(_ => sem.withPermit(ZIO.unit).fork)
+                 _      <- ZIO.foreachDiscard(fibers)(suspended)
+                 _      <- Fiber.interruptAll(fibers)
+               } yield ()
+             }
       } yield ()
     )
 

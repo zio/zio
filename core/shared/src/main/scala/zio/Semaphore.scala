@@ -27,7 +27,8 @@ import scala.annotation.tailrec
  * have a certain number of permits, which can be held and released concurrently
  * by different parties. Attempts to acquire more permits than available result
  * in the acquiring fiber being suspended until the specified number of permits
- * become available.
+ * become available. Attempts to acquire more permits than the semaphore was
+ * made with die, because they could never succeed.
  *
  * {{{
  * def fetch(id: Int): UIO[String] = ZIO.succeed(s"page-\$id")
@@ -82,12 +83,15 @@ sealed trait Semaphore extends Serializable {
    * workflow begins execution and releasing it immediately after the workflow
    * completes execution, whether by success, failure, or interruption. When no
    * permit is available, it waits for one, and the wait can be interrupted.
+   * Dies with an `IllegalArgumentException` when the semaphore was made without
+   * any permit.
    */
   def withPermit[R, E, A](zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A]
 
   /**
    * Returns a scoped workflow that describes acquiring a permit as the
-   * `acquire` action and releasing it as the `release` action.
+   * `acquire` action and releasing it as the `release` action. Dies with an
+   * `IllegalArgumentException` when the semaphore was made without any permit.
    *
    * If the scope is closed while the workflow waits, the wait ends, even in an
    * uninterruptible region: the workflow fails with an interruption, and holds
@@ -100,14 +104,16 @@ sealed trait Semaphore extends Serializable {
    * immediately before the workflow begins execution and releasing them
    * immediately after the workflow completes execution, whether by success,
    * failure, or interruption. With `n` equal to 0 it runs the workflow without
-   * waiting. Dies with an `IllegalArgumentException` when `n` is negative.
+   * waiting. Dies with an `IllegalArgumentException` when `n` is negative, or
+   * more than the number of permits the semaphore was made with.
    */
   def withPermits[R, E, A](n: Long)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A]
 
   /**
    * Returns a scoped workflow that describes acquiring the specified number of
    * permits and releasing them when the scope is closed. Dies with an
-   * `IllegalArgumentException` when `n` is negative.
+   * `IllegalArgumentException` when `n` is negative, or more than the number of
+   * permits the semaphore was made with.
    *
    * If the scope is closed while the workflow waits, the wait ends, even in an
    * uninterruptible region: the workflow fails with an interruption, and holds
@@ -125,7 +131,7 @@ object Semaphore {
   /**
    * Creates a new `Semaphore` with the specified number of permits. The number
    * is not checked: with a negative number, `available` returns it and
-   * `withPermit` waits.
+   * `withPermit` dies.
    */
   def make(permits: => Long)(implicit trace: Trace): UIO[Semaphore] =
     ZIO.succeed(unsafe.make(permits)(Unsafe.unsafe))
@@ -175,17 +181,14 @@ object Semaphore {
     private[this] var head: Waiter = null
     private[this] var tail: Waiter = null
 
-    // Negative when the semaphore was made with a negative number of permits: then no permit is ever free, and
-    // `available` returns that number.
-    private[this] val shortage: Long = math.min(permits, 0L)
-
     // Written under the lock, read without it by `awaiting`.
     @volatile private[this] var waiters: Long = 0L
 
     def available(implicit trace: Trace): UIO[Long] =
       ZIO.succeed {
         val state = get()
-        if (state < 0L) 0L else state + shortage
+        // A semaphore made with a negative number of permits never has a free one, and returns that number
+        if (state < 0L) 0L else state + math.min(permits, 0L)
       }
 
     override def awaiting(implicit trace: Trace): UIO[Long] =
@@ -202,7 +205,7 @@ object Semaphore {
       withPermitsScoped(1L)
 
     def withPermits[R, E, A](n: Long)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, A] =
-      if (n > 0L)
+      if (n > 0L && n <= permits)
         ZIO.uninterruptibleMask { restore =>
           if (tryAcquire(n)) runThenRelease(n, restore(zio))
           else {
@@ -221,10 +224,10 @@ object Semaphore {
           }
         }
       else if (n == 0L) zio
-      else ZIO.die(negativePermits(n))
+      else ZIO.die(impossiblePermits(n, permits))
 
     def withPermitsScoped(n: Long)(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
-      if (n > 0L)
+      if (n > 0L && n <= permits)
         ZIO.uninterruptibleMask { restore =>
           val waiter = if (tryAcquire(n)) Acquired else acquireOrWait(n)
           if (waiter eq Acquired) ZIO.addFinalizer(ZIO.succeed(release(n))).unit
@@ -248,7 +251,7 @@ object Semaphore {
           }
         }
       else if (n == 0L) ZIO.unit
-      else ZIO.die(negativePermits(n))
+      else ZIO.die(impossiblePermits(n, permits))
 
     override def tryWithPermits[R, E, A](n: Long)(zio: ZIO[R, E, A])(implicit trace: Trace): ZIO[R, E, Option[A]] =
       if (n > 0L)
@@ -507,5 +510,9 @@ object Semaphore {
 
     def negativePermits(n: Long): IllegalArgumentException =
       new IllegalArgumentException(s"Unexpected negative `$n` permits requested.")
+
+    def impossiblePermits(n: Long, permits: Long): IllegalArgumentException =
+      if (n < 0L) negativePermits(n)
+      else new IllegalArgumentException(s"`$n` permits requested from a semaphore made with `$permits`.")
   }
 }

@@ -21,7 +21,8 @@ object SemaphoreSpec extends ZIOBaseSpec {
     },
     test("withPermit acquire is interruptible") {
       for {
-        semaphore <- Semaphore.make(0L)
+        semaphore <- Semaphore.make(1L)
+        _         <- hold(semaphore, 1L)
         effect     = semaphore.withPermit(ZIO.unit)
         fiber     <- effect.fork
         _         <- fiber.interrupt
@@ -96,18 +97,6 @@ object SemaphoreSpec extends ZIOBaseSpec {
           _         <- first.join *> second.join
           after     <- sem.available
         } yield assertTrue(available == 0L, tried.isEmpty, awaiting == 2L, after == 3L)
-      },
-      test("a request for more permits than the semaphore has keeps later requests out") {
-        for {
-          sem    <- Semaphore.make(2L)
-          first  <- sem.withPermits(3L)(ZIO.unit).fork
-          _      <- suspended(first)
-          second <- sem.withPermit(ZIO.unit).fork
-          _      <- suspended(second)
-          _      <- first.interrupt
-          _      <- second.join
-          after  <- sem.available
-        } yield assertTrue(after == 2L)
       }
     ),
     suite("interruption")(
@@ -215,15 +204,53 @@ object SemaphoreSpec extends ZIOBaseSpec {
       } yield assertTrue(most <= 3L, after == 3L)
     },
     suite("edge cases")(
-      test("with a negative number of permits, available returns it and withPermit waits") {
+      test("with a negative number of permits, available returns it and withPermit dies") {
         for {
           sem       <- Semaphore.make(-1L)
           available <- sem.available
-          waiter    <- sem.withPermit(ZIO.unit).fork
-          _         <- suspended(waiter)
-          exit      <- waiter.interrupt
+          exit      <- sem.withPermit(ZIO.unit).exit
           after     <- sem.available
-        } yield assertTrue(available == -1L, exit.isInterrupted, after == -1L)
+        } yield assert(exit)(dies(isSubtype[IllegalArgumentException](anything))) &&
+          assertTrue(available == -1L, after == -1L)
+      },
+      test("withPermits dies when asked for more permits than the semaphore was made with") {
+        for {
+          sem   <- Semaphore.make(2L)
+          exit  <- sem.withPermits(3L)(ZIO.unit).exit
+          after <- sem.available
+        } yield assert(exit)(
+          dies(hasMessage(equalTo("`3` permits requested from a semaphore made with `2`.")))
+        ) && assertTrue(after == 2L)
+      },
+      test("withPermitsScoped dies when asked for more permits than the semaphore was made with") {
+        for {
+          sem   <- Semaphore.make(2L)
+          exit  <- ZIO.scoped(sem.withPermitsScoped(3L)).exit
+          after <- sem.available
+        } yield assert(exit)(
+          dies(hasMessage(equalTo("`3` permits requested from a semaphore made with `2`.")))
+        ) && assertTrue(after == 2L)
+      },
+      test("withPermit dies when the semaphore was made without any permit") {
+        for {
+          sem  <- Semaphore.make(0L)
+          exit <- sem.withPermit(ZIO.unit).exit
+        } yield assert(exit)(dies(hasMessage(equalTo("`1` permits requested from a semaphore made with `0`."))))
+      },
+      test("asking for more permits than the semaphore was made with doesn't block the other fibers") {
+        for {
+          sem        <- Semaphore.make(2L)
+          impossible <- sem.withPermits(3L)(ZIO.unit).fork
+          _          <- impossible.status.repeatUntil(status => status.isDone || status.isSuspended)
+          result     <- sem.withPermit(ZIO.succeed(1))
+        } yield assertTrue(result == 1)
+      },
+      test("tryWithPermits returns None when asked for more permits than the semaphore was made with") {
+        for {
+          sem    <- Semaphore.make(2L)
+          result <- sem.tryWithPermits(3L)(ZIO.unit)
+          after  <- sem.available
+        } yield assertTrue(result.isEmpty, after == 2L)
       },
       test("Long.MaxValue permits can be held, waited for and released") {
         for {
@@ -249,8 +276,8 @@ object SemaphoreSpec extends ZIOBaseSpec {
           plain  <- sem.withPermits(-1L)(ZIO.unit).exit
           scoped <- ZIO.scoped(sem.withPermitsScoped(-1L)).exit
           after  <- sem.available
-        } yield assert(plain)(dies(isSubtype[IllegalArgumentException](anything))) &&
-          assert(scoped)(dies(isSubtype[IllegalArgumentException](anything))) &&
+        } yield assert(plain)(dies(hasMessage(equalTo("Unexpected negative `-1` permits requested.")))) &&
+          assert(scoped)(dies(hasMessage(equalTo("Unexpected negative `-1` permits requested.")))) &&
           assertTrue(after == 3L)
       },
       test("withPermitsScoped waits, can be interrupted, and releases when the scope closes") {
@@ -313,7 +340,8 @@ object SemaphoreSpec extends ZIOBaseSpec {
       test("a fiber that times out in withPermitsScoped stops waiting while its scope is open") {
         ZIO.scoped {
           for {
-            sem     <- Semaphore.make(0L)
+            sem     <- Semaphore.make(1L)
+            _       <- hold(sem, 1L)
             result  <- Live.live(sem.withPermitScoped.timeout(1.milli))
             waiting <- sem.awaiting
           } yield assertTrue(result.isEmpty, waiting == 0L)
@@ -408,7 +436,8 @@ object SemaphoreSpec extends ZIOBaseSpec {
   def memorySuite = suite("SemaphoreSpec memory")(
     test("a fiber that stopped waiting in withPermitScoped can be collected while its scope is open") {
       for {
-        sem   <- Semaphore.make(0L)
+        sem   <- Semaphore.make(1L)
+        _     <- hold(sem, 1L)
         scope <- Scope.make
         weakRef <- scope.extend[Any](sem.withPermitScoped).fork.flatMap { waiter =>
                      suspended(waiter) *> waiter.interrupt.as(new WeakReference(waiter))
