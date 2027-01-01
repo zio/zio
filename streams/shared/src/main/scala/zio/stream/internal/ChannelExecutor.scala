@@ -896,19 +896,22 @@ private[stream] object ChannelExecutor {
               else (doneEffect.foldCauseZIO(onFailure, _ => readAux(next)))
             }
           case ChannelState.Effect(zio) =>
-            current
-              .onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
-              .foldCauseZIO(
-                // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when
-                // it is done
-                cause =>
-                  ZIO.suspendSucceed {
-                    val doneEffect = current.onDone(Exit.failCause(cause))
-                    if (doneEffect eq null) Exit.unit
-                    else doneEffect
-                  }.foldCauseZIO(onFailure, _ => if (readStack.isEmpty) onSuccess() else readAux(readStack.pop())),
-                _ => readAux(current)
-              )
+            val effect = current.onEffect(zio.asInstanceOf[ZIO[Any, Nothing, Unit]])
+            effect match {
+              case _: Exit.Success[?] => read(opsTillYield - 1, current) // see `readAfterEffect`
+              case _ =>
+                effect.foldCauseZIO(
+                  // The upstream failed, so it is done: give it that failure as its end, then stop reading it, as when
+                  // it is done
+                  cause =>
+                    ZIO.suspendSucceed {
+                      val doneEffect = current.onDone(Exit.failCause(cause))
+                      if (doneEffect eq null) Exit.unit
+                      else doneEffect
+                    }.foldCauseZIO(onFailure, _ => if (readStack.isEmpty) onSuccess() else readAux(readStack.pop())),
+                  _ => readAfterEffect(current)
+                )
+            }
           case r2: ChannelState.Read[Any, Any] =>
             readStack.push(current)
             read(opsTillYield - 1, r2)
@@ -917,6 +920,11 @@ private[stream] object ChannelExecutor {
 
     def readAux(current: ChannelState.Read[Any, Any]): ZIO[R, E2, A] =
       ZIO.suspendSucceed(read(MaxSteps, current))
+
+    // Reads right away, without a suspension: only the fiber's run loop calls it, after an effect that isn't an `Exit`.
+    // An `Exit` would call it at once, so many of them in a row would overflow the stack.
+    def readAfterEffect(current: ChannelState.Read[Any, Any]): ZIO[R, E2, A] =
+      read(MaxSteps, current)
 
     readAux(r.asInstanceOf[ChannelState.Read[Any, Any]])
   }
