@@ -23,6 +23,23 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
           _ <- f.join
         } yield assertCompletes
       } @@ TestAspect.timeout(5.seconds) @@ TestAspect.nonFlaky,
+      test("a scheduler runs the tasks that a worker of another scheduler submits to it") {
+        val executor = Executor.makeDefault(autoBlocking = true)
+        // More tasks than either scheduler has workers, and each waits for all the
+        // others. Only the auto-blocking scheduler replaces its blocked workers.
+        val tasks = java.lang.Runtime.getRuntime.availableProcessors.max(2) * 2 + 2
+        val latch = new CountDownLatch(tasks)
+        val task = ZIO.succeed {
+          latch.countDown()
+          latch.await(10, TimeUnit.SECONDS)
+        }
+
+        for {
+          started <- ZIO.onExecutor(Runtime.defaultExecutor) {
+                       ZIO.foreachPar(1 to tasks)(_ => task).onExecutor(executor)
+                     }
+        } yield assertTrue(started.forall(_ == true))
+      },
       test("ZScheduler supports scala.concurrent.blocking and scala.concurrent.Await") {
         val promise = scala.concurrent.Promise[Unit]()
         val latch   = new CountDownLatch(50)
