@@ -9,9 +9,9 @@ import zio.test.Assertion._
 import zio.test.TestAspect.{identity => _, _}
 import zio.test._
 
-import java.io.{ByteArrayInputStream, IOException}
+import java.io.{ByteArrayInputStream, IOException, InputStream}
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.concurrent.ExecutionContext
 
 object ZStreamSpec extends ZIOBaseSpec {
@@ -7168,6 +7168,90 @@ object ZStreamSpec extends ZIOBaseSpec {
               val is = new ByteArrayInputStream(bytes.toArray)
               ZStream.fromInputStream(is, chunkSize).runCollect.map(assert(_)(equalTo(bytes)))
             }
+          },
+          test("fails the stream when the input stream throws an IOException") {
+            val error = new IOException("boom")
+            val is = new InputStream {
+              override def available(): Int = 1
+              def read(): Int               = throw error
+            }
+            assertZIO(ZStream.fromInputStream(is).runDrain.exit)(fails(equalTo(error)))
+          },
+          test("fails the stream when a blocking read throws an IOException") {
+            val error = new IOException("boom")
+            val is = new InputStream {
+              override def available(): Int = 0
+              def read(): Int               = throw error
+            }
+            assertZIO(ZStream.fromInputStream(is).runDrain.exit)(fails(equalTo(error)))
+          },
+          test("dies without being interrupted when the input stream throws an InterruptedException") {
+            val error = new InterruptedException("boom")
+            val is = new InputStream {
+              override def available(): Int = 1
+              def read(): Int               = throw error
+            }
+            for {
+              exit <- ZStream.fromInputStream(is).runDrain.exit
+            } yield assertTrue(exit == Exit.die(error), !exit.isInterrupted)
+          },
+          test("continues after a read that returns no bytes") {
+            var reads = 0
+            val is = new InputStream {
+              override def available(): Int = 1
+              def read(): Int               = -1
+              override def read(buffer: Array[Byte]): Int = {
+                reads += 1
+                if (reads == 1) 0
+                else if (reads == 2) {
+                  buffer(0) = 42
+                  1
+                } else -1
+              }
+            }
+            for {
+              bytes <- ZStream.fromInputStream(is).runCollect
+            } yield assertTrue(bytes == Chunk[Byte](42))
+          },
+          test("dies when the input stream throws another exception") {
+            val error = new IllegalStateException("boom")
+            val is = new InputStream {
+              override def available(): Int = 1
+              def read(): Int               = throw error
+            }
+            assertZIO(ZStream.fromInputStream(is).runDrain.exit)(dies(equalTo(error)))
+          }
+        ),
+        suite("fromInputStreamZIO")(
+          test("closes the scope of the effect when the stream ends") {
+            for {
+              log <- Ref.make(Chunk.empty[String])
+              input = ZIO
+                        .acquireRelease(log.update(_ :+ "open"))(_ => log.update(_ :+ "close"))
+                        .as(new ByteArrayInputStream(Array[Byte](1, 2, 3)))
+              _      <- ZIO.scoped(ZStream.fromInputStreamZIO(input).runDrain *> log.update(_ :+ "after the stream"))
+              events <- log.get
+            } yield assertTrue(events == Chunk("open", "close", "after the stream"))
+          },
+          test("closes the input stream when the stream ends") {
+            for {
+              closed <- ZIO.succeed(new AtomicBoolean(false))
+              is = new ByteArrayInputStream(Array[Byte](1, 2, 3)) {
+                     override def close(): Unit = closed.set(true)
+                   }
+              bytes    <- ZStream.fromInputStreamZIO(ZIO.succeed(is)).runCollect
+              isClosed <- ZIO.succeed(closed.get)
+            } yield assertTrue(bytes == Chunk[Byte](1, 2, 3), isClosed)
+          },
+          test("closes the input stream when the stream stops early") {
+            for {
+              closed <- ZIO.succeed(new AtomicBoolean(false))
+              is = new ByteArrayInputStream(Array[Byte](1, 2, 3)) {
+                     override def close(): Unit = closed.set(true)
+                   }
+              bytes    <- ZStream.fromInputStreamZIO(ZIO.succeed(is), 1).take(1).runCollect
+              isClosed <- ZIO.succeed(closed.get)
+            } yield assertTrue(bytes == Chunk[Byte](1), isClosed)
           }
         ),
         test("fromIterable")(check(Gen.small(Gen.chunkOfN(_)(Gen.int))) { l =>

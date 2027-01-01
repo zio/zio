@@ -316,26 +316,32 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
     trace: Trace
   ): ZStream[Any, Throwable, Byte] =
     ZStream.blocking {
-      ZStream
-        .acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(chan => ZIO.succeed(chan.close()))
-        .flatMap { channel =>
-          ZStream.fromZIO(ZIO.succeed(ByteBuffer.allocate(chunkSize))).flatMap { reusableBuffer =>
-            ZStream.repeatZIOChunkOption(
-              for {
-                bytesRead <- ZIO.attempt(channel.read(reusableBuffer)).asSomeError
-                _         <- Exit.failNone.when(bytesRead == -1)
-                chunk <- ZIO.succeed {
-                           reusableBuffer.flip()
-                           val chunk = Chunk.fromByteBuffer(reusableBuffer)
-                           // `fromByteBuffer` restores the position but not the limit, which `flip` set to the
-                           // bytes just read: without `clear`, every later read would stop at that size.
-                           reusableBuffer.clear()
-                           chunk
-                         }
-              } yield chunk
-            )
-          }
+      ZStream.fromChannel(
+        ZChannel.acquireReleaseWith(ZIO.attempt(FileChannel.open(path)))(channel => ZIO.succeed(channel.close())) {
+          channel =>
+            val reusableBuffer = ByteBuffer.allocate(chunkSize)
+            ZStream
+              .repeatZIOChunkOption(
+                ZIO.suspendSucceed {
+                  try {
+                    if (channel.read(reusableBuffer) == -1) Exit.failNone
+                    else {
+                      reusableBuffer.flip()
+                      val chunk = Chunk.fromByteBuffer(reusableBuffer)
+                      // `fromByteBuffer` restores the position but not the limit, which `flip` set to the bytes just
+                      // read: without `clear`, every later read would stop at that size.
+                      reusableBuffer.clear()
+                      Exit.succeed(chunk)
+                    }
+                  } catch {
+                    // `ZIO.fail` and not `Exit.fail`: the cause keeps its stack trace, log spans and annotations
+                    case t if nonFatal(t) => ZIO.fail(Some(t))
+                  }
+                }
+              )
+              .channel
         }
+      )
     }
 
   /**

@@ -5243,27 +5243,27 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       val chunkSize0 = chunkSize
       val bufArray   = Array.ofDim[Byte](chunkSize0) // Reusable
 
+      def chunkOf(bytesRead: Int): IO[Option[Nothing], Chunk[Byte]] =
+        bytesRead match {
+          case -1        => Exit.failNone
+          case 0         => Exit.emptyChunk
+          case bytesRead => Exit.succeed(Chunk.fromArray(bufArray.take(bytesRead))) // We must make a copy!
+        }
+
       ZStream.repeatZIOChunkOption {
-        ZIO.suspend { // is0.available can throw an IOException, so we need to use `suspend`
-          if (is0.available() > 0) {
-            // Non-blocking read since data is available
-            Exit.succeed(is0.read(bufArray))
-          } else {
-            // No bytes are immediately available, so the read will block
-            ZIO.attemptBlockingInterrupt(is0.read(bufArray))
+        ZIO.suspendSucceed {
+          // `available` and `read` throw an IOException when the input stream fails: it fails the stream. Any other
+          // exception escapes `suspendSucceed`, which makes the stream die.
+          try {
+            if (is0.available() > 0) chunkOf(is0.read(bufArray)) // Data is available: the read doesn't block
+            else
+              ZIO.attemptBlockingInterrupt(is0.read(bufArray)).refineToOrDie[IOException].asSomeError.flatMap(chunkOf)
+          } catch {
+            case error: IOException => Exit.fail(Some(error))
+            // The runtime would also treat it as an interruption of the fiber
+            case error: InterruptedException => Exit.die(error)
           }
         }
-          .refineToOrDie[IOException]
-          .asSomeError
-          .flatMap {
-            case -1 =>
-              Exit.failNone
-            case 0 =>
-              Exit.emptyChunk
-            case bytesRead =>
-              val arr = bufArray.take(bytesRead) // We must make a copy!
-              Exit.succeed(Chunk.fromArray(arr))
-          }
       }
     }
 
