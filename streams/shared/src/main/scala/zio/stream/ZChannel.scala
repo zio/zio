@@ -755,15 +755,15 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
                            permits
                              .withPermit(
-                               latch.succeedUnit *>
-                                 f(outElem).catchAllCause { cause =>
-                                   val continue =
-                                     errorSignal.succeedUnit *>
-                                       ZChannel.failLeftUnit
+                               // `catchAllCause` also wraps the call of `f`, to catch an exception that `f` throws.
+                               (latch.succeedUnit *> f(outElem)).catchAllCause { cause =>
+                                 val continue =
+                                   errorSignal.succeedUnit *>
+                                     ZChannel.failLeftUnit
 
-                                   if (cause.isInterruptedOnly) continue
-                                   else failureRef.update(_ && cause) *> continue
-                                 }
+                                 if (cause.isInterruptedOnly) continue
+                                 else failureRef.update(_ && cause) *> continue
+                               }
                              )
                              .interruptible
                              .forkIn(childScope)
@@ -851,7 +851,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
 
                            permits
                              .withPermit(
-                               latch.succeedUnit *> f(outElem)
+                               // The fold also wraps the call of `f`, to catch an exception that `f` throws.
+                               (latch.succeedUnit *> f(outElem))
                                  .foldCauseZIO(
                                    cause => {
                                      val continue =
