@@ -6277,6 +6277,39 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert(out)(equalTo(Chunk.fromIterable(1 to n)))).flatMap(ZIO.succeed(_))
           }
         } @@ TestAspect.jvmOnly, // Until #3360 is solved
+        test("toQueueDropping closes its scope before its source ends in an uninterruptible region") {
+          for {
+            fiber <- ZIO
+                       .scoped(ZStream.repeatZIO(ZIO.sleep(1.millis).as(1)).toQueueDropping(2).flatMap(_.take))
+                       .uninterruptible
+                       .forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Take.single(1)))
+        } @@ TestAspect.withLiveClock,
+        test("toQueueSliding closes its scope before its source ends in an uninterruptible region") {
+          for {
+            fiber <- ZIO
+                       .scoped(ZStream.repeatZIO(ZIO.sleep(1.millis).as(1)).toQueueSliding(2).flatMap(_.take))
+                       .uninterruptible
+                       .forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Take.single(1)))
+        } @@ TestAspect.withLiveClock,
+        test("toQueueUnbounded closes its scope before its source ends in an uninterruptible region") {
+          for {
+            fiber <- ZIO
+                       .scoped(ZStream.repeatZIO(ZIO.sleep(1.millis).as(1)).toQueueUnbounded.flatMap(_.take))
+                       .uninterruptible
+                       .forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Take.single(1)))
+        } @@ TestAspect.withLiveClock,
+        test("toQueueOfElements closes its scope before its source ends in an uninterruptible region") {
+          for {
+            fiber  <- ZIO.scoped(ZStream.repeat(1).toQueueOfElements(2).flatMap(_.take)).uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Exit.succeed(1)))
+        } @@ TestAspect.withLiveClock,
         suite("toQueue")(
           test("closes its scope before its source ends in an uninterruptible region") {
             for {
@@ -6284,6 +6317,21 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- fiber.join.timeout(30.seconds)
             } yield assertTrue(result == Some(Take.single(1)))
           } @@ TestAspect.withLiveClock,
+          test("gives its elements while the finalizer of its source runs") {
+            for {
+              closing <- Promise.make[Nothing, Unit]
+              taken   <- Promise.make[Nothing, Take[Nothing, Int]]
+              source   = (ZStream(1) ++ ZStream.never).ensuring(closing.succeed(()) *> taken.await)
+              _ <- ZIO.scoped {
+                     for {
+                       queue <- source.toQueue(2)
+                       _     <- queue.size.repeatUntil(_ == 1)
+                       _     <- (closing.await *> queue.take).intoPromise(taken).forkDaemon
+                     } yield ()
+                   }
+              result <- taken.await
+            } yield assertTrue(result == Take.single(1))
+          },
           test("toQueue")(check(Gen.chunkOfBounded(0, 3)(Gen.int)) { (c: Chunk[Int]) =>
             val s = ZStream.fromChunk(c).flatMap(ZStream.succeed(_))
             assertZIO(

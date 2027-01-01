@@ -585,19 +585,27 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     new ZStream(bufferSignal[R, E, A](queue, self.rechunk(1).channel))
   }
 
-  // Forks the producer of a queue in the current scope. In an uninterruptible region, interrupting the fiber of the
-  // producer isn't enough to end it, so two things come before the scope waits for this fiber:
+  // Forks the producer of a queue in the current scope.
+  //
+  // In an uninterruptible region, interrupting the fiber of the producer isn't enough to end it. So when the scope
+  // closes, two things come before it waits for this fiber:
   // - shutting the queue down, which ends a producer that waits for room in the queue, or that has an endless source;
   // - closing the scope of the producer, which ends its interruptible waits.
+  //
+  // Elsewhere, the interruption ends the producer, and the queue still gives its elements while the finalizers of the
+  // source run.
   private def forkProducer[R1](queue: Queue[_])(
     producer: ZIO[R1 with Scope, Nothing, Any]
-  )(implicit trace: Trace): ZIO[R1 with Scope, Nothing, Unit] =
-    ZIO.scopeWith { scope =>
-      for {
-        producerScope <- scope.fork
-        _             <- producerScope.extend[R1](producer).forkIn(scope)
-        _             <- scope.addFinalizerExit(exit => queue.shutdown *> producerScope.close(exit))
-      } yield ()
+  )(implicit trace: Trace): ZIO[R1 with Scope, Nothing, Any] =
+    ZIO.checkInterruptible { region =>
+      if (region.isInterruptible) producer.forkScoped
+      else
+        for {
+          scope         <- ZIO.scope
+          producerScope <- Scope.makeWith(scope.executionStrategy)
+          _             <- scope.addFinalizerExit(exit => queue.shutdown *> producerScope.close(exit))
+          _             <- producerScope.extend[R1](producer.forkScoped)
+        } yield ()
     }
 
   private def bufferSignal[R1 <: R, E1 >: E, A1 >: A](
