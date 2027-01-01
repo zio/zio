@@ -3040,6 +3040,91 @@ object ZStreamSpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk(1, 2)))
         } @@ TestAspect.withLiveClock,
+        test("combine ends when nobody takes the element of a source in an uninterruptible region") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            late     = ZStream.fromZIO(started.succeed(()) *> ZIO.sleep(100.millis).as(1))
+            first    = ZStream.fromZIO(started.await.as(2))
+            stream = late.combine[Any, Nothing, Unit, Int, Int](first)(()) { (_, left, right) =>
+                       left.interruptible.race(right.interruptible).map(a => (a, ())).exit
+                     }
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(2)))
+        } @@ TestAspect.withLiveClock,
+        test("combine ends when nobody takes the failure of a source in an uninterruptible region") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            late     = ZStream.fromZIO(started.succeed(()) *> ZIO.sleep(100.millis) *> ZIO.fail("boom"))
+            first    = ZStream.fromZIO(started.await.as(2))
+            stream = late.combine[Any, String, Unit, Int, Int](first)(()) { (_, left, right) =>
+                       left.interruptible.race(right.interruptible).map(a => (a, ())).exit
+                     }
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(2)))
+        } @@ TestAspect.withLiveClock,
+        test("combine ends when nobody takes the end of a source in an uninterruptible region") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            late     = ZStream.execute(started.succeed(()) *> ZIO.sleep(100.millis))
+            first    = ZStream.fromZIO(started.await.as(2))
+            stream = late.combine[Any, Nothing, Unit, Int, Int](first)(()) { (_, left, right) =>
+                       left.interruptible.race(right.interruptible).map(a => (a, ())).exit
+                     }
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(2)))
+        } @@ TestAspect.withLiveClock,
+        test("combineChunks ends when nobody takes the element of a source in an uninterruptible region") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            late     = ZStream.fromZIO(started.succeed(()) *> ZIO.sleep(100.millis).as(1))
+            first    = ZStream.fromZIO(started.await.as(2))
+            stream = late.combineChunks[Any, Nothing, Unit, Int, Int](first)(()) { (_, left, right) =>
+                       left.interruptible.race(right.interruptible).map(a => (a, ())).exit
+                     }
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(2)))
+        } @@ TestAspect.withLiveClock,
+        test("combineChunks ends when nobody takes the failure of a source in an uninterruptible region") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            late     = ZStream.fromZIO(started.succeed(()) *> ZIO.sleep(100.millis) *> ZIO.fail("boom"))
+            first    = ZStream.fromZIO(started.await.as(2))
+            stream = late.combineChunks[Any, String, Unit, Int, Int](first)(()) { (_, left, right) =>
+                       left.interruptible.race(right.interruptible).map(a => (a, ())).exit
+                     }
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(2)))
+        } @@ TestAspect.withLiveClock,
+        test("combineChunks ends when nobody takes the end of a source in an uninterruptible region") {
+          for {
+            started <- Promise.make[Nothing, Unit]
+            late     = ZStream.execute(started.succeed(()) *> ZIO.sleep(100.millis))
+            first    = ZStream.fromZIO(started.await.as(2))
+            stream = late.combineChunks[Any, Nothing, Unit, Int, Int](first)(()) { (_, left, right) =>
+                       left.interruptible.race(right.interruptible).map(a => (a, ())).exit
+                     }
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(2)))
+        } @@ TestAspect.withLiveClock,
+        test("interleave ends when nobody takes the failure of a source in an uninterruptible region") {
+          for {
+            fiber <- (ZStream(1) ++ ZStream
+                       .fail("boom")).interleave(ZStream.repeat(2)).take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(1)))
+        } @@ TestAspect.withLiveClock,
+        test("interleave ends when nobody takes the end of a source in an uninterruptible region") {
+          for {
+            fiber  <- ZStream(1).interleave(ZStream.repeat(2)).take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(Chunk(1)))
+        } @@ TestAspect.withLiveClock,
         test("interleave lets the running effect of a source complete in an uninterruptible region") {
           for {
             started   <- Promise.make[Nothing, Unit]
