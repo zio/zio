@@ -105,6 +105,189 @@ object CyclicBarrierSpec extends ZIOSpecDefault {
           assert(res)(fails(isUnit)) &&
           assert(isBroken)(isTrue)
       },
+      suite("A party that arrives while the action runs")(
+        test("waits for the next cycle") {
+          for {
+            running  <- Promise.make[Nothing, Unit]
+            finish   <- Promise.make[Nothing, Unit]
+            barrier  <- CyclicBarrier.make(2, running.succeed(()) *> finish.await)
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- running.await
+            f3       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            _        <- finish.succeed(())
+            ticket1  <- f1.join
+            ticket2  <- f2.join
+            waiting1 <- barrier.waiting
+            ticket4  <- barrier.await
+            ticket3  <- f3.join
+            waiting2 <- barrier.waiting
+          } yield assertTrue(
+            ticket1 == 1,
+            ticket2 == 0,
+            waiting1 == 1,
+            ticket3 == 1,
+            ticket4 == 0,
+            waiting2 == 0
+          )
+        },
+        test("breaks only the next cycle when it is interrupted") {
+          for {
+            running  <- Promise.make[Nothing, Unit]
+            finish   <- Promise.make[Nothing, Unit]
+            barrier  <- CyclicBarrier.make(2, running.succeed(()) *> finish.await)
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- running.await
+            f3       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            _        <- f3.interrupt
+            _        <- finish.succeed(())
+            res1     <- f1.await
+            res2     <- f2.await
+            isBroken <- barrier.isBroken
+          } yield assert(res1)(succeeds(equalTo(1))) &&
+            assert(res2)(succeeds(equalTo(0))) &&
+            assert(isBroken)(isTrue)
+        },
+        test("fails when the action dies") {
+          for {
+            running  <- Promise.make[Nothing, Unit]
+            finish   <- Promise.make[Nothing, Unit]
+            barrier  <- CyclicBarrier.make(2, running.succeed(()) *> finish.await *> ZIO.dieMessage("boom"))
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- running.await
+            f3       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            _        <- finish.succeed(())
+            res1     <- f1.await
+            res2     <- f2.await
+            res3     <- f3.await
+            isBroken <- barrier.isBroken
+          } yield assert(res1)(fails(isUnit)) &&
+            assert(res2)(dies(hasMessage(equalTo("boom")))) &&
+            assert(res3)(fails(isUnit)) &&
+            assert(isBroken)(isTrue)
+        }
+      ) @@ exceptJS(nonFlaky) @@ timeout(30.seconds),
+      suite("A cycle whose action runs still completes")(
+        test("when the barrier is reset") {
+          for {
+            running  <- Promise.make[Nothing, Unit]
+            finish   <- Promise.make[Nothing, Unit]
+            barrier  <- CyclicBarrier.make(2, running.succeed(()) *> finish.await)
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- running.await
+            _        <- barrier.reset
+            _        <- finish.succeed(())
+            ticket1  <- f1.join
+            ticket2  <- f2.join
+            isBroken <- barrier.isBroken
+          } yield assertTrue(ticket1 == 1, ticket2 == 0, !isBroken)
+        },
+        test("when a waiting party is interrupted") {
+          for {
+            running  <- Promise.make[Nothing, Unit]
+            finish   <- Promise.make[Nothing, Unit]
+            barrier  <- CyclicBarrier.make(3, running.succeed(()) *> finish.await)
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 2)
+            f3       <- barrier.await.fork
+            _        <- running.await
+            _        <- f1.interrupt
+            isBroken <- barrier.isBroken
+            _        <- finish.succeed(())
+            res2     <- f2.await
+            res3     <- f3.await
+          } yield assert(isBroken)(isFalse) &&
+            assert(res2)(succeeds(equalTo(1))) &&
+            assert(res3)(succeeds(equalTo(0)))
+        }
+      ) @@ exceptJS(nonFlaky) @@ timeout(30.seconds),
+      test("Completes every full cycle when more fibers than parties arrive") {
+        for {
+          barrier <- CyclicBarrier.make(2)
+          tickets <- ZIO.foreachPar(List.fill(4)(()))(_ => barrier.await)
+          waiting <- barrier.waiting
+        } yield assertTrue(tickets.sorted == List(0, 0, 1, 1), waiting == 0)
+      } @@ exceptJS(nonFlaky(1000)) @@ timeout(30.seconds),
+      suite("An action that does not succeed")(
+        test("breaks the barrier when the last party is interrupted") {
+          for {
+            running  <- Promise.make[Nothing, Unit]
+            barrier  <- CyclicBarrier.make(2, running.succeed(()) *> ZIO.never)
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- running.await
+            res2     <- f2.interrupt
+            res1     <- f1.await
+            isBroken <- barrier.isBroken
+          } yield assert(res1)(fails(isUnit)) &&
+            assert(res2)(isInterrupted) &&
+            assert(isBroken)(isTrue)
+        },
+        test("does not break a barrier that was reset in the meantime") {
+          for {
+            running  <- Promise.make[Nothing, Unit]
+            finish   <- Promise.make[Nothing, Unit]
+            barrier  <- CyclicBarrier.make(2, running.succeed(()) *> finish.await *> ZIO.dieMessage("boom"))
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- running.await
+            _        <- barrier.reset
+            _        <- finish.succeed(())
+            res1     <- f1.await
+            res2     <- f2.await
+            isBroken <- barrier.isBroken
+          } yield assert(res1)(fails(isUnit)) &&
+            assert(res2)(dies(hasMessage(equalTo("boom")))) &&
+            assert(isBroken)(isFalse)
+        },
+        test("does not break the barrier when the next cycle is already full") {
+          for {
+            running <- Promise.make[Nothing, Unit]
+            finish  <- Promise.make[Nothing, Unit]
+            runs    <- Ref.make(0)
+            action = runs.getAndUpdate(_ + 1).flatMap {
+                       case 0 => running.succeed(()) *> finish.await *> ZIO.dieMessage("boom")
+                       case _ => ZIO.unit
+                     }
+            barrier  <- CyclicBarrier.make(2, action)
+            f1       <- barrier.await.fork
+            _        <- barrier.waiting.repeatUntil(_ == 1)
+            f2       <- barrier.await.fork
+            _        <- running.await
+            tickets  <- barrier.await.zipPar(barrier.await)
+            _        <- finish.succeed(())
+            res1     <- f1.await
+            res2     <- f2.await
+            isBroken <- barrier.isBroken
+          } yield assert(Set(tickets._1, tickets._2))(equalTo(Set(0, 1))) &&
+            assert(res1)(fails(isUnit)) &&
+            assert(res2)(dies(hasMessage(equalTo("boom")))) &&
+            assert(isBroken)(isFalse)
+        }
+      ) @@ exceptJS(nonFlaky) @@ timeout(30.seconds),
+      test("Stays unbroken when a reset races with the interruption of a waiting party") {
+        for {
+          barrier  <- CyclicBarrier.make(2)
+          f        <- barrier.await.fork
+          _        <- barrier.waiting.repeatUntil(_ == 1)
+          _        <- barrier.reset.zipPar(f.interrupt)
+          isBroken <- barrier.isBroken
+        } yield assertTrue(!isBroken)
+      } @@ exceptJS(nonFlaky(1000)) @@ timeout(30.seconds),
       suite("is stable under high contention")(
         test("when fibers == parties") {
           final class Counter {

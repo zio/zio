@@ -158,15 +158,15 @@ class CyclicBarrier private (
 Let's introduce each one:
 
 1. `parties`— The fibers that need to synchronize their execution are called _parties_. It is an immutable property and will be assigned when we create a `CyclicBarrier` using one of the `make` constructors of the `CyclicBarrier`.
-2. `_waiting`— This is a mutable property that denotes the number of already fibers waiting for the release of the barrier. These fibers are waiting together for synchronization purpose. To access this property, we can use the `waiting` member of a `CyclicBarrier` which returns `UIO[Int]`.
-3. `_lock`— This is a mutable property that contains a `Promise[Unit, Unit]`:
+2. `_waiting`— This is a mutable property that denotes the number of fibers that wait for the last party of their cycle to arrive. It goes back to zero when the last party arrives, before the _action_ runs. To access this property, we can use the `waiting` member of a `CyclicBarrier` which returns `UIO[Int]`.
+3. `_lock`— This is a mutable property that contains a `Promise[Unit, Unit]`. Each cycle has its own promise, and the last party to arrive replaces it with the promise of the next cycle:
   - When a barrier is _released_, the value of this promise internally will be succeeded with a `Unit` value.
   - When a barrier is _broken_, the value of this promise internally will be failed with a `Unit` value.
   - There is no public API for changing the value of this property.
 4. `_action`— When we create a `CyclicBarrier` we can provide an effectful _action_ of type `UIO[Any]` which will be executed when the barrier is released before any of the parties continue.
 5. `_broken`— This is a mutable property which denotes that whether the barrier is broken or not:
   - The default value of `_broken` is `false`.
-  - When one of the `_waiting` fibers is interrupted, the barrier will be broken and the value of `_broken` will be changed to `true`.
+  - When one of the `_waiting` fibers is interrupted, or when the _action_ dies or is interrupted, the barrier will be broken and the value of `_broken` will be changed to `true`.
   - We can access this value using `isBroken` method on a `CyclicBarrier`.
 6. `semaphore`— A `Semaphore` with a single permit. Every change to `_waiting`, `_lock` and `_broken` happens while holding its permit, so the state changes one `await` or `reset` at a time.
 
@@ -177,7 +177,7 @@ Let's take a look at the operations defined on a `CyclicBarrier`, then we'll dri
 | Method                   | Definition                                                                                  |
 |--------------------------|---------------------------------------------------------------------------------------------|
 | `parties: Int`           | The number of parties required to trip this barrier.                                        |
-| `waiting: UIO[Int]`      | The number of parties currently waiting at the barrier.                                     |
+| `waiting: UIO[Int]`      | The number of parties currently waiting for the last party of their cycle to arrive.        |
 | `await: IO[Unit, Int]`   | Waits until all parties have invoked await on this barrier. Fails if the barrier is broken. |
 | `reset: UIO[Unit]`       | Resets the barrier to its initial state. Any waiting party fails with `()`.                 |
 | `isBroken: UIO[Boolean]` | Queries if this barrier is in a broken state.                                               |
@@ -239,14 +239,16 @@ When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Un
 - If the barrier is broken, it will fail with the type of `Unit`.
 - Then, it will wait until all parties have invoked `await` on this barrier:
   - If the number of _waiting_ fibers reaches the number of _parties_:
-    - First, the optional _action_ effect will be performed.
-    - Before resuming all _waiting_ fibers, the barrier will be reset to its _initial state_ using the `reset` method.
+    - First, the next cycle starts, so a fiber that calls `await` from now on waits for the parties of the next cycle.
+    - Then, the optional _action_ effect will be performed. While it runs, `reset` or the interruption of a waiting fiber does not affect the other parties of this cycle.
     - Accordingly, all parties that are in _waiting_ state due to the call to `await` method will resume and continue processing.
   - If the number of _waiting_ fibers is not reached the number of _parties_, it will suspend the fiber (and that fiber will become one of the _waiting_ fibers) until all parties have invoked `await` on this barrier. During this process, if any waiting fibers are interrupted, [the barrier will be broken](#barrier-breakage-model).
 
 ### Barrier Breakage Model
 
 The `CyclicBarrier` uses an _all-or-none breakage model_ for failed synchronization attempts: if a waiting fiber is interrupted, the barrier breaks, all other fibers waiting at that barrier point fail with `()`, and every later `await` fails with `()` until we call `reset`. A `timeout` that runs out interrupts the waiting fiber, so it breaks the barrier too.
+
+After the last party has arrived, the interruption of a waiting fiber does not break the barrier. Only the _action_ can still fail the cycle: if it dies or is interrupted, the waiting fibers of that cycle fail with `()` and the barrier breaks. The barrier does not break if, while the _action_ was running, `reset` was called or all parties of the next cycle arrived.
 
 A manual `reset` is different: it makes the waiting parties fail with `()`, but it does not mark the barrier as broken. It also clears any earlier broken state.
 
