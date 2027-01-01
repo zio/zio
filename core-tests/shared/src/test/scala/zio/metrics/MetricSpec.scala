@@ -606,20 +606,24 @@ object MetricSpec extends ZIOBaseSpec {
       )
     },
     test("equal histogram and summary states have the same hash code") {
-      def histogram(count: Long) =
-        MetricState.Histogram(Chunk((1.0, 1L), (2.0, count)), count, min = 0.5, max = 1.5, sum = 2.0)
-      def summary(sum: Double) =
-        MetricState.Summary(0.1, Chunk((0.5, Some(1.0)), (0.9, None)), count = 2L, min = 0.5, max = 1.5, sum)
+      def histogram(count: Long, sum: Double) =
+        MetricState.Histogram(Chunk((1.0, 1L), (2.0, 2L)), count, min = 0.5, max = 1.5, sum)
+      def summary(count: Long, sum: Double) =
+        MetricState.Summary(0.1, Chunk((0.5, Some(1.0)), (0.9, None)), count, min = 0.5, max = 1.5, sum)
 
       assertTrue(
-        histogram(2L) == histogram(2L),
-        histogram(2L).hashCode == histogram(2L).hashCode,
-        histogram(2L).hashCode != histogram(3L).hashCode,
-        summary(2.0) == summary(2.0),
-        summary(2.0).hashCode == summary(2.0).hashCode,
-        summary(0.0) == summary(-0.0),
-        summary(0.0).hashCode == summary(-0.0).hashCode,
-        summary(2.0).hashCode != summary(3.0).hashCode
+        histogram(2L, 2.0) == histogram(2L, 2.0),
+        histogram(2L, 2.0).hashCode == histogram(2L, 2.0).hashCode,
+        histogram(2L, 0.0) == histogram(2L, -0.0),
+        histogram(2L, 0.0).hashCode == histogram(2L, -0.0).hashCode,
+        histogram(2L, 2.0).hashCode != histogram(3L, 2.0).hashCode,
+        histogram(2L, 2.0).hashCode != histogram(2L, 3.0).hashCode,
+        summary(2L, 2.0) == summary(2L, 2.0),
+        summary(2L, 2.0).hashCode == summary(2L, 2.0).hashCode,
+        summary(2L, 0.0) == summary(2L, -0.0),
+        summary(2L, 0.0).hashCode == summary(2L, -0.0).hashCode,
+        summary(2L, 2.0).hashCode != summary(3L, 2.0).hashCode,
+        summary(2L, 2.0).hashCode != summary(2L, 3.0).hashCode
       )
     },
     test("trackDurationWith propagates regional tags") {
