@@ -9,8 +9,9 @@ Global / onChangedBuildSource := ReloadOnSourceChanges
 
 inThisBuild(
   List(
-    organization := "dev.zio",
-    homepage     := Some(url("https://zio.dev")),
+    organization  := "dev.zio",
+    homepage      := Some(url("https://zio.dev")),
+    versionScheme := Some("early-semver"),
     licenses := List(
       "Apache-2.0" -> url("http://www.apache.org/licenses/LICENSE-2.0")
     ),
