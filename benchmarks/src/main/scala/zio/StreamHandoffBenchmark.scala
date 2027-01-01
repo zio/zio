@@ -23,6 +23,18 @@ class StreamHandoffBenchmark {
   val elements = 20000
 
   @Benchmark
+  def buffer(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).buffer(16).runCount)
+
+  @Benchmark
+  def bufferChunks(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).bufferChunks(16).runCount)
+
+  @Benchmark
+  def bufferSliding(): Long =
+    unsafeRun(ZStream.range(0, elements, chunkSize).bufferSliding(elements).runCount)
+
+  @Benchmark
   def groupedWithin(): Long =
     unsafeRun(ZStream.range(0, elements, chunkSize).groupedWithin(64, 1.hour).runCount)
 
