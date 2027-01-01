@@ -7151,6 +7151,35 @@ object ZStreamSpec extends ZIOBaseSpec {
             val fa: ZIO[Any, Option[Int], Int] = ZIO.fail(Some(5))
             assertZIO(ZStream.fromZIOOption(fa).runCollect.either)(isLeft(equalTo(5)))
           } @@ zioTag(errors),
+          test("keep the stack trace of the failure") {
+            val fa: ZIO[Any, Option[Int], Int] = ZIO.fail(Some(5))
+            ZStream
+              .fromZIOOption(fa)
+              .runDrain
+              .cause
+              .map(cause => assertTrue(cause.trace.stackTrace.nonEmpty))
+          } @@ zioTag(errors),
+          test("keep a defect that comes with the failure") {
+            val boom                           = new RuntimeException("boom")
+            val fa: ZIO[Any, Option[Int], Int] = ZIO.failCause(Cause.fail(Some(5)) && Cause.die(boom))
+            ZStream
+              .fromZIOOption(fa)
+              .runDrain
+              .cause
+              .map(cause => assertTrue(cause.failures == List(5), cause.defects == List(boom)))
+          } @@ zioTag(errors),
+          test("end without an error when a defect comes with a None failure") {
+            val boom                           = new RuntimeException("boom")
+            val fa: ZIO[Any, Option[Int], Int] = ZIO.failCause(Cause.fail(None) && Cause.die(boom))
+            assertZIO(ZStream.fromZIOOption(fa).runDrain.exit)(succeeds(isUnit))
+          } @@ zioTag(errors),
+          test("end the stream when a parallel effect fails with None") {
+            for {
+              started <- Promise.make[Nothing, Unit]
+              fa       = (started.await *> ZIO.fail(None)).zipPar(started.succeed(()) *> ZIO.never)
+              result  <- ZStream.fromZIOOption(fa).runCollect.exit
+            } yield assertTrue(result == Exit.succeed(Chunk.empty))
+          } @@ zioTag(errors),
           test("do not emit any element") {
             val fa: ZIO[Any, Option[Int], Int] = ZIO.fail(None)
             assertZIO(ZStream.fromZIOOption(fa).runCollect)(equalTo(Chunk()))
