@@ -449,6 +449,22 @@ object ZLayerSpec extends ZIOBaseSpec {
           _       <- fiber.await
         } yield assertTrue(result.isDefined)
       },
+      test("the build of a shared layer can't be interrupted when its caller is uninterruptible") {
+        for {
+          started <- Promise.make[Nothing, Unit]
+          gate    <- Promise.make[Nothing, Unit]
+          built   <- Promise.make[Nothing, Exit[Any, Any]]
+          shared   = ZLayer(started.succeed(()) *> gate.await.as(1))
+          layer =
+            (shared >>> ZLayer(ZIO.serviceWith[Int](_.toString))) ++ (shared >>> ZLayer(ZIO.serviceWith[Int](_.toLong)))
+          fiber <- ZIO.scoped(layer.build).exit.flatMap(built.succeed(_)).uninterruptible.fork
+          _     <- started.await
+          _     <- fiber.interruptFork
+          early <- Live.live(built.await.timeout(200.millis))
+          _     <- gate.succeed(())
+          exit  <- built.await
+        } yield assertTrue(early.isEmpty, exit.isSuccess)
+      },
       test("a build ends when the first user of a shared layer is interrupted at any step") {
         // Interrupts the fiber that is the first user of `shared` just before its run loop step `step`. The fallback is
         // the second user. Returns whether that step exists, and whether the build ended.
