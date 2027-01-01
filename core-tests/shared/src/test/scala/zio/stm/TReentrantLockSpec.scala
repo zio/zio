@@ -7,7 +7,7 @@ import zio.test._
 import zio.test.Assertion._
 import zio.test.TestAspect._
 
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
 object TReentrantLockSpec extends ZIOBaseSpec {
   def pollSchedule[E, A]: Schedule[Any, Option[Exit[E, A]], Option[Exit[E, A]]] =
@@ -17,6 +17,27 @@ object TReentrantLockSpec extends ZIOBaseSpec {
   // Waits until the fiber is suspended, e.g. waiting for a lock, or done.
   def suspendedOrDone(fiber: Fiber.Runtime[_, _]): UIO[Unit] =
     fiber.status.repeatUntil(status => status.isSuspended || status.isDone).unit
+
+  // Whether the calling fiber can acquire a read lock right now. Leaves the lock as it is.
+  def admitsReader(lock: TReentrantLock): UIO[Boolean] =
+    (lock.acquireRead *> lock.releaseRead).as(true).orElseSucceed(false).commit
+
+  // Whether a writer that waits behind a read lock keeps a reader that holds no read lock out. It doesn't when the
+  // lock undercounts its waiting writers.
+  def writerKeepsOutNewReaders(lock: TReentrantLock): UIO[Boolean] =
+    for {
+      _        <- lock.acquireRead.commit
+      writer   <- lock.withWriteLock(ZIO.unit).fork
+      _        <- suspendedOrDone(writer)
+      admitted <- admitsReader(lock).fork.flatMap(_.join)
+      _        <- lock.releaseRead.commit *> writer.join
+    } yield !admitted
+
+  def writeLockVariants: List[(String, TReentrantLock => UIO[Unit] => UIO[Unit])] =
+    List(
+      "withWriteLock" -> (lock => (zio: UIO[Unit]) => lock.withWriteLock(zio)),
+      "writeLock"     -> (lock => (zio: UIO[Unit]) => ZIO.scoped(lock.writeLock *> zio))
+    )
 
   override def spec = suite("StmReentrantLock")(
     test("1 read lock") {
@@ -127,6 +148,147 @@ object TReentrantLockSpec extends ZIOBaseSpec {
         count  <- writer.join
       } yield assert(option)(isNone) && assert(count)(equalTo(1))
     } @@ timeout(10.seconds) @@ flaky,
+    suite("waiting writers")(
+      test("without writer priority, readers that arrive after a waiting writer still get in") {
+        for {
+          lock    <- TReentrantLock.make.commit
+          held    <- Promise.make[Nothing, Unit]
+          release <- Promise.make[Nothing, Unit]
+          reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
+          _       <- held.await
+          writer  <- lock.withWriteLock(ZIO.unit).fork
+          _       <- suspendedOrDone(writer)
+          count   <- lock.withReadLock(lock.readLocks.commit)
+          _       <- release.succeed(()) *> reader.join *> writer.join
+        } yield assertTrue(count == 2)
+      } @@ timeout(10.seconds),
+      suite("a waiting writer gets the lock before readers that arrive after it")(
+        writeLockVariants.map { case (name, withWrite) =>
+          test(name) {
+            for {
+              lock    <- TReentrantLock.makeWithWriterPriority.commit
+              order   <- Ref.make(List.empty[String])
+              held    <- Promise.make[Nothing, Unit]
+              release <- Promise.make[Nothing, Unit]
+              _       <- lock.withReadLock(held.succeed(()) *> release.await).fork
+              _       <- held.await
+              writer  <- withWrite(lock)(order.update("writer" :: _)).fork
+              _       <- suspendedOrDone(writer)
+              reader  <- lock.withReadLock(order.update("reader" :: _)).fork
+              _       <- suspendedOrDone(reader)
+              _       <- release.succeed(())
+              _       <- writer.join *> reader.join
+              result  <- order.get
+            } yield assertTrue(result.reverse == List("writer", "reader"))
+          } @@ timeout(10.seconds)
+        }: _*
+      ),
+      test("a fiber that holds a read lock can take another one while a writer waits") {
+        for {
+          lock   <- TReentrantLock.makeWithWriterPriority.commit
+          _      <- lock.acquireRead.commit
+          writer <- lock.withWriteLock(ZIO.unit).fork
+          _      <- suspendedOrDone(writer)
+          count  <- lock.acquireRead.commit
+          _      <- lock.releaseRead.commit *> lock.releaseRead.commit
+          _      <- writer.join
+        } yield assertTrue(count == 2)
+      } @@ timeout(10.seconds),
+      suite("a reader upgrades to a writer while another writer waits")(
+        writeLockVariants.map { case (name, withWrite) =>
+          test(name) {
+            for {
+              lock       <- TReentrantLock.makeWithWriterPriority.commit
+              writeLocks <- Ref.make(0)
+              _          <- lock.acquireRead.commit
+              writer     <- lock.withWriteLock(ZIO.unit).fork
+              _          <- suspendedOrDone(writer)
+              _          <- withWrite(lock)(lock.fiberWriteLocks.commit.flatMap(writeLocks.set))
+              readLocks  <- lock.fiberReadLocks.commit
+              _          <- lock.releaseRead.commit
+              _          <- writer.join
+              upgraded   <- writeLocks.get
+            } yield assertTrue(upgraded == 1, readLocks == 1)
+          } @@ timeout(10.seconds)
+        }: _*
+      ),
+      test("interrupting a waiting writer lets new readers in") {
+        def interruptWaitingWriter(write: TReentrantLock => UIO[Any]) =
+          for {
+            lock    <- TReentrantLock.makeWithWriterPriority.commit
+            held    <- Promise.make[Nothing, Unit]
+            release <- Promise.make[Nothing, Unit]
+            reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
+            _       <- held.await
+            writer  <- write(lock).fork
+            _       <- suspendedOrDone(writer)
+            _       <- writer.interrupt
+            count   <- lock.withReadLock(lock.readLocks.commit)
+            _       <- release.succeed(()) *> reader.join
+          } yield assertTrue(count == 2)
+
+        for {
+          withWriteLock <- interruptWaitingWriter(_.withWriteLock(ZIO.unit))
+          writeLock     <- interruptWaitingWriter(lock => ZIO.scoped(lock.writeLock))
+          lock          <- interruptWaitingWriter(lock => ZIO.scoped(lock.lock))
+        } yield withWriteLock && writeLock && lock
+      } @@ timeout(10.seconds),
+      suite("interrupting writers as they get the lock leaves it free")(
+        writeLockVariants.map { case (name, withWrite) =>
+          test(name) {
+            for {
+              lock    <- TReentrantLock.makeWithWriterPriority.commit
+              held    <- Promise.make[Nothing, Unit]
+              release <- Promise.make[Nothing, Unit]
+              reader  <- lock.withReadLock(held.succeed(()) *> release.await).fork
+              _       <- held.await
+              writers <- ZIO.foreach(List.fill(3)(()))(_ => withWrite(lock)(ZIO.never).fork)
+              _       <- ZIO.foreachDiscard(writers)(suspendedOrDone)
+              // Interrupts the writers while one of them may be getting the lock that the reader releases.
+              _                  <- release.succeed(())
+              _                  <- ZIO.foreachParDiscard(writers)(_.interrupt)
+              _                  <- reader.join
+              locked             <- lock.locked.commit
+              admitsReaderAfter  <- admitsReader(lock)
+              keepsOutNewReaders <- if (locked) ZIO.succeed(false) else writerKeepsOutNewReaders(lock)
+            } yield assertTrue(!locked, admitsReaderAfter, keepsOutNewReaders)
+          } @@ nonFlaky(200) @@ timeout(60.seconds)
+        }: _*
+      ),
+      suite("a writer interrupted right after it gets the lock it waited for releases it")(
+        List[(String, TReentrantLock => UIO[Any])](
+          "withWriteLock" -> (lock => lock.withWriteLock(ZIO.unit)(commitTrace)),
+          "writeLock"     -> (lock => ZIO.scoped(lock.writeLock(commitTrace)))
+        ).map { case (name, write) =>
+          test(name) {
+            for {
+              lock <- TReentrantLock.makeWithWriterPriority.commit
+              // The read lock the writer waits for, held by `FiberId.None` so that the supervisor can release it.
+              _ <- ZIO.succeed(unsafeCommit(lock.acquireRead))
+              // The writer's first commit registers it as a waiting writer. The supervisor then releases the read
+              // lock, so the second commit takes the write lock without suspending, and the writer is interrupted
+              // right after it.
+              result             <- interruptedAfterSecondCommit(commitTrace, lock.releaseRead, lock.writeLocks)(write(lock))
+              locked             <- lock.locked.commit
+              keepsOutNewReaders <- if (locked) ZIO.succeed(false) else writerKeepsOutNewReaders(lock)
+            } yield assertTrue(
+              result.locksHeldWhenSent.contains(1),
+              isInterruptedOnly(result.exit),
+              !locked,
+              keepsOutNewReaders
+            )
+          }
+        }: _*
+      ) @@ nonFlaky @@ timeout(60.seconds),
+      test("a writer makes progress while readers keep overlapping") {
+        for {
+          lock    <- TReentrantLock.makeWithWriterPriority.commit
+          readers <- ZIO.foreach(List.fill(8)(()))(_ => lock.withReadLock(ZIO.yieldNow).forever.fork)
+          _       <- ZIO.foreachDiscard(1 to 100)(_ => lock.withWriteLock(ZIO.unit))
+          _       <- ZIO.foreachDiscard(readers)(_.interrupt)
+        } yield assertCompletes
+      } @@ timeout(30.seconds)
+    ),
     suite("waiting for a lock that another fiber holds can be interrupted")(
       test("withWriteLock") {
         for {
@@ -229,6 +391,63 @@ object TReentrantLockSpec extends ZIOBaseSpec {
       exit              <- fiber.await
       locksHeldWhenSent <- supervisor.value
     } yield Interruption(exit, locksHeldWhenSent)
+  }
+
+  /**
+   * Runs `effect` on a new fiber. Right after the first transaction committed
+   * with `commitTrace`, commits `between`; right after the second one, sends
+   * the fiber an interrupt signal, and reads `locksHeld`.
+   */
+  def interruptedAfterSecondCommit[A](commitTrace: Trace, between: USTM[Any], locksHeld: USTM[Int])(
+    effect: UIO[A]
+  ): UIO[Interruption[A]] = {
+    val supervisor = new InterruptAfterSecondCommit(commitTrace, between, locksHeld)
+    for {
+      fiber             <- effect.withRuntimeFlags(RuntimeFlags.enable(RuntimeFlag.OpSupervision)).fork.supervised(supervisor)
+      exit              <- fiber.await
+      locksHeldWhenSent <- supervisor.value
+    } yield Interruption(exit, locksHeldWhenSent)
+  }
+
+  /**
+   * Like `InterruptAfterCommit`, but commits `between` in the step that follows
+   * the first `ZIO.Stateful` traced `commitTrace`, and sends the interrupt
+   * signal in the step that follows the second one.
+   */
+  final class InterruptAfterSecondCommit(commitTrace: Trace, between: USTM[Any], locksHeld: USTM[Int])
+      extends Supervisor[Option[Int]] {
+    private val commitsSeen       = new AtomicInteger(0)
+    private val afterCommit       = new AtomicBoolean(false)
+    private val locksHeldWhenSent = new AtomicReference[Option[Int]](None)
+
+    def value(implicit trace: Trace): UIO[Option[Int]] = ZIO.succeed(locksHeldWhenSent.get)
+
+    def onStart[R, E, A](
+      environment: ZEnvironment[R],
+      effect: ZIO[R, E, A],
+      parent: Option[Fiber.Runtime[Any, Any]],
+      fiber: Fiber.Runtime[E, A]
+    )(implicit unsafe: Unsafe): Unit = ()
+
+    def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+
+    override def onEffect[E, A](fiber: Fiber.Runtime[E, A], effect: ZIO[_, _, _])(implicit unsafe: Unsafe): Unit =
+      if (afterCommit.compareAndSet(true, false)) {
+        if (commitsSeen.get == 1) { val _ = unsafeCommit(between) }
+        else {
+          locksHeldWhenSent.set(Some(unsafeCommit(locksHeld)))
+          fiber.asInstanceOf[FiberRuntime[E, A]].tellInterrupt(Cause.interrupt(FiberId.None))
+        }
+      } else {
+        val isCommit = effect match {
+          case stateful: ZIO.Stateful[_, _, _] => stateful.trace == commitTrace
+          case _                               => false
+        }
+        if (isCommit && commitsSeen.get < 2) {
+          commitsSeen.incrementAndGet()
+          afterCommit.set(true)
+        }
+      }
   }
 
   /**
