@@ -288,8 +288,14 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                   }
 
                 result = ChannelState.Effect(
-                  drainer.forkDaemon.map { fiber =>
-                    addFinalizer(exit => fiber.interrupt *> restorePipe(exit, inputExecutor))
+                  ZIO.checkInterruptible { region =>
+                    // In an uninterruptible region, the end of the stream can't interrupt a reader that waits for an
+                    // element, and the source, which has stopped, no longer answers it. So `close` does. Elsewhere the
+                    // reader is interrupted, without running its error handlers.
+                    val closeInput = if (region.isInterruptible) Exit.unit else bridgeInput.close
+                    drainer.forkDaemon.map { fiber =>
+                      addFinalizer(exit => fiber.interrupt *> closeInput *> restorePipe(exit, inputExecutor))
+                    }
                   }
                 )
               }
@@ -1029,6 +1035,13 @@ private[stream] sealed trait AsyncInputProducer[-Err, -Elem, -Done] {
   def done(a: Done)(implicit trace: Trace): UIO[Any]
   def error(cause: Cause[Err])(implicit trace: Trace): UIO[Any]
   def awaitRead(implicit trace: Trace): UIO[Any]
+
+  /**
+   * Fails the reads that wait for an element, and the later ones, with an
+   * interruption. To call once the producer has stopped. Does nothing when it
+   * already sent a done or error signal.
+   */
+  def close(implicit trace: Trace): UIO[Any]
 }
 
 /**
@@ -1107,11 +1120,22 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
     takeWith(c => Exit.failCause(c.map(Left(_))), Exit.succeed(_), d => Exit.fail(Right(d)))
 
   def close(implicit trace: Trace): UIO[Any] =
-    ZIO.fiberIdWith(id => error(Cause.interrupt(id)))
+    ZIO.fiberIdWith { fiberId =>
+      val cause = Cause.interrupt(fiberId)
+      ref.modify {
+        case State.Emit(notifyConsumers) =>
+          (ZIO.foreachDiscard(notifyConsumers)(_.failCause(cause)), State.Error(cause))
+        case State.Empty(_)     => (ZIO.unit, State.Error(cause))
+        case s @ State.Error(_) => (ZIO.unit, s)
+        case s @ State.Done(_)  => (ZIO.unit, s)
+      }.flatten
+    }
 
   def awaitRead(implicit trace: Trace): UIO[Any] =
     ref.modify {
-      case s @ State.Empty(notifyProducer) => (notifyProducer.await, s)
+      // `interruptible` because the channel that reads interrupts this wait when it ends without reading everything,
+      // also in an uninterruptible region. Only this wait: the effects of the source stay uninterruptible there.
+      case s @ State.Empty(notifyProducer) => (notifyProducer.await.interruptible, s)
       case s                               => (ZIO.unit, s)
     }.flatten
 }

@@ -606,7 +606,36 @@ object ZChannelSpec extends ZIOBaseSpec {
           } yield assert(exit)(fails(equalTo("error")))
         }
       ),
+      suite("ZChannel#mergeMap")(
+        test("doesn't run the error handler of its input when it ends before its source") {
+          for {
+            handled <- Ref.make(false)
+            reader = ZChannel
+                       .identity[Nothing, Chunk[Int], Any]
+                       .catchAllCause(cause => ZChannel.fromZIO(handled.set(true)) *> ZChannel.refailCause(cause))
+            merged  = reader.mergeMap(1, 1)(chunk => ZChannel.write(chunk))
+            _      <- ZStream.fromChannel(ZStream.repeat(1).channel >>> merged).take(1).runDrain
+            result <- handled.get
+          } yield assertTrue(!result)
+        } @@ nonFlaky
+      ),
       suite("ZChannel#mergeWith")(
+        test("gives all the elements of its input when the finalizer of an interrupted fiber pulls it") {
+          val source  = ZStream.fromIterable(1 to 10).rechunk(1).mapZIO(i => ZIO.sleep(1.millis).as(i))
+          val merged  = ZChannel.identity[Nothing, Chunk[Int], Any].zipPar(ZChannel.unit)
+          val stream  = ZStream.fromChannel(source.channel >>> merged)
+          val pullAll = ZIO.scoped(stream.toPull.flatMap(pull => ZIO.collectAll(List.fill(10)(pull)) <* pull.exit))
+          for {
+            started <- Promise.make[Nothing, Unit]
+            result  <- Promise.make[Nothing, Exit[Option[Nothing], List[Chunk[Int]]]]
+            fiber <- (started.succeed(()) *> ZIO.never)
+                       .onInterrupt(pullAll.exit.flatMap(result.succeed(_)))
+                       .fork
+            _    <- started.await
+            _    <- fiber.interrupt
+            exit <- result.await
+          } yield assertTrue(exit == Exit.succeed((1 to 10).map(Chunk(_)).toList))
+        } @@ TestAspect.withLiveClock,
         test("simple merge") {
           val conduit = ZChannel
             .writeAll(1, 2, 3)

@@ -2393,6 +2393,12 @@ object ZChannel {
 
         type Channel = ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]
 
+        // `interruptible` for two reasons, which matter in an uninterruptible region:
+        // - an inner channel that is interrupted before it starts never completes its `latch`;
+        // - without it, nothing could interrupt the loop that starts the inner channels, so it would read the whole source.
+        def awaitStart(latch: Promise[Nothing, Unit]): UIO[Unit] =
+          latch.await.interruptible
+
         def backPressurePull(childScope: Scope, pull: Pull[Channel]): Pull[Unit] =
           pull.flatMap { channel =>
             val latch = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
@@ -2406,7 +2412,7 @@ object ZChannel {
             permits
               .withPermit(latch.succeedUnit *> raceIOs)
               .interruptible
-              .forkIn(childScope) *> latch.await
+              .forkIn(childScope) *> awaitStart(latch)
           }
 
         def bufferSlidingPull(childScope: Scope, pull: Pull[Channel]): Pull[Unit] =
@@ -2428,7 +2434,7 @@ object ZChannel {
                      .withPermit(latch.succeedUnit *> raceIOs)
                      .interruptible
                      .forkIn(childScope)
-              _ <- latch.await
+              _ <- awaitStart(latch)
             } yield ()
           }
 
