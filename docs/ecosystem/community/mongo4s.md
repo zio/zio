@@ -7,7 +7,7 @@ title: "mongo4s"
 
 ## Introduction
 
-The runtime and the BSON codec are separate modules, each wired in through a `given` import, so the same code runs on ZIO, cats-effect, Kyo or rapid. On ZIO, effects are `Task` and streams are `ZStream`.
+The runtime and the BSON codec are separate modules, each wired in through a `given` import, so the same code runs on ZIO, cats-effect, Kyo, rapid or ox. On ZIO, effects are `Task` and streams are `ZStream`.
 
 Key features of mongo4s:
 - **Typed Queries** — Fields, filters, updates, projections and aggregation pipelines are checked against the model at compile time.
@@ -22,8 +22,8 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "mongo4s-zio"          % "7.2.1",
-  "now.sendline" %% "mongo4s-repositories" % "7.2.1"
+  "now.sendline" %% "mongo4s-zio"          % "8.0.1",
+  "now.sendline" %% "mongo4s-repositories" % "8.0.1"
 )
 ```
 
