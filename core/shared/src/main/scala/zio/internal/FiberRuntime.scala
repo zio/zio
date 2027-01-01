@@ -334,7 +334,7 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
           updateLastTrace(cur.trace)
           processNewInterruptSignal(cause)
 
-          if (isInterruptible()) {
+          if (isInterruptible() && !endInterruptibleRegion(cur)) {
             cur = Exit.Failure(cause)
           }
 
@@ -432,7 +432,7 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         try {
           // Possible the fiber has been interrupted at a start or trampoline
           // boundary. Check here or else we'll miss the opportunity to cancel:
-          if (shouldInterrupt()) {
+          if (shouldInterrupt() && !endInterruptibleRegion(effect)) {
             effect = Exit.Failure(getInterruptedCause())
           }
 
@@ -1144,6 +1144,26 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
       && isInterruptionDisabledInNextFrame(stackIndex)
     )
   }
+
+  /**
+   * If an interruptible region inside an uninterruptible one has already
+   * produced its value, ends the interruptible region and returns true. The
+   * caller then keeps the value instead of replacing it with an interruption,
+   * and the uninterruptible region can handle it.
+   *
+   * '''NOTE''': This method must be invoked by the fiber itself, after it has
+   * been interrupted.
+   *
+   * @see
+   *   https://github.com/zio/zio/issues/12151
+   */
+  private[this] def endInterruptibleRegion(cur: ZIO.Erased): Boolean =
+    cur.isInstanceOf[Exit.Success[_]] && _stackSize > 0 && (_stack(_stackSize - 1) match {
+      case v: UpdateRuntimeFlags if v.update == RuntimeFlags.disableInterruption =>
+        patchRuntimeFlagsOnly(v.update)
+        true
+      case _ => false
+    })
 
   /**
    * The main run-loop for evaluating effects. This method is recursive,
