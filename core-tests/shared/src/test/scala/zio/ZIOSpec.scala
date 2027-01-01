@@ -2006,6 +2006,15 @@ object ZIOSpec extends ZIOBaseSpec {
         for {
           res <- ZIO.partition(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
         } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
+      } @@ zioTag(errors),
+      test("reads the next element only after the effect of the previous one") {
+        var read = 0
+        val in = new Iterable[Int] {
+          def iterator: Iterator[Int] = Iterator.range(1, 11).map { n => read += 1; n }
+        }
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(read) else ZIO.succeed(read))
+        } yield assertTrue(res._1 == List(2, 4, 6, 8, 10), res._2 == List(1, 3, 5, 7, 9))
       } @@ zioTag(errors)
     ),
     suite("partitionPar")(
