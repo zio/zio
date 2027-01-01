@@ -1329,7 +1329,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     other: => ZStream[R1, E1, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
     ZStream.suspend {
-      // `Promise.make` would record the fiber that runs the stream. The id would only show in a fiber dump.
+      // `Promise.make` would record the fiber that runs the stream. The id only tells what a fiber waits for.
       val bgDied = Promise.unsafe.make[E1, Nothing](FiberId.None)(Unsafe.unsafe)
       ZStream
         .scopedWith(scope => other.channel.drain.runIn(scope).catchAllCause(bgDied.failCause(_)).forkIn(scope)) *>
@@ -3993,8 +3993,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     sink: => ZSink[R1, E1, A, Any, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
     ZStream.suspend {
-      // `Queue.bounded` and `Promise.make` would record the fiber that runs the stream. The promise's id would only
-      // show in a fiber dump, and the queue's id is the interruptor of the `offer` that its shutdown interrupts, whose
+      // `Queue.bounded` and `Promise.make` would record the fiber that runs the stream. The promise's id only
+      // tells what a fiber waits for, and the queue's id is the interruptor of the `offer` that its shutdown interrupts, whose
       // cause the loop below ignores.
       val queue   = Queue.unsafe.bounded[Take[E1, A]](1, FiberId.None)(Unsafe.unsafe)
       val promise = Promise.unsafe.make[Nothing, Unit](FiberId.None)(Unsafe.unsafe)
@@ -4942,7 +4942,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * still run on the blocking thread until the fiber yields or suspends.
    */
   def blocking[R, E, A](stream: => ZStream[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    ZStream.unwrap(ZIO.blockingExecutor.map(executor => ZStream.suspend(stream.onExecutor(executor))))
+    // Not `unwrap`: the layer of `flatMap` closes the resources opened downstream before `stream` is evaluated.
+    ZStream.fromZIO(ZIO.blockingExecutor).flatMap(stream.onExecutor(_))
 
   /**
    * Concatenates all of the streams in the chunk to one stream.

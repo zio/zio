@@ -7328,6 +7328,26 @@ object ZStreamSpec extends ZIOBaseSpec {
               executors        <- ZStream.blocking(ZStream.fromZIO(ZIO.executor)).runCollect
             } yield assertTrue(executors == Chunk(blockingExecutor))
           },
+          test("closes the resources opened downstream before it evaluates its argument") {
+            val events = new java.util.concurrent.ConcurrentLinkedQueue[String]
+            val query = (n: Int) =>
+              ZStream.blocking {
+                events.add(s"query $n")
+                ZStream(n)
+              }
+            for {
+              _ <- (query(1) ++ query(2))
+                     .map(n => n)
+                     .flatMap { n =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(events.add(s"open $n")))(_ =>
+                         ZIO.succeed(events.add(s"close $n"))
+                       )
+                     }
+                     .runDrain
+            } yield assertTrue(
+              Chunk.fromJavaIterable(events) == Chunk("query 1", "open 1", "close 1", "query 2", "open 2", "close 2")
+            )
+          },
           test("dies if its argument throws an InterruptedException") {
             val exception = new InterruptedException
             for {
