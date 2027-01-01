@@ -189,7 +189,7 @@ object ZPoolSpec extends ZIOBaseSpec {
             started <- Promise.make[Nothing, Unit]
             scope   <- Scope.make
             create   = failingAcquisition(started, failing)
-            pool    <- scope.extend[Any](ZPool.make(create, 0 to 1, Duration.Infinity))
+            pool    <- scope.extend(ZPool.make(create, 0 to 1, Duration.Infinity))
             first   <- ZIO.scoped(pool.get).exit.fork
             _       <- started.await
             second  <- ZIO.scoped(pool.get).exit.fork
