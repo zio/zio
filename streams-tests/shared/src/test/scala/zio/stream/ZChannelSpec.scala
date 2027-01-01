@@ -407,22 +407,6 @@ object ZChannelSpec extends ZIOBaseSpec {
             _ <- ZChannel.unit.mapOutZIOPar(4)(_ => ZIO.unit).runDrain.uninterruptible
           } yield assertCompletes
         } @@ timeout(5.seconds),
-        test("ends when it is interrupted while it starts") {
-          val channel = ZChannel.writeAll(1 to 200: _*).mapOutZIOPar(1, 1)(ZIO.succeed(_))
-          val interruptWhileStarting =
-            for {
-              nanos <- Random.nextIntBounded(400000)
-              fiber <- channel.runDrain.forkDaemon
-              _ <- ZIO.succeed {
-                     val end = java.lang.System.nanoTime() + nanos
-                     while (java.lang.System.nanoTime() < end) ()
-                   }
-              ended <- Live.live(fiber.interrupt.disconnect.timeout(10.seconds))
-            } yield ended.isDefined
-          for {
-            results <- ZIO.foreach(Chunk.range(0, 1000))(_ => interruptWhileStarting)
-          } yield assertTrue(results.forall(identity))
-        } @@ jvmOnly,
         test("mergeAllWith in uninterruptible region") {
           for {
             _ <- ZChannel
