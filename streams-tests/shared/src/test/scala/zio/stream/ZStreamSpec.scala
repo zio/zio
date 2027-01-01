@@ -7159,6 +7159,15 @@ object ZStreamSpec extends ZIOBaseSpec {
               .cause
               .map(cause => assertTrue(cause.trace.stackTrace.nonEmpty))
           } @@ zioTag(errors),
+          test("keep a defect that comes with the failure") {
+            val boom                           = new RuntimeException("boom")
+            val fa: ZIO[Any, Option[Int], Int] = ZIO.failCause(Cause.fail(Some(5)) && Cause.die(boom))
+            ZStream
+              .fromZIOOption(fa)
+              .runDrain
+              .cause
+              .map(cause => assertTrue(cause.failures == List(5), cause.defects == List(boom)))
+          } @@ zioTag(errors),
           test("end without an error when a defect comes with a None failure") {
             val boom                           = new RuntimeException("boom")
             val fa: ZIO[Any, Option[Int], Int] = ZIO.failCause(Cause.fail(None) && Cause.die(boom))
