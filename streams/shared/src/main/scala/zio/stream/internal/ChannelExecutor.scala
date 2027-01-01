@@ -288,10 +288,14 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                   }
 
                 result = ChannelState.Effect(
-                  drainer.forkDaemon.map { fiber =>
-                    // `close`, because a reader that still waits for an element would otherwise wait forever: in an
-                    // uninterruptible region, this fiber can be interrupted before the fibers that read
-                    addFinalizer(exit => fiber.interrupt *> bridgeInput.close *> restorePipe(exit, inputExecutor))
+                  ZIO.checkInterruptible { region =>
+                    // In an uninterruptible region, the end of the stream can't interrupt a reader that waits for an
+                    // element, and this fiber no longer answers it. So `close` does. Elsewhere the reader is interrupted,
+                    // without running its error handlers.
+                    val closeInput = if (region.isInterruptible) Exit.unit else bridgeInput.close
+                    drainer.forkDaemon.map { fiber =>
+                      addFinalizer(exit => fiber.interrupt *> closeInput *> restorePipe(exit, inputExecutor))
+                    }
                   }
                 )
               }
@@ -1033,9 +1037,9 @@ private[stream] sealed trait AsyncInputProducer[-Err, -Elem, -Done] {
   def awaitRead(implicit trace: Trace): UIO[Any]
 
   /**
-   * Interrupts the consumers that wait for an element, and the ones that read
-   * later. To call once the producer has stopped. Does nothing when it already
-   * sent a done or error signal.
+   * Fails the reads that wait for an element, and the later ones, with an
+   * interruption. To call once the producer has stopped. Does nothing when it
+   * already sent a done or error signal.
    */
   def close(implicit trace: Trace): UIO[Any]
 }
