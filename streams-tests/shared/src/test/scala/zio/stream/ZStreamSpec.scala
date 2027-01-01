@@ -6319,6 +6319,15 @@ object ZStreamSpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Exit.succeed(1)))
         } @@ TestAspect.withLiveClock,
+        test("toQueueOfElements closes its scope before the end of its source is read in an uninterruptible region") {
+          for {
+            fiber <- ZIO
+                       .scoped(ZStream(1).toQueueOfElements(1).flatMap(_.size.repeatUntil(_ == 2)))
+                       .uninterruptible
+                       .forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result == Some(2))
+        } @@ TestAspect.withLiveClock,
         suite("toQueue")(
           test("closes its scope before its source ends in an uninterruptible region") {
             for {
@@ -6341,6 +6350,23 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- taken.await
             } yield assertTrue(result == Take.single(1))
           },
+          test("gives its elements while the finalizer of its source runs in an uninterruptible region") {
+            for {
+              closing <- Promise.make[Nothing, Unit]
+              taken   <- Promise.make[Nothing, Take[Nothing, Int]]
+              source   = ZStream.repeat(1).ensuring(closing.succeed(()) *> taken.await)
+              scoped = ZIO.scoped {
+                         for {
+                           queue <- source.toQueue(1)
+                           _     <- queue.size.repeatUntil(_ == 2)
+                           _     <- (closing.await *> queue.take).intoPromise(taken).forkDaemon
+                         } yield ()
+                       }
+              fiber  <- scoped.uninterruptible.forkDaemon
+              _      <- fiber.join.timeout(30.seconds)
+              result <- taken.await.timeout(30.seconds)
+            } yield assertTrue(result == Some(Take.single(1)))
+          } @@ TestAspect.withLiveClock,
           test("toQueue")(check(Gen.chunkOfBounded(0, 3)(Gen.int)) { (c: Chunk[Int]) =>
             val s = ZStream.fromChunk(c).flatMap(ZStream.succeed(_))
             assertZIO(
