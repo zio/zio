@@ -319,11 +319,11 @@ object CyclicBarrierSpec extends ZIOSpecDefault {
             second   <- fullCycle(barrier)
             _        <- slow.finish.succeed(())
             res1     <- first._1.await
+            isBroken <- barrier.isBroken
             res2     <- first._2.await
             res3     <- second._1.await
             res4     <- second._2.await
             runs     <- slow.runs.get
-            isBroken <- barrier.isBroken
           } yield assert(res1)(fails(isUnit)) &&
             assert(res2)(dies(hasMessage(equalTo("boom")))) &&
             assert(res3)(fails(isUnit)) &&
@@ -377,6 +377,32 @@ object CyclicBarrierSpec extends ZIOSpecDefault {
               runs2 == 2,
               !isBroken2
             )
+        },
+        test("breaks at once when its last party is interrupted, although the next cycle is full") {
+          for {
+            slow     <- SlowFirstAction.make(ZIO.unit)
+            barrier  <- CyclicBarrier.make(2, slow.action)
+            first    <- fullCycle(barrier)
+            _        <- slow.running.await
+            second   <- fullCycle(barrier)
+            third    <- fullCycle(barrier)
+            _        <- second._2.interrupt
+            res3     <- second._1.await
+            isBroken <- barrier.isBroken
+            late     <- barrier.await.fork
+            _        <- ZIO.yieldNow.repeatN(10)
+            waiting  <- barrier.waiting
+            _        <- slow.finish.succeed(())
+            tickets1 <- first._1.join.zip(first._2.join)
+            res5     <- third._1.await
+            res6     <- third._2.await
+            res7     <- late.await
+            runs     <- slow.runs.get
+          } yield assert(res3)(fails(isUnit)) &&
+            assertTrue(isBroken, waiting == 0, tickets1 == ((1, 0)), runs == 1) &&
+            assert(res5)(fails(isUnit)) &&
+            assert(res6)(fails(isUnit)) &&
+            assert(res7)(fails(isUnit))
         },
         test("still waits when the cycle in between was reset and interrupted") {
           for {

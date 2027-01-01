@@ -150,6 +150,9 @@ class CyclicBarrier private (
   @volatile private var _broken: Boolean           = false
   @volatile private var _lock: Promise[Unit, Unit] = ???
   @volatile private var _waiting: Int              = 0
+  @volatile private var _turn: Promise[Unit, Unit] = ???
+  @volatile private var _epoch: Int                = 0
+  @volatile private var _turnEpoch: Int            = 0
 
   private val semaphore: Semaphore = ???
 }
@@ -168,7 +171,9 @@ Let's introduce each one:
   - The default value of `_broken` is `false`.
   - When one of the `_waiting` fibers is interrupted, or when the _action_ dies or is interrupted, the barrier will be broken and the value of `_broken` will be changed to `true`.
   - We can access this value using `isBroken` method on a `CyclicBarrier`.
-6. `semaphore`— A `Semaphore` with a single permit. Every change to `_waiting`, `_lock` and `_broken` happens while holding its permit, so the state changes one `await` or `reset` at a time.
+6. `_turn`— This is a mutable property that contains a `Promise[Unit, Unit]` which completes when the last full cycle and all cycles before it have ended. The last party of the next cycle waits for it before it runs the _action_, so that actions run one at a time.
+7. `_epoch` and `_turnEpoch`— `_epoch` changes with each `reset`, and `_turnEpoch` is the epoch of the last full cycle. A failed cycle only affects the cycles of its own epoch.
+8. `semaphore`— A `Semaphore` with a single permit. Every change to these mutable properties happens while holding its permit, so the state changes one `await` or `reset` at a time.
 
 ## Operations
 
