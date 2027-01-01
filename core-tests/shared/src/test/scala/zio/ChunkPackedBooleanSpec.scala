@@ -155,6 +155,15 @@ object ChunkPackedBooleanSpec extends ZIOBaseSpec {
       val lengths = List(packedBytes.length, packedInts.length, packedLongs.length)
       assertTrue(lengths == List(1 << 28, 1 << 26, 1 << 25))
     },
+    test("a slice of a packed chunk whose last element ends at bit 2^31 keeps its elements") {
+      // Doubling shares the elements, so this chunk needs little memory
+      val bytes    = (1 to 14).foldLeft(Chunk.fill(1 << 14)(1.toByte))((acc, _) => acc ++ acc).drop(1)
+      val bits     = Chunk.BitChunkByte(bytes, 0, bytes.length << 3)
+      val ints     = bits.toPackedInt(Chunk.BitChunk.Endianness.BigEndian)
+      val iterator = ints.chunkIterator.sliceIterator(1, ints.length - 1)
+      val lengths  = List(ints.length, iterator.length)
+      assertTrue(lengths == List(1 << 26, (1 << 26) - 1), iterator.nextAt(0) == ints(1))
+    },
     test("every slice of a packed chunk keeps its elements") {
       val bools  = Chunk.fromIterable(Chunk[Byte](1, 2, 3, 4, 5).asBitsByte.toList)
       val big    = Chunk.BitChunk.Endianness.BigEndian
