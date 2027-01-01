@@ -240,7 +240,7 @@ When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Un
 - Then, it will wait until all parties have invoked `await` on this barrier:
   - If the number of _waiting_ fibers reaches the number of _parties_:
     - First, the next cycle starts, so a fiber that calls `await` from now on waits for the parties of the next cycle.
-    - Then, the optional _action_ effect will be performed. While it runs, `reset` or the interruption of a waiting fiber does not affect the other parties of this cycle.
+    - Then, the optional _action_ effect will be performed. Actions run one at a time, in the order of their cycles, so it first waits for the actions of earlier cycles to end. While it waits or runs, `reset` or the interruption of a waiting fiber does not affect the other parties of this cycle.
     - Accordingly, all parties that are in _waiting_ state due to the call to `await` method will resume and continue processing.
   - If the number of _waiting_ fibers is not reached the number of _parties_, it will suspend the fiber (and that fiber will become one of the _waiting_ fibers) until all parties have invoked `await` on this barrier. During this process, if any waiting fibers are interrupted, [the barrier will be broken](#barrier-breakage-model).
 
@@ -248,7 +248,7 @@ When we call `await` on a `CyclicBarrier`, it will return a value of type `IO[Un
 
 The `CyclicBarrier` uses an _all-or-none breakage model_ for failed synchronization attempts: if a waiting fiber is interrupted, the barrier breaks, all other fibers waiting at that barrier point fail with `()`, and every later `await` fails with `()` until we call `reset`. A `timeout` that runs out interrupts the waiting fiber, so it breaks the barrier too.
 
-After the last party has arrived, the interruption of a waiting fiber does not break the barrier. Only the _action_ can still fail the cycle: if it dies or is interrupted, the waiting fibers of that cycle fail with `()` and the barrier breaks. The barrier does not break if, while the _action_ was running, `reset` was called or all parties of the next cycle arrived.
+After the last party has arrived, the interruption of a waiting fiber does not break the barrier. If the _action_ dies, or the last party is interrupted, the waiting fibers of that cycle fail with `()`, all later cycles fail too, and the barrier breaks. Cycles that started after a `reset` are not affected.
 
 A manual `reset` is different: it makes the waiting parties fail with `()`, but it does not mark the barrier as broken. It also clears any earlier broken state.
 

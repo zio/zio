@@ -15,18 +15,19 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
  * barrier point, after the last fiber in the party arrives, but before any
  * fibers are released. This barrier action is useful for updating shared-state
  * before any of the parties continue. A fiber that calls `await` while the
- * action is still running joins the next cycle.
+ * action is still running joins the next cycle. Actions run one at a time, in
+ * the order of their cycles: when all parties of a cycle have arrived while an
+ * earlier action is still running, the cycle first waits for that action.
  *
  * When a waiting party is interrupted, the barrier breaks: the other waiting
  * parties fail with `()`, and later calls to `await` fail with `()` until
  * `reset` is called.
  *
- * Once the last party has arrived, only the action decides how the cycle ends:
- * `reset` or the interruption of a waiting party no longer affects the other
- * parties of that cycle. When the action dies or is interrupted, the waiting
- * parties of the cycle fail with `()`, and the barrier breaks. The barrier does
- * not break if, while the action was running, `reset` was called or all parties
- * of the next cycle arrived.
+ * Once the last party has arrived, `reset` or the interruption of a waiting
+ * party no longer affects the other parties of that cycle. When the action
+ * dies, or the last party is interrupted, the waiting parties of the cycle fail
+ * with `()`, all later cycles fail too, and the barrier breaks. Cycles that
+ * started after a `reset` are not affected.
  *
  * {{{
  * import zio._
@@ -54,6 +55,19 @@ final class CyclicBarrier private (
   @volatile private var _lock: Promise[Unit, Unit] = newPromise()
   @volatile private var _waiting: Int              = 0
 
+  /**
+   * Completes when the action of the last full cycle, and all actions before
+   * it, have ended. It fails when that cycle failed.
+   */
+  @volatile private var _turn: Promise[Unit, Unit] = {
+    val turn = newPromise()
+    turn.unsafe.done(Exit.unit)(Unsafe)
+    turn
+  }
+
+  /** Whether `reset` was called after the last full cycle. */
+  @volatile private var _resetSinceTurn: Boolean = false
+
   private val semaphore = Semaphore.unsafe.make(1)(Unsafe)
 
   /**
@@ -61,12 +75,16 @@ final class CyclicBarrier private (
    * the current one: then its last party has arrived, or the barrier was reset.
    */
   private def break(lock: Promise[Unit, Unit]): UIO[Unit] =
-    semaphore.withPermit(ZIO.succeed {
-      if (_lock eq lock) {
-        _broken = true
-        lock.unsafe.done(Exit.failUnit)(Unsafe)
-      }
-    })
+    semaphore.withPermit(ZIO.succeed(breakUnsafe(lock)))
+
+  /**
+   * '''NOTE''': This method must only be called when holding a permit!
+   */
+  private def breakUnsafe(lock: Promise[Unit, Unit]): Unit =
+    if (_lock eq lock) {
+      _broken = true
+      lock.unsafe.done(Exit.failUnit)(Unsafe)
+    }
 
   /**
    * Unsafely resets the barrier to its initial state. Breaks any waiting party.
@@ -80,6 +98,47 @@ final class CyclicBarrier private (
     }
     _lock = newPromise()
     _broken = false
+    _resetSinceTurn = true
+  }
+
+  /**
+   * Runs the action of a full cycle when it is its turn, and then completes the
+   * `lock` of the cycle.
+   *
+   * '''NOTE''': This method must only be called when holding a permit! The
+   * returned effect must run without one.
+   */
+  private def tripUnsafe(lock: Promise[Unit, Unit], restore: ZIO.InterruptibilityRestorer): IO[Unit, Unit] = {
+    // Start the next cycle before the action runs, so that a fiber that arrives
+    // from now on does not wait for the lock of this one.
+    val nextLock = newPromise()
+    val previous = _turn
+    val turn     = newPromise()
+    // A failure from before a reset must not break the cycles after it.
+    val previousEnds = if (_resetSinceTurn) previous.await.ignore else previous.await
+    _waiting = 0
+    _lock = nextLock
+    _turn = turn
+    _resetSinceTurn = false
+
+    def end(result: Exit[Unit, Unit], turnResult: IO[Unit, Unit]): UIO[Unit] =
+      ZIO.succeed {
+        lock.unsafe.done(result)(Unsafe)
+        turn.unsafe.done(turnResult)(Unsafe)
+      }
+
+    // This cycle gives up its turn, but an earlier action may still be running,
+    // so later cycles must keep waiting for that one. Both changes need the same
+    // permit, or a cycle that fills in between would not see the failure.
+    val skipTurn =
+      semaphore.withPermit(ZIO.succeed {
+        if (_turn eq turn) _turn = previous
+        breakUnsafe(nextLock)
+      }) *> end(Exit.failUnit, previousEnds *> Exit.failUnit)
+
+    restore(previousEnds).onError(_ => skipTurn) *>
+      restore(_action).onError(_ => break(nextLock) *> end(Exit.failUnit, Exit.failUnit)) *>
+      end(Exit.unit, Exit.unit)
   }
 
   /**
@@ -103,16 +162,8 @@ final class CyclicBarrier private (
             val waiting  = _waiting + 1
             val lock     = _lock
             val f =
-              if (waiting == nParties) {
-                // Start the next cycle before the action runs, so that a fiber
-                // that arrives from now on does not wait for the lock of this one.
-                val nextLock = newPromise()
-                _waiting = 0
-                _lock = nextLock
-                restore(_action).onError { _ =>
-                  break(nextLock) *> ZIO.succeed(lock.unsafe.done(Exit.failUnit)(Unsafe))
-                } *> ZIO.succeed(lock.unsafe.done(Exit.unit)(Unsafe))
-              } else {
+              if (waiting == nParties) tripUnsafe(lock, restore)
+              else {
                 _waiting = waiting
                 restore(lock.await).onInterrupt(break(lock))
               }
@@ -126,9 +177,8 @@ final class CyclicBarrier private (
   /**
    * Queries if this barrier is in a broken state. It becomes `true` when a
    * waiting party is interrupted before the last party arrives, or when the
-   * barrier action does not succeed (unless `reset` was called or all parties
-   * of the next cycle arrived in the meantime), and `false` again after
-   * `reset`.
+   * barrier action does not succeed (unless `reset` was called in the
+   * meantime), and `false` again after `reset`.
    */
   def isBroken: UIO[Boolean] =
     ZIO.succeed(_broken)
@@ -171,6 +221,9 @@ object CyclicBarrier {
    * last party arrives, on that party's fiber, before the waiting parties are
    * released. When `action` dies, that last party dies with the same defect,
    * and the other parties of the cycle fail with `()`.
+   *
+   * Actions run one at a time, so `action` must not wait for a later cycle of
+   * the same barrier to end.
    */
   def make(parties: Int, action: UIO[Any]): UIO[CyclicBarrier] =
     ZIO.succeed(new CyclicBarrier(parties, action))
