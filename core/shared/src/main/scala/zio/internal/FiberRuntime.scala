@@ -141,8 +141,12 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         // then execute the runloop on the current thread, avoiding context switching and suspension
         if (running.compareAndSet(false, true)) {
           val executor = getCurrentExecutor()
-          if (executor.isCurrentThreadInExecutor) drainQueueOnCurrentThread(0)
-          else drainQueueLaterOnExecutor(false)
+          if (executor.isCurrentThreadInExecutor) {
+            drainQueueOnCurrentThread(0)
+            // When the fiber has ended, `awaitUnsafe` doesn't suspend, and the calling fiber may then block this thread.
+            // So another thread has to resume a fiber that waited for the end of this one, such as the caller of `timeout`.
+            if (_exitValue ne null) Blocking.signalMayBlock()
+          } else drainQueueLaterOnExecutor(false)
         }
 
         awaitUnsafe(trace)

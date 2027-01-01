@@ -410,14 +410,16 @@ private final class ZScheduler(autoBlocking: Boolean) extends Executor { parent 
         }
       }
 
-      // Synchronized because the supervisor can also take `nextRunnable`, in `markAsBlocking`. It must not run twice.
-      final def releaseNextRunnable(): Unit = synchronized {
-        if (nextRunnable ne null) {
-          globalQueue.offer(nextRunnable)
-          nextRunnable = null
-          maybeUnparkWorker(state.get)
+      // Only this worker sets `nextRunnable`, so it doesn't need the lock to see that there is none. The supervisor can
+      // also take it, in `markAsBlocking`, hence the second check: it must not run twice.
+      final def releaseNextRunnable(): Unit =
+        if (nextRunnable ne null) synchronized {
+          if (nextRunnable ne null) {
+            globalQueue.offer(nextRunnable)
+            nextRunnable = null
+            maybeUnparkWorker(state.get)
+          }
         }
-      }
 
       // NOTE: Synchronized block in case the supervisor attempts to mark the worker as blocking at the same time
       // as an external call

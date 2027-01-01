@@ -3,7 +3,7 @@ package zio
 import zio.test._
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import scala.concurrent.Await
 import scala.concurrent.duration.SECONDS
 
@@ -128,6 +128,38 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
           _      <- fiber.status.repeatUntil(_.isSuspended)
           result <- ZIO.succeed(Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(fiber.interrupt)))
         } yield assertTrue(result.isRight)
+      } @@ TestAspect.withLiveClock,
+      test("Runtime.unsafe.runOrFork lets another thread run the next task of this thread, only once") {
+        val runs = new AtomicInteger(0)
+        val ran  = new CountDownLatch(1)
+        val task = new Runnable {
+          def run(): Unit = {
+            runs.incrementAndGet()
+            ran.countDown()
+          }
+        }
+        for {
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe { implicit unsafe =>
+                           Runtime.defaultExecutor.submitAndYield(task)
+                           Runtime.default.unsafe.runOrFork(ZIO.unit)
+                         }
+                         ran.await(30, TimeUnit.SECONDS)
+                       }
+          _ <- ZIO.sleep(100.millis)
+        } yield assertTrue(completed, runs.get == 1)
+      } @@ TestAspect.withLiveClock,
+      test("Fiber#interrupt resumes the caller of a timeout when the interrupting fiber then blocks its thread") {
+        val done = new CountDownLatch(1)
+        for {
+          fiber     <- ZIO.never.timeout(1.hour).onExit(_ => ZIO.succeed(done.countDown())).fork
+          children  <- fiber.children.repeatUntil(_.nonEmpty)
+          child      = children.head
+          _         <- child.status.repeatUntil(_.isSuspended)
+          _         <- fiber.status.repeatUntil(_.isSuspended)
+          _         <- child.interrupt
+          completed <- ZIO.succeed(done.await(30, TimeUnit.SECONDS))
+        } yield assertTrue(completed)
       } @@ TestAspect.withLiveClock,
       test("Runtime.unsafe.run passes host thread's interruption to fork and waits for fork interruption to finish") {
         val rtm                     = Runtime.default.unsafe
