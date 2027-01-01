@@ -1550,8 +1550,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
    * Maps each element of this stream to another stream and returns the
    * non-deterministic merge of those streams, executing up to `n` inner streams
    * concurrently. When a new stream is created from an element of the source
-   * stream after `n` streams have been started, the oldest started stream is
-   * interrupted if it is still running. With `n` of 1, only the stream of the
+   * stream while `n` streams are running, the one that was started first is
+   * interrupted to make room for it. With `n` of 1, only the stream of the
    * latest element keeps running. Up to `bufferSize` chunks of the produced
    * streams may be buffered in memory by this operator.
    */

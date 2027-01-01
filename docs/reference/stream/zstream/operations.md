@@ -668,7 +668,7 @@ val allBooks: ZStream[Any, Throwable, Book]  =
   authors.flatMap(getAuthorBooks _)
 ```
 
-If we need to run the inner streams concurrently, we can use `ZStream#flatMapPar(n)`, which merges up to `n` inner streams in a non-deterministic order. `ZStream#flatMapParSwitch(n)` does the same, but when a new element arrives after `n` inner streams have started, it interrupts the oldest one still running; with `n = 1` only the stream of the latest element keeps running.
+If we need to run the inner streams concurrently, we can use `ZStream#flatMapPar(n)`, which merges up to `n` inner streams in a non-deterministic order. `ZStream#flatMapParSwitch(n)` does the same, but when a new element arrives while `n` inner streams are running, it interrupts the one that was started first; with `n = 1` only the stream of the latest element keeps running.
 
 When the stream already emits streams, `ZStream#flatten` concatenates them in order, `ZStream#flattenPar(n)` merges up to `n` of them at a time, and `ZStream#flattenParUnbounded` runs all of them at once:
 

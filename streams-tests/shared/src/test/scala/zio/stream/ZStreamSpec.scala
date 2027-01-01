@@ -2480,6 +2480,18 @@ object ZStreamSpec extends ZIOBaseSpec {
           } @@ TestAspect.timeout(20.seconds) @@ exceptJS(nonFlaky(300))
         ),
         suite("flatMapParSwitch")(
+          test("doesn't count the streams that have ended") {
+            val slow    = ZStream.fromSchedule(Schedule.spaced(200.millis)).take(5).map(i => s"slow$i")
+            val streams = ZStream(slow, ZStream("b"), ZStream("c"), ZStream("d")).schedule(Schedule.spaced(300.millis))
+            for {
+              fiber  <- streams.flatMapParSwitch(2)(identity).runCollect.fork
+              _      <- TestClock.adjust(100.millis).repeatN(30)
+              result <- fiber.join
+            } yield assertTrue(
+              result.filter(_.startsWith("slow")) == Chunk("slow0", "slow1", "slow2", "slow3", "slow4"),
+              result.size == 8
+            )
+          },
           test("guarantee ordering no parallelism") {
             for {
               lastExecuted <- Ref.make(false)
