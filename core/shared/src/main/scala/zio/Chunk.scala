@@ -2828,8 +2828,9 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= this.length || length <= 0) ChunkIterator.empty
       else {
         val from  = offset max 0
-        val until = from + (length min (this.length - from))
-        ChunkPackedBoolean(unpacked.slice(from * bits, until * bits), bits, endianness)
+        val count = length min (this.length - from)
+        // Not `slice`: the end of the last element can be bit 2^31, which is not an `Int`
+        ChunkPackedBoolean(unpacked.drop(from * bits).take(count * bits), bits, endianness)
       }
   }
 
