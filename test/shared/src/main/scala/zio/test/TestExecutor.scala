@@ -145,38 +145,43 @@ object TestExecutor {
                     processEvent(start) *> restore(run).exitWith(exit => processEvent(end) *> exit.unitExit)
                   }
                 case Spec.TestCase(test, staticAnnotations: TestAnnotationMap) =>
-                  (for {
-                    _ <-
-                      processEvent(
-                        ExecutionEvent.TestStarted(
+                  // Uninterruptible, so that the handler also runs when the whole run
+                  // is interrupted, for example with ctrl-c. Otherwise the running
+                  // tests would not be reported.
+                  ZIO.uninterruptibleMask(restore =>
+                    restore(for {
+                      _ <-
+                        processEvent(
+                          ExecutionEvent.TestStarted(
+                            labels,
+                            staticAnnotations,
+                            ancestors,
+                            sectionId,
+                            fullyQualifiedName
+                          )
+                        )
+                      start  <- ClockLive.currentTime(TimeUnit.MILLISECONDS)
+                      result <- test.either
+                    } yield {
+                      val end = ClockLive.unsafe.currentTime(TimeUnit.MILLISECONDS)(Unsafe)
+                      ExecutionEvent
+                        .Test(
                           labels,
-                          staticAnnotations,
+                          result,
+                          staticAnnotations ++ extractAnnotations(result),
                           ancestors,
+                          end - start,
                           sectionId,
                           fullyQualifiedName
                         )
-                      )
-                    start  <- ClockLive.currentTime(TimeUnit.MILLISECONDS)
-                    result <- test.either
-                  } yield {
-                    val end = ClockLive.unsafe.currentTime(TimeUnit.MILLISECONDS)(Unsafe)
-                    ExecutionEvent
-                      .Test(
-                        labels,
-                        result,
-                        staticAnnotations ++ extractAnnotations(result),
-                        ancestors,
-                        end - start,
-                        sectionId,
-                        fullyQualifiedName
-                      )
-                  }).foldCauseZIO(
-                    { e =>
-                      val event = ExecutionEvent.RuntimeFailure(sectionId, labels, TestFailure.Runtime(e), ancestors)
-                      ConsoleRenderer.render(e, labels).foreach(println)
-                      processEvent(event)
-                    },
-                    processEvent
+                    }).foldCauseZIO(
+                      { e =>
+                        val event = ExecutionEvent.RuntimeFailure(sectionId, labels, TestFailure.Runtime(e), ancestors)
+                        ConsoleRenderer.render(e, labels).foreach(println)
+                        processEvent(event)
+                      },
+                      processEvent
+                    )
                   )
               }
 
