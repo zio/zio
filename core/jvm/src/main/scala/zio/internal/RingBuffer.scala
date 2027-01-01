@@ -161,7 +161,22 @@ private[zio] abstract class RingBuffer[A](override final val capacity: Int)
 
   protected def posToIdx(pos: Long, capacity: Int): Int
 
-  override final def size(): Int = (tailUpdater.get(this) - headUpdater.get(this)).toInt
+  /**
+   * Reads `head` before and after `tail`, and tries again if it has changed.
+   * Otherwise the two values could belong to different moments, and the result
+   * could be negative or larger than `capacity`.
+   */
+  override final def size(): Int = {
+    var head    = headUpdater.get(this)
+    var tail    = tailUpdater.get(this)
+    var newHead = headUpdater.get(this)
+    while (head != newHead) {
+      head = newHead
+      tail = tailUpdater.get(this)
+      newHead = headUpdater.get(this)
+    }
+    (tail - head).toInt
+  }
 
   override final def enqueuedCount(): Long = tailUpdater.get(this)
 
@@ -508,7 +523,14 @@ private[zio] abstract class RingBuffer[A](override final val capacity: Int)
     }
   }
 
-  override final def isEmpty(): Boolean = tailUpdater.get(this) == headUpdater.get(this)
+  /**
+   * Reads `head` first. `head` never passes `tail`, so if the two are equal the
+   * buffer was empty when `tail` was read.
+   */
+  override final def isEmpty(): Boolean = {
+    val head = headUpdater.get(this)
+    tailUpdater.get(this) == head
+  }
 
   override final def isFull(): Boolean = tailUpdater.get(this) == headUpdater.get(this) + capacity
 }

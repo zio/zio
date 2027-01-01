@@ -95,7 +95,40 @@ object RingBufferConcurrencySpec extends ZIOBaseSpec {
       assertTrue(stuck == 0, rejectedValues == 0L, size == 0)
     }
 
+  /**
+   * The buffer starts with one value, and each thread offers a value before it
+   * polls one. So it always holds at least one value, and at most one more for
+   * each thread.
+   */
+  private def neverEmpty(queue: RingBuffer[Int]): Task[TestResult] =
+    ZIO.attemptBlocking {
+      val emptySeen = new AtomicLong(0L)
+      val wrongSize = new AtomicLong(0L)
+      queue.offer(0)
+
+      val stuck = countStuck { () =>
+        queue.offer(1)
+        if (queue.isEmpty()) emptySeen.incrementAndGet()
+        val size = queue.size()
+        if (size < 1 || size > threads + 1) wrongSize.incrementAndGet()
+        queue.poll(0)
+        ()
+      }
+
+      val emptyResults = emptySeen.get
+      val wrongSizes   = wrongSize.get
+      assertTrue(stuck == 0, emptyResults == 0L, wrongSizes == 0L)
+    }
+
   def spec = suite("RingBufferConcurrencySpec")(
+    suite("isEmpty and size are right while other threads offer and poll")(
+      test("power of two capacity") {
+        neverEmpty(RingBufferPow2[Int](8))
+      },
+      test("arbitrary capacity") {
+        neverEmpty(RingBufferArb[Int](9))
+      }
+    ),
     suite("offerAll accepts every value while there is room")(
       test("power of two capacity") {
         neverFull(RingBufferPow2[Int](maxOccupancy))
