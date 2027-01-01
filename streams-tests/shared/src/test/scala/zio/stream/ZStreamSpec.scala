@@ -2323,6 +2323,14 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- fiber.join.timeout(30.seconds)
             } yield assertTrue(result == Some(Chunk(1)))
           } @@ TestAspect.withLiveClock,
+          test("ends before its source in an uninterruptible region, in a pipeline") {
+            val source   = ZStream(ZStream.succeed(1), ZStream.succeed(2)).rechunk(1)
+            val pipeline = ZPipeline.flattenStreamsPar[Any, Nothing, Int](1)
+            for {
+              fiber  <- (source >>> pipeline).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock @@ nonFlaky,
           test("guarantee ordering")(check(tinyListOf(Gen.int)) { (m: List[Int]) =>
             for {
               flatMap    <- ZStream.fromIterable(m).flatMap(i => ZStream(i, i)).runCollect

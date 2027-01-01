@@ -1094,14 +1094,24 @@ private[stream] final class SingleProducerAsyncInput[Err, Elem, Done](
       ref.modify {
         case State.Emit(notifyConsumers) =>
           val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
-          (p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(notifyConsumers.enqueue(p)))
+          (awaitElement(p).foldCause(onError, _.fold(onDone, onElement)), State.Emit(notifyConsumers.enqueue(p)))
         case s @ State.Error(a) => (ZIO.succeed(onError(a)), s)
         case s @ State.Done(a)  => (ZIO.succeed(onDone(a)), s)
         case s @ State.Empty(notifyProducer) =>
           val p = Promise.unsafe.make[Err, Either[Done, Elem]](fiberId)(Unsafe)
-          (notifyProducer.succeedUnit *> p.await.foldCause(onError, _.fold(onDone, onElement)), State.Emit(Queue(p)))
+          (
+            notifyProducer.succeedUnit *> awaitElement(p).foldCause(onError, _.fold(onDone, onElement)),
+            State.Emit(Queue(p))
+          )
       }.flatten
     }
+
+  // `interruptible` because the producer can be interrupted in `awaitRead`, also in an uninterruptible region. It then
+  // never answers, and only an interruption ends this wait.
+  private def awaitElement(
+    element: Promise[Err, Either[Done, Elem]]
+  )(implicit trace: Trace): IO[Err, Either[Done, Elem]] =
+    element.await.interruptible
 
   def take[A](implicit trace: Trace): UIO[Exit[Either[Err, Done], Elem]] =
     takeWith(c => Exit.failCause(c.map(Left(_))), Exit.succeed(_), d => Exit.fail(Right(d)))

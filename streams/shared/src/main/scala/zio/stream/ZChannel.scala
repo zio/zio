@@ -2393,8 +2393,9 @@ object ZChannel {
 
         type Channel = ZChannel[Env, InErr, InElem, InDone, OutErr, OutElem, OutDone]
 
-        // `interruptible` because an inner channel that is interrupted before it starts never completes its `latch`, also
-        // in an uninterruptible region.
+        // `interruptible` for two reasons, which matter in an uninterruptible region:
+        // - an inner channel that is interrupted before it starts never completes its `latch`;
+        // - without it, nothing could interrupt the loop that starts the inner channels, so it would read the whole source.
         def awaitStart(latch: Promise[Nothing, Unit]): UIO[Unit] =
           latch.await.interruptible
 
