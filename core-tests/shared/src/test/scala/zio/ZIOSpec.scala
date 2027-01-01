@@ -988,6 +988,39 @@ object ZIOSpec extends ZIOBaseSpec {
         } yield assert(rs)(hasSize(equalTo(as.length))) &&
           assert(rs.toSet)(equalTo(as.toList.toSet))
       },
+      test("passes null elements to the function when the parallelism is limited") {
+        val as = List(null, "a", null, "b")
+        for {
+          ref <- Ref.make(List.empty[String])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.count(_ eq null) == 2, rs.filter(_ ne null).toSet == Set("a", "b"))
+      },
+      test("passes null elements after a boxed primitive when the parallelism is limited") {
+        val as = List[Any](1, null, 2)
+        for {
+          ref <- Ref.make(List.empty[Any])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.toSet == Set[Any](1, null, 2))
+      },
+      test("runs exactly the elements of a collection whose size changes when the parallelism is limited") {
+        def collection(reported: Int, actual: Int): Iterable[Int] =
+          new Iterable[Int] {
+            override def size: Int      = reported
+            def iterator: Iterator[Int] = Iterator.range(0, actual)
+          }
+        def run(as: Iterable[Any]): UIO[List[Any]] =
+          for {
+            ref <- Ref.make(List.empty[Any])
+            _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+            rs  <- ref.get
+          } yield rs
+        for {
+          shrunk <- run(collection(reported = 5, actual = 3))
+          grown  <- run(collection(reported = 3, actual = 5))
+        } yield assertTrue(shrunk.toSet == Set[Any](0, 1, 2), grown.toSet == Set[Any](0, 1, 2, 3, 4))
+      },
       test("completes on empty input") {
         ZIO.foreachParDiscard(Nil)(_ => ZIO.unit).as(assertCompletes)
       }
