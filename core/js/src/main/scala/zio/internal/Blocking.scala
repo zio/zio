@@ -18,4 +18,6 @@ package zio.internal
 
 object Blocking {
   private[zio] final def signalBlocking(): Unit = ()
+
+  private[zio] final def signalMayBlock(): Unit = ()
 }

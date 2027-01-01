@@ -51,4 +51,13 @@ object Blocking {
    */
   private[zio] final def signalBlocking(): Unit =
     ZScheduler.markCurrentWorkerAsBlocking()
+
+  /**
+   * Signals to the scheduler that code that isn't a fiber continues on the
+   * current thread, and may block it. This method is a no-op except when the
+   * current thread is a ZScheduler.Worker. In that case, another worker can
+   * take the task that `submitAndYield` kept for this one.
+   */
+  private[zio] final def signalMayBlock(): Unit =
+    ZScheduler.releaseNextRunnableOfCurrentWorker()
 }
