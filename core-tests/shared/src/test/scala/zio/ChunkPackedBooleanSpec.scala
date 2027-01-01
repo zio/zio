@@ -155,6 +155,35 @@ object ChunkPackedBooleanSpec extends ZIOBaseSpec {
       val lengths = List(packedBytes.length, packedInts.length, packedLongs.length)
       assertTrue(lengths == List(1 << 28, 1 << 26, 1 << 25))
     },
+    suite("a packed chunk whose last element ends at bit 2^31")(
+      // Doubling shares the elements, so these chunks need little memory.
+      // Each test compares before `assertTrue`, so that a failure does not render the chunks.
+      test("has the right last element") {
+        val bytes = (1 to 14).foldLeft(Chunk.fill(1 << 14)(1.toByte))((acc, _) => acc ++ acc).drop(1)
+        val ints  = Chunk.BitChunkByte(bytes, 0, bytes.length << 3).toPackedInt(Chunk.BitChunk.Endianness.BigEndian)
+        val last  = ints((1 << 26) - 1)
+        assertTrue(last == 0x010101)
+      },
+      test("keeps the elements of a slice without the first one") {
+        val bytes  = (1 to 14).foldLeft(Chunk.fill(1 << 14)(1.toByte))((acc, _) => acc ++ acc).drop(1)
+        val ints   = Chunk.BitChunkByte(bytes, 0, bytes.length << 3).toPackedInt(Chunk.BitChunk.Endianness.BigEndian)
+        val slice  = ints.chunkIterator.sliceIterator(1, (1 << 26) - 1)
+        val length = slice.length
+        val first  = if (slice.hasNextAt(0)) slice.nextAt(0) else 0
+        val last   = if (slice.hasNextAt((1 << 26) - 2)) slice.nextAt((1 << 26) - 2) else 0
+        assertTrue(length == (1 << 26) - 1, first == 0x01010101, last == 0x010101)
+      },
+      test("keeps the elements of a slice without the last one") {
+        // Starts at the second bit of the first byte
+        val bytes  = (1 to 14).foldLeft(Chunk.fill(1 << 14)(1.toByte))((acc, _) => acc ++ acc)
+        val packed = Chunk.BitChunkByte(bytes, 1, Int.MaxValue).toPackedByte
+        val slice  = packed.chunkIterator.sliceIterator(0, (1 << 28) - 1)
+        val length = slice.length
+        val first  = slice.nextAt(0)
+        val last   = slice.nextAt((1 << 28) - 2)
+        assertTrue(length == (1 << 28) - 1, first == 2.toByte, last == 2.toByte)
+      }
+    ),
     test("every slice of a packed chunk keeps its elements") {
       val bools  = Chunk.fromIterable(Chunk[Byte](1, 2, 3, 4, 5).asBitsByte.toList)
       val big    = Chunk.BitChunk.Endianness.BigEndian

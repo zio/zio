@@ -2853,7 +2853,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         throw new IndexOutOfBoundsException(s"Packed boolean chunk index $n out of bounds [0, $length)")
       else {
         val offset     = n * bits
-        val bitsToRead = if ((n + 1) * bits > unpacked.length) unpacked.length % bits else bits
+        val bitsToRead = bits min (unpacked.length - offset)
         var elem       = zero
         var i          = bitsToRead - 1
         while (i >= 0) {
@@ -2892,8 +2892,11 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       else if (offset >= this.length || length <= 0) ChunkIterator.empty
       else {
         val from  = offset max 0
-        val until = from + (length min (this.length - from))
-        ChunkPackedBoolean(unpacked.slice(from * bits, until * bits), bits, endianness)
+        val count = length min (this.length - from)
+        val start = from * bits
+        // Limited before it is added to `start`: the last element can end at bit 2^31, which is not an `Int`
+        val size = (count * bits) min (unpacked.length - start)
+        ChunkPackedBoolean(unpacked.slice(start, start + size), bits, endianness)
       }
   }
 
