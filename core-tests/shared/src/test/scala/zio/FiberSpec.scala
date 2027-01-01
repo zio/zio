@@ -146,18 +146,15 @@ object FiberSpec extends ZIOBaseSpec {
         } yield assertCompletes
       } @@ exceptJS(nonFlaky),
       test("interruptAll goes through the fibers only once") {
+        val looks = new java.util.concurrent.atomic.AtomicInteger
         for {
           fiber <- ZIO.never.forkDaemon
-          calls <- Ref.make(0)
           // Like a view that filters by `isAlive`, this one is empty after the fiber has ended.
-          fibers = List(fiber).view.filter { _ =>
-                     Unsafe.unsafe(implicit unsafe =>
-                       calls.asInstanceOf[Ref.Atomic[Int]].unsafe.updateAndGet(_ + 1)
-                     ) == 1
-                   }
+          fibers  = List(fiber).view.filter(_ => looks.incrementAndGet() == 1)
           result <- Fiber.interruptAll(fibers).exit
-          exit   <- fiber.interrupt
-        } yield assertTrue(result.isSuccess, exit.isInterrupted)
+          exit   <- fiber.poll
+          _      <- fiber.interrupt
+        } yield assertTrue(result.isSuccess, exit.exists(_.isInterrupted), looks.get == 1)
       },
       test("await does not return until all fibers have completed execution") {
         for {

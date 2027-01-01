@@ -1298,7 +1298,7 @@ object Fiber extends FiberPlatformSpecific {
     ZIO.suspendSucceed {
       // Goes through `fs` only once. It can be a view that filters by the state
       // of the fibers, which would then give other fibers the second time.
-      val fibers = Chunk.fromIterable(fs)
+      val fibers = Chunk.fromIterator(fs.iterator)
       ZIO.foreachDiscard(fibers)(_.interruptAsFork(fiberId)) *> ZIO.foreachDiscard(fibers)(_.await)
     }
 
