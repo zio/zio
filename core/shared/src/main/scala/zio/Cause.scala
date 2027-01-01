@@ -1566,12 +1566,9 @@ object Cause extends Serializable {
   /**
    * Wraps `cause` with a flag for printing: when `stackless` is `true`,
    * `prettyPrint` and `unified` leave out the JVM stack frames of the
-   * `Throwable`s in `cause`; when it is `false`, they include them. `unified`
-   * keeps the flag for each cause it visits after this node (depth-first, left
-   * to right) until it meets another `Stackless`, so in `Then(Stackless(a,
-   * true), b)` and `Both(Stackless(a, true), b)` the frames of `b` are left out
-   * too. `prettyPrint` handles each parallel branch on its own, so there the
-   * flag reaches only the causes that follow in sequence. Equality ignores this
+   * `Throwable`s in `cause`; when it is `false`, they include them. The flag
+   * applies only to `cause`, not to the causes next to it. A `Stackless` inside
+   * `cause` overrides it for the part that it wraps. Equality ignores this
    * wrapper. `Cause.stackless` and `Cause.stack` create it.
    */
   final case class Stackless[+E](cause: Cause[E], stackless: Boolean) extends Cause[E] with CompositeCause[E]
