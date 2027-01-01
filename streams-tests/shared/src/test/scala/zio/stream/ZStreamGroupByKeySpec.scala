@@ -14,6 +14,15 @@ object ZStreamGroupByKeySpec extends ZIOBaseSpec {
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk(1)))
         } @@ TestAspect.withLiveClock,
+        test("ends before its source when each element has its own group in an uninterruptible region") {
+          // Without the pause, a source that doesn't stop would fill the memory with groups.
+          val source = ZStream.iterate(1)(_ + 1).tap(_ => ZIO.sleep(10.millis))
+          val stream = source.groupByKey(identity) { case (_, group) => group }
+          for {
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
+            result <- fiber.join.timeout(30.seconds)
+          } yield assertTrue(result.map(_.length) == Some(1))
+        } @@ TestAspect.withLiveClock,
         test("ends when nobody takes the end of a group in an uninterruptible region") {
           val stream = ZStream(1, 2).rechunk(1).groupByKey(identity, 1) {
             case (1, group) => group
