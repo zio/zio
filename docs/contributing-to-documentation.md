@@ -76,10 +76,11 @@ ZIO contributors are encouraged to use this approach for introducing new documen
 
 The website publishes `/llms.txt` and `/llms-full.txt` at the site root (per the [llmstxt.org](https://llmstxt.org/) standard) so LLMs and AI agents can discover and ingest the documentation without scraping HTML. It also serves a Markdown variant next to every documentation page — for example, the page rendered at `/reference/state-management/` is also available as plain Markdown at `/reference/state-management.md`.
 
-Two pieces cooperate to produce this:
+Three pieces cooperate to produce this:
 
 1. The [`docusaurus-plugin-llms`](https://github.com/rachfop/docusaurus-plugin-llms) plugin generates `llms.txt`, `llms-full.txt`, and a `.md` variant for every documentation source file. Its configuration lives in `website/docusaurus.config.js`.
 2. A small post-build script, `website/scripts/llms-md-mirror.js`, runs after `docusaurus build` (from the `build` entry in `website/package.json`) and mirrors the generated Markdown to match the canonical page URL.
+3. Another small script, `website/scripts/drop-index-ids.mjs`, runs before `docusaurus build` and removes `id: index` from the front matter of the index pages in the generated `website/docs` directory. `index` is their default id, so the site stays the same, but the plugin names the `.md` of a page after an explicit id, and would write `reference/fiber/index.md` to `reference/index.md` instead of `reference/fiber.md`.
 
 The mirror step exists because `docusaurus-plugin-llms` writes each `.md` at the *source file path*, while Docusaurus renders HTML at a different path in two common cases:
 
