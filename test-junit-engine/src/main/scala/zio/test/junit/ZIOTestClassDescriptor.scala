@@ -34,11 +34,9 @@ import zio.test.junit.ReflectionUtils._
  * builds a suite dies, or when one that isn't inside another suite fails; a
  * suite whose effect fails inside another suite is left out, with its tests.
  *
- * The spec is the Scala object of `testClass` when there is one (`testClass` is
- * the class of an object, or has a companion object), and a new instance
- * created with the no-argument constructor otherwise. When the companion object
- * of `testClass` isn't a spec, the constructor throws a
- * `java.lang.ClassCastException`.
+ * The spec is the Scala object of `testClass` when that is a spec (`testClass`
+ * is the class of an object, or has a companion object), and a new instance
+ * created with the no-argument constructor otherwise.
  *
  * @param parent
  *   the parent descriptor
@@ -62,9 +60,8 @@ class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val tes
   // by default, it would be an object, extending ZIOSpecDefault
   // but this also support class that needs to be instantiated
   /** The spec that this descriptor describes. */
-  val spec: ZIOSpecAbstract = getCompanionObject(testClass)
-    .getOrElse(testClass.getDeclaredConstructor().newInstance())
-    .asInstanceOf[ZIOSpecAbstract]
+  val spec: ZIOSpecAbstract = getCompanionObject(testClass).collect { case spec: ZIOSpecAbstract => spec }
+    .getOrElse(testClass.getDeclaredConstructor().newInstance().asInstanceOf[ZIOSpecAbstract])
 
   /**
    * Returns an effect that adds the descriptors of `spec` under `description`,
