@@ -70,6 +70,18 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   def chunkIterator: Chunk.ChunkIterator[A]
 
   /**
+   * A `ChunkIterator` that is cheap to create for every chunk. An array chunk
+   * is its own iterator, and the other chunks are read by index, while their
+   * `chunkIterator` can copy the chunk or go through all its parts. Use it in
+   * code that can stop inside a chunk, and then starts again with the rest.
+   */
+  private[zio] final def cheapChunkIterator: Chunk.ChunkIterator[A] =
+    self match {
+      case iterator: Chunk.ChunkIterator[A @unchecked] => iterator
+      case _                                           => new Chunk.ChunkIterator.ByIndex(self)
+    }
+
+  /**
    * Concatenates this chunk with the specified chunk: the result holds the
    * elements of this chunk followed by those of `that`, so `Chunk(1, 2) ++
    * Chunk(3)` is `Chunk(1, 2, 3)`.
@@ -4110,6 +4122,20 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
             left.sliceIterator(offset, left.length - offset),
             right.sliceIterator(0, offset + length - left.length)
           )
+    }
+
+    /**
+     * Reads the elements of `chunk` by index.
+     */
+    private[zio] final class ByIndex[A](chunk: Chunk[A]) extends ChunkIterator[A] {
+      val length: Int =
+        chunk.length
+      def hasNextAt(index: Int): Boolean =
+        index < length
+      def nextAt(index: Int): A =
+        chunk(index)
+      def sliceIterator(offset: Int, length: Int): ChunkIterator[A] =
+        new ByIndex(chunk.drop(offset).take(length))
     }
 
     private case object Empty extends ChunkIterator[Nothing] { self =>

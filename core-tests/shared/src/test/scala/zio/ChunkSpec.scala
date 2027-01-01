@@ -31,6 +31,36 @@ object ChunkSpec extends ZIOBaseSpec {
     } yield (chunk, idx)
 
   override def spec: Spec[TestEnvironment with Scope, Any] = suite("ChunkSpec")(
+    suite("cheapChunkIterator")(
+      test("gives the elements of a chunk made with ++") {
+        val iterator = (Chunk(1, 2) ++ Chunk(3, 4)).cheapChunkIterator
+        assertTrue(
+          iterator.length == 4,
+          iterator.nextAt(0) == 1,
+          iterator.nextAt(1) == 2,
+          iterator.nextAt(2) == 3,
+          iterator.nextAt(3) == 4,
+          !iterator.hasNextAt(4)
+        )
+      },
+      test("gives the elements of a part of a chunk made with ++") {
+        val iterator = (Chunk(1, 2) ++ Chunk(3, 4)).cheapChunkIterator.sliceIterator(1, 2)
+        assertTrue(
+          iterator.length == 2,
+          iterator.nextAt(0) == 2,
+          iterator.nextAt(1) == 3,
+          !iterator.hasNextAt(2)
+        )
+      },
+      test("is the chunk itself for an array chunk") {
+        val chunk: Chunk[Int] = Chunk(1, 2, 3)
+        assertTrue(chunk.cheapChunkIterator eq chunk.chunkIterator)
+      },
+      test("has no element for an empty chunk") {
+        val chunk: Chunk[Int] = Chunk.empty
+        assertTrue(!chunk.cheapChunkIterator.hasNextAt(0))
+      }
+    ),
     suite("size/length")(
       test("concatenated size must match length") {
         val chunk = Chunk.empty ++ Chunk.fromArray(Array(1, 2)) ++ Chunk(3, 4, 5) ++ Chunk.single(6)
