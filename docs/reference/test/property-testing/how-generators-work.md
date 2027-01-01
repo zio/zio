@@ -5,15 +5,13 @@ title: "How Generators Work?"
 
 A `Gen[R, A]` represents a generator of values of type `A`, which requires an environment `R`. The `Gen` data type is the base functionality for generating test data for property-based testing. We use them to produce deterministic and non-deterministic (PRNG) random values.
 
-It is encoded as a stream of optional samples:
+It is encoded as a stream of samples:
 
 ```scala
-case class Gen[-R, +A](sample: ZStream[R, Nothing, Option[Sample[R, A]]])
+case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]])
 ```
 
-Before deep into the generators, let's see what property-based testing is and what problem it solves in the testing world.
-
-## How Generators Work?
+## Generators as Streams
 
 We can think of `Gen[R, A]` as a `ZStream[R, Nothing, A]`. For example, the `Gen.int` is a stream of random integers `ZStream.fromZIO(Random.nextInt)`.
 
@@ -67,7 +65,7 @@ Gen.int.runCollect.debug
 Gen.elements(1, 2, 3).runCollect.debug
 // Output: List(1) or List(2) or List(3)
 
-Gen.fromIterable(List(1, 2, 3))
+Gen.fromIterable(List(1, 2, 3)).runCollect.debug
 // Output: List(1, 2, 3)
 ```
 
@@ -103,14 +101,14 @@ object ExampleSpec extends ZIOSpecDefault {
 
 We can see, even though the `Gen.int` is a non-deterministic generator, every time we run the test, the generator will produce the same sequence of values:
 
-```scala
-runSpec
-9
-3
-0
-9
+```
+5
 6
+7
+5
+2
 + example test
+1 tests passed. 0 tests failed. 0 tests ignored.
 ```
 
 This is due to the fact that the generator uses a pseudo-random number generator, which uses a deterministic algorithm.
@@ -159,9 +157,9 @@ test("two deterministic generators") {
 } @@ TestAspect.samples(5)
 ```
 
-The output will be:
+The output (abridged, without the "Executed in" line) is:
 
-```scala
+```
 (1,a)
 (1,b)
 (1,c)
@@ -197,9 +195,9 @@ test("one non-deterministic generator and one deterministic generator") {
 } @@ TestAspect.samples(5)
 ```
 
-Here is one example output:
+The output (abridged) is:
 
-```scala
+```
 (3,a)
 (3,b)
 (3,c)
@@ -217,7 +215,7 @@ import zio.stream._
 
 {
   for {
-    a <- ZStream.fromZIO(Random.nextIntBetween(1, 3))
+    a <- ZStream.fromZIO(Random.nextIntBetween(1, 4))
     b <- ZStream.fromIterable(List("a", "b", "c"))
   } yield (a, b)
 }.forever.take(5).runCollect.debug

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="300" viewBox="0 0 768 300" role="img" aria-labelledby="title desc">
+<title id="title">Test aspect order: nonFlaky and repeats</title>
+<desc id="desc">In test @@ nonFlaky @@ repeats(2), repeats(2) is the outer aspect: it sets TestConfig.repeats to 2 for everything inside it, nonFlaky inside it reads 2 when the test runs, and the test runs 3 times: the first run and 2 repeats. In test @@ repeats(2) @@ nonFlaky, nonFlaky is the outer aspect: it reads TestConfig.repeats outside repeats(2), gets the default 100, and the test runs 101 times; repeats(2) sets the value only for the test body, where nothing reads it.</desc>
+<g font-family="Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#f3f4f6">
+<text x="196" y="24" text-anchor="middle" font-size="13" fill="#f3f4f6"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">test @@ nonFlaky @@ repeats(2)</tspan></text>
+<rect x="16.5" y="40.5" width="359" height="211" rx="16" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1"/>
+<text x="32" y="64" text-anchor="start" font-size="13" fill="#a5b4fc" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#a5b4fc">repeats(2)</tspan></text>
+<text x="32" y="84" text-anchor="start" font-size="13" fill="#9ca3af">sets repeats = 2 for what it wraps</text>
+<rect x="32.5" y="100.5" width="327" height="135" rx="12" fill="#60a5fa" fill-opacity="0.12" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+<text x="48" y="124" text-anchor="start" font-size="13" fill="#93c5fd" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#93c5fd">nonFlaky</tspan></text>
+<text x="48" y="144" text-anchor="start" font-size="13" fill="#9ca3af">reads repeats when the test runs: 2</text>
+<rect x="48.5" y="160.5" width="295" height="59" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="196" y="195" text-anchor="middle" font-weight="500">test body</text>
+<text x="196" y="280" text-anchor="middle" font-size="13" fill="#86efac" font-weight="500">runs 3 times: the first run and 2 repeats</text>
+<text x="572" y="24" text-anchor="middle" font-size="13" fill="#f3f4f6"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13">test @@ repeats(2) @@ nonFlaky</tspan></text>
+<rect x="392.5" y="40.5" width="359" height="211" rx="16" fill="#60a5fa" fill-opacity="0.12" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+<text x="408" y="64" text-anchor="start" font-size="13" fill="#93c5fd" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#93c5fd">nonFlaky</tspan></text>
+<text x="408" y="84" text-anchor="start" font-size="13" fill="#9ca3af">reads repeats out here: the default 100</text>
+<rect x="408.5" y="100.5" width="327" height="135" rx="12" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.5" stroke-width="1"/>
+<text x="424" y="124" text-anchor="start" font-size="13" fill="#a5b4fc" font-weight="500"><tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" fill="#a5b4fc">repeats(2)</tspan></text>
+<text x="424" y="144" text-anchor="start" font-size="13" fill="#9ca3af">sets repeats = 2 for the test body only</text>
+<rect x="424.5" y="160.5" width="295" height="59" rx="12" fill="#1c1c1f" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+<text x="572" y="195" text-anchor="middle" font-weight="500">test body</text>
+<text x="572" y="280" text-anchor="middle" font-size="13" fill="#fbbf24" font-weight="500">runs 101 times: the first run and 100 repeats</text>
+</g>
+</svg>

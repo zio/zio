@@ -3,29 +3,43 @@ package zio.test.results
 import zio._
 import zio.test._
 
+/**
+ * Turns the result of a finished test into the text for the test results file,
+ * which is written on the JVM and Scala Native. `ResultPrinter.json` uses
+ * [[ResultSerializer.Json]].
+ */
 trait ResultSerializer {
+
+  /** Returns the text for the finished test `executionEvent`. */
   def render[E](executionEvent: ExecutionEvent.Test[E]): String
 }
 
+/** The [[ResultSerializer]] implementations. */
 object ResultSerializer {
+
+  /** A layer that provides [[ResultSerializer.Json]]. */
   val live: ULayer[ResultSerializer] = ZLayer.succeed(Json)
 
+  /** The [[ResultSerializer]] for the JSON results file. */
   object Json extends ResultSerializer {
-    def render[E](executionEvent: ExecutionEvent.Test[E]): String =
-      executionEvent match {
-        case ExecutionEvent.Test(labelsReversed, test, annotations, _, duration, _, fullyQualifiedName) =>
-          s"""
-             |    {
-             |       "name" : "$fullyQualifiedName/${labelsReversed.reverse
-              .map(s => s.replace("/", "\\/"))
-              .mkString("/")}",
-             |       "status" : "${render(test)}",
-             |       "durationMillis" : "$duration",
-             |       "annotations" : "${render(annotations)}",
-             |       "fullyQualifiedClassName" : "$fullyQualifiedName",
-             |       "labels" : ["${labelsReversed.reverse.map(s => s.replace("/", "\\/")).mkString("\", \"")}"]
-             |    },""".stripMargin
-      }
+
+    /**
+     * Turns one test event into the text for the JSON results file, used by
+     * `ResultPrinter.json`.
+     */
+    def render[E](executionEvent: ExecutionEvent.Test[E]): String = {
+      import executionEvent.{test, annotations, duration, fullyQualifiedName}
+      val labels = executionEvent.labels.map(escape)
+      s"""
+         |    {
+         |       "name" : "$fullyQualifiedName/${labels.mkString("/")}",
+         |       "status" : "${render(test)}",
+         |       "durationMillis" : "$duration",
+         |       "annotations" : "${render(annotations)}",
+         |       "fullyQualifiedClassName" : "$fullyQualifiedName",
+         |       "labels" : ["${labels.mkString("\", \"")}"]
+         |    },""".stripMargin
+    }
 
     private def render[E](test: Either[TestFailure[E], TestSuccess]): String =
       if (test.isRight) "Success" else "Failure"
@@ -33,8 +47,24 @@ object ResultSerializer {
     private[results] def render(testAnnotationMap: TestAnnotationMap): String =
       TestAnnotationRenderer.default
         .run(List.empty, testAnnotationMap)
-        .map(s => s.replace("\"", "\\\""))
+        .map(escape)
         .mkString(" : ")
+
+    /** Escapes `text` for use inside a JSON string. */
+    private def escape(text: String): String = {
+      val builder = new StringBuilder(text.length)
+      text.foreach {
+        case '"'          => builder.append("\\\"")
+        case '\\'         => builder.append("\\\\")
+        case '/'          => builder.append("\\/")
+        case '\n'         => builder.append("\\n")
+        case '\r'         => builder.append("\\r")
+        case '\t'         => builder.append("\\t")
+        case c if c < ' ' => builder.append("\\u%04x".format(c.toInt))
+        case c            => builder.append(c)
+      }
+      builder.toString
+    }
   }
 
 }

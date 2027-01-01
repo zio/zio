@@ -50,6 +50,11 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
   private var _stackSize      = 0
   private var _isInterrupted  = false
 
+  // Set when the run loop starts popping stack frames to handle a failure.
+  // `evaluateEffect` uses it to tell whether running a failure achieved
+  // anything before it threw.
+  private var _unwound = false
+
   private var _forksSinceYield = 0
 
   private[zio] def shouldYieldBeforeFork(): Boolean =
@@ -420,6 +425,9 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
       var effect    = effect0
       var finalExit = null.asInstanceOf[Exit[E, A]]
 
+      // Whether `effect` is the failure for a defect that escaped the run loop
+      var isDefect = false
+
       while (effect ne null) {
         try {
           // Possible the fiber has been interrupted at a start or trampoline
@@ -458,11 +466,22 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
               effect = null
             } else {
               effect = interruption.flatMap(_ => exit)(id.location)
+              isDefect = false
             }
           }
         } catch {
           case ex if nonFatal(ex) =>
-            effect = ZIO.failCause(Cause.die(ex))(_lastTrace)
+            if (isDefect && !_unwound) {
+              // The failure threw before reaching any stack frame, so running
+              // another one would throw the same way, forever:
+              finalExit = effect.asInstanceOf[Exit[E, A]]
+              effect = null
+              endAbruptly(finalExit)
+            } else {
+              effect = dieWithContext(ex)
+              isDefect = true
+              _unwound = false
+            }
           case fatal =>
             effect = handleFatalError(fatal)
         }
@@ -475,6 +494,56 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
       val supervisor = getSupervisor()
 
       if (supervisor ne Supervisor.none) supervisor.onSuspend(self)(Unsafe)
+    }
+  }
+
+  /**
+   * Turns a defect that escaped the run loop into a failure, with the context
+   * that `ZIO.failCause` adds.
+   *
+   * The failure is built here instead of by running `ZIO.failCause`: if
+   * collecting the context throws (e.g. because the class loader that loaded
+   * ZIO has been closed), that effect would throw back into `evaluateEffect`,
+   * which would run it again, forever.
+   *
+   * '''NOTE''': This method must be invoked by the fiber itself.
+   */
+  private def dieWithContext(defect: Throwable): Exit[Nothing, Nothing] = {
+    val cause = Cause.die(defect)
+    try {
+      val trace = generateStackTrace()
+      val refs  = _fiberRefs
+      val spans = refs.getOrDefault(FiberRef.currentLogSpan)
+      val anns  = refs.getOrDefault(FiberRef.currentLogAnnotations)
+      Exit.Failure(cause.applyAll(trace, spans, anns))
+    } catch {
+      case t if nonFatal(t) => Exit.Failure(cause ++ Cause.die(t))
+      case fatal            => handleFatalError(fatal)
+    }
+  }
+
+  /**
+   * Ends the fiber when running or reporting its failure keeps throwing. The
+   * remaining stack frames are dropped and the failure is not logged, but every
+   * observer is notified, so that nothing waits for this fiber forever.
+   *
+   * '''NOTE''': This method must be invoked by the fiber itself.
+   */
+  private def endAbruptly(exit: Exit[E, A]): Unit = {
+    _stackSize = 0
+    _exitValue = exit
+
+    var remaining = observers.reverse
+    observers = Nil
+    while (remaining ne Nil) {
+      try remaining.head.apply(exit)
+      catch {
+        // Either the observer that made reporting the exit value throw, or one
+        // that was already notified and doesn't accept a second exit value
+        case ex if nonFatal(ex) => ()
+        case fatal              => handleFatalError(fatal)
+      }
+      remaining = remaining.tail
     }
   }
 
@@ -1196,10 +1265,18 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
 
               val first = flatmap.first
 
-              if (first eq ZIO.unit) cur = flatmap.successK(())
-              else {
-                stackIndex = pushStackFrame(flatmap, stackIndex)
-                cur = first
+              // When the sub-effect is already a value there is nothing to
+              // descend into: pushing a frame only to pop it on the very next
+              // iteration is pure bookkeeping.
+              first match {
+                case sync: Sync[Any] =>
+                  // As in the standalone Sync case, so that a non-fatal throw from `eval()` is attributed to the Sync.
+                  updateLastTrace(sync.trace)
+                  cur = flatmap.successK(sync.eval())
+
+                case _ =>
+                  stackIndex = pushStackFrame(flatmap, stackIndex)
+                  cur = first
               }
 
             case fold: FoldZIO[Any, Any, Any, Any, Any] =>
@@ -1306,6 +1383,8 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
               var cause = failure.cause
 
               cur = null
+
+              if (stackIndex > minStackIndex) _unwound = true
 
               while ((cur eq null) && stackIndex > minStackIndex) {
                 stackIndex -= 1
@@ -1435,15 +1514,19 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         }
     }
 
-    // ensure we notify observers in the same order they subscribed to us
-    val obs = observers
-    if (obs ne Nil) {
-      val it = obs.reverseIterator
-      while (it.hasNext) {
-        it.next().apply(e)
-      }
-
-      observers = Nil
+    // ensure we notify observers in the same order they subscribed to us: `addObserver` prepends them.
+    // A single observer, the common case, is called directly: `reverseIterator` would copy the list.
+    observers match {
+      case Nil =>
+      case observer :: Nil =>
+        observer(e)
+        observers = Nil
+      case prepended =>
+        val it = prepended.reverseIterator
+        while (it.hasNext) {
+          it.next().apply(e)
+        }
+        observers = Nil
     }
   }
 
@@ -1487,9 +1570,9 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         // the inbox between the completion of the effect and the transition
         // to the not running state.
         if (!inbox.isEmpty && running.compareAndSet(false, true)) {
-          // If there are messages and the result is null, this is either a yield, or we need to resume the fiber
-          // In either way, we can optimize by using attemptResumptionOnSameThread = true
-          drainQueueLaterOnExecutor(result eq null)
+          // The code that called `start` still has this thread and can block it, even to wait for this fiber. So the
+          // fiber must not wait for this same thread: another one has to be able to resume it.
+          drainQueueLaterOnExecutor(false)
         }
       }
     } else {
@@ -1505,6 +1588,15 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
    */
   private[zio] def startConcurrently(effect: ZIO[_, E, A]): Unit =
     tell(FiberMessage.Resume(effect))
+
+  /**
+   * Same as [[startConcurrently]], for a caller that is itself a fiber about to
+   * suspend, on a thread of its executor. On the default executor of the JVM
+   * and Scala Native, this fiber can then start on the thread that the caller
+   * leaves, instead of waking up another one.
+   */
+  private[zio] def startAndYield(effect: ZIO[_, E, A]): Unit =
+    tellAndYield(FiberMessage.Resume(effect))
 
   private[zio] def startSuspended()(implicit unsafe: Unsafe): ZIO[_, E, A] => Any = {
     val callback = new AsyncContWith.Callback(self)
@@ -1523,6 +1615,17 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
 
     // Attempt to spin up fiber, if it's not already running:
     if (running.compareAndSet(false, true)) drainQueueLaterOnExecutor(false)
+  }
+
+  /**
+   * Same as [[tell]], for a caller that is itself a fiber about to suspend or
+   * to end: see [[zio.Executor#submitAndYield]]. No other thread is woken up,
+   * so this fiber waits for as long as the caller then keeps its thread.
+   */
+  private def tellAndYield(message: FiberMessage): Unit = {
+    inbox.add(message)
+
+    if (running.compareAndSet(false, true)) drainQueueLaterOnExecutor(true)
   }
 
   private[zio] def tellAddChild(child: Fiber.Runtime[_, _]): Unit =
@@ -1629,6 +1732,14 @@ object FiberRuntime {
   def apply[E, A](fiberId: FiberId.Runtime, fiberRefs: FiberRefs, runtimeFlags: RuntimeFlags): FiberRuntime[E, A] =
     new FiberRuntime(fiberId, fiberRefs, runtimeFlags)
 
+  /**
+   * Same as calling `callback`, the function that `ZIO.Async` passes to its
+   * `registerCallback`, for a caller that is itself a fiber about to suspend or
+   * to end: see [[zio.Executor#submitAndYield]].
+   */
+  private[zio] def resumeAndYield[R, E, A](callback: ZIO[R, E, A] => Unit, effect: ZIO[R, E, A]): Unit =
+    callback.asInstanceOf[AsyncContWith.Callback].completeAndYield(effect.asInstanceOf[ZIO.Erased])
+
   private[zio] val catastrophicFailure: AtomicBoolean = new AtomicBoolean(false)
 
   private val fiberFailureTracker: Cause.Folder[Set[MetricLabel], Any, Unit] =
@@ -1730,6 +1841,9 @@ object FiberRuntime {
         } else {
           false
         }
+
+      def completeAndYield(effect: ZIO.Erased): Unit =
+        if (compareAndSet(false, true)) fiber.tellAndYield(FiberMessage.Resume(effect))
 
       def completeCause(cause: Cause[Nothing]): Boolean =
         if (compareAndSet(false, true)) {

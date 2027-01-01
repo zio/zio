@@ -25,13 +25,18 @@ import scala.concurrent.Future
 
 private[managed] trait ZManagedCompatPlatformSpecific {
 
+  /**
+   * Adds the platform-specific `...Managed` stream constructors to the
+   * `ZStream` companion object.
+   */
   implicit final class ZManagedZStreamCompanionPlatformSpecificSyntax(private val self: ZStream.type) {
 
     /**
      * Creates a stream from an asynchronous callback that can be called
-     * multiple times. The registration of the callback itself returns an a
-     * managed resource. The optionality of the error type `E` can be used to
-     * signal the end of the stream, by setting it to `None`.
+     * multiple times. The registration of the callback itself returns a managed
+     * resource. The optionality of the error type `E` can be used to signal the
+     * end of the stream, by setting it to `None`. On Scala.js the callback
+     * returns a `Future[Boolean]`; on the other platforms it returns `Unit`.
      */
     def asyncManaged[R, E, A](
       register: (ZIO[R, Option[E], Chunk[A]] => Unit) => ZManaged[R, E, Any],
@@ -66,7 +71,10 @@ private[managed] trait ZManagedCompatPlatformSpecific {
       ZStream.fromReaderScoped[R](reader.scoped, chunkSize)
   }
 
-  implicit final class ZManagedZSinkCompanionPlatformSpecificSyntax(private val self: ZStream.type) {
+  /**
+   * Adds `fromOutputStreamManaged` to the `ZSink` companion object.
+   */
+  implicit final class ZManagedZSinkCompanionOutputStreamSyntax(private val self: ZSink.type) {
 
     /**
      * Uses the provided `OutputStream` resource to create a [[ZSink]] that
@@ -80,5 +88,19 @@ private[managed] trait ZManagedCompatPlatformSpecific {
       os: => ZManaged[Any, IOException, OutputStream]
     )(implicit trace: Trace): ZSink[Any, IOException, Byte, Byte, Long] =
       ZSink.fromOutputStreamScoped(os.scoped)
+  }
+
+  /**
+   * Adds `fromOutputStreamManaged`, which returns a `ZSink`, to the `ZStream`
+   * companion object. Kept for compatibility.
+   */
+  implicit final class ZManagedZSinkCompanionPlatformSpecificSyntax(private val self: ZStream.type) {
+
+    /** Same as `ZSink.fromOutputStreamManaged`. */
+    @deprecated("use ZSink.fromOutputStreamManaged", "2.1.29")
+    final def fromOutputStreamManaged(
+      os: => ZManaged[Any, IOException, OutputStream]
+    )(implicit trace: Trace): ZSink[Any, IOException, Byte, Byte, Long] =
+      ZSink.fromOutputStreamManaged(os)
   }
 }

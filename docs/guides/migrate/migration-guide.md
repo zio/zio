@@ -7,17 +7,21 @@ title: "ZIO 2.x Migration Guide"
 import zio._
 ```
 
-In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you. 
+In this guide we want to introduce the migration process to ZIO 2.x. So if you have a project written in ZIO 1.x and want to migrate that to ZIO 2.x, this article is for you.
+
+The guide starts with [Automatic Migration](#automatic-migration): five steps that apply the `Zio2Upgrade` Scalafix rule, which covers most of the changes. Do those first, in order. The sections after that are a reference, organized by the part of ZIO that changed, such as `ZIO`, `ZIO App`, `Fiber`, `ZLayer`, `ZIO Test` and `ZIO Streams`. When the compiler reports an error that the rule did not fix, find the part of ZIO that the error mentions and read its section. [Guidelines for Library Authors](#guidelines-for-library-authors) is only for maintainers of ZIO libraries.
+
+If you get stuck while migrating, ask on Discord or GitHub Discussions. The [Resources](../../resources/index.mdx) page has the links.
 
 ## Automatic Migration
 
-Before you migrate your own codebase, confirm that all of your ZIO-related dependencies have been migrated to ZIO 2.x with our [ZIO Ecosystem Tool](https://zio-ecosystem.herokuapp.com/).
+Before you migrate your own codebase, confirm that all of your ZIO-related dependencies have a release that supports ZIO 2.x.
 
 ZIO uses the [Scalafix](https://scalacenter.github.io/scalafix/) for automatic migration. Scalafix is a code migration tool that takes a rewrite rule and reads the source code, converting deprecated features to newer ones, and then writing the result back to the source code. 
 
 ZIO has a migration rule named `Zio2Upgrade` which migrates a ZIO 1.x code base to ZIO 2.x. This migration rule covers most of the changes. Therefore, to migrate a ZIO project to 2.x, we prefer to apply the `Zio2Upgrade` rule to the existing code. After that, we can go to the source code and fix the remaining compilation issues:
 
-1. First, we should ensure that all of our direct and transitive dependencies [have released their compatible versions with ZIO 2.x](https://zio-ecosystem.herokuapp.com/). Note that we shouldn't update our dependencies to the 2.x compatible versions, before running scalafix.
+1. First, we should ensure that all of our direct and transitive dependencies have released their compatible versions with ZIO 2.x. For each library, check its release notes or its README for a ZIO 2.x release. The [Ecosystem](../../ecosystem/index.mdx) page links to the official and community libraries. Note that we shouldn't update our dependencies to the 2.x compatible versions, before running scalafix.
 
 2. Next, we need to install the [Scalafix SBT Plugin](https://github.com/scalacenter/sbt-scalafix), by adding the following line into `project/plugins.sbt` file:
     ```scala
@@ -33,10 +37,15 @@ ZIO has a migration rule named `Zio2Upgrade` which migrates a ZIO 1.x code base 
 4. After running scalafix, it's time to upgrade ZIO dependencies. If we are using one of the following dependencies, we need to bump them into the `2.x` version:
 
     ```scala
+    // ZIO core (JVM, Scala.js, Scala Native)
     libraryDependencies += "dev.zio" %% "zio"         % "2.0.0"
+    // ZIO Streams
     libraryDependencies += "dev.zio" %% "zio-streams" % "2.0.0"
+    // ZIO Test: the test library (test scope)
     libraryDependencies += "dev.zio" %% "zio-test"    % "2.0.0"
     ```
+
+    `2.0.0` is the first stable ZIO 2.x release. We should use the latest 2.x release of each library instead.
 
    Other than ZIO, we should upgrade all other (official or community) ZIO libraries we are using in our `build.sbt` file.
 
@@ -79,10 +88,11 @@ import zio._
 object MainApp extends ZIOAppDefault {
   def run = FooLibrary.foo
 }
-// timestamp=2022-04-05T11:37:59.336623325Z level=ERROR thread=#zio-fiber-0 message="" cause="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
+// timestamp=2022-04-05T11:37:59.336623325Z level=ERROR thread=#zio-fiber-0 message="" cause="java.lang.String: Oh uh!
 //	at <empty>.FooLibrary.baz(MainApp.scala:6)
 //	at <empty>.FooLibrary.bar(MainApp.scala:5)
-//	at <empty>.FooLibrary.foo(MainApp.scala:4)"
+//	at <empty>.FooLibrary.foo(MainApp.scala:4)
+//"
 ```
 
 To avoid messing up our user's execution trace, we should add implicit trace parameters to our methods:
@@ -99,8 +109,9 @@ object FooLibrary {
 object MainApp extends ZIOAppDefault {
   def run = FooLibrary.foo // line 10
 }
-//timestamp=2022-04-05T11:47:59.773409363Z level=ERROR thread=#zio-fiber-0 message="" cause="Exception in thread "zio-fiber-2" java.lang.String: Oh uh!
-//	at <empty>.MainApp.run(MainApp.scala:10)"
+//timestamp=2022-04-05T11:47:59.773409363Z level=ERROR thread=#zio-fiber-0 message="" cause="java.lang.String: Oh uh!
+//	at <empty>.MainApp.run(MainApp.scala:10)
+//"
 ```
 
 2. All parameters to operators returning an effect [should be by-name](#lazy-evaluation-of-parameters). Also, we should be sure to capture any parameters that are referenced more than once as values suspended in a ZIO constructor such as `suspendSucceed` to prevent _double evaluation_. 
@@ -743,7 +754,7 @@ We deprecated the `Fiber.ID` and moved it to the `zio` package and called it the
 
 | ZIO 1.0        | ZIO 2.x       |
 |----------------|---------------|
-| `zio.Fiber.ID` | `zio.FiberID` |
+| `zio.Fiber.ID` | `zio.FiberId` |
 
 ## Runtime, Platform and Executor
 
@@ -819,7 +830,7 @@ object MainApp {
 }
 ```
 
-This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. 
+This way it is easy to distinguish between _safe_ and _unsafe_ variants of the same operator. The [Unsafe](../../reference/core/unsafe.md) page explains when to use the unsafe ones, and how.
 
 To run an unsafe operator, we need implicit value of `Unsafe` in scope. This works particularly well in Scala 3 due to its support for implicit function types championed by Martin Odersky. In Scala 3 we can use the `Unsafe.unsafely` operator to create a block of code in which we can freely call unsafe operators:
 
@@ -1973,6 +1984,7 @@ For reasons of backward compatibility, `ZManaged` won't actually be deleted, but
 So, if we have a lot of code that used `ZManaged` and we are not ready to deal with it right now we can still use the `ZManaged` data type and compile our code. We can add the `zio-managed` dependency into the `build.sbt` file:
 
 ```scala
+// ZIO managed resources (ZIO 1.x)
 libraryDependencies += "dev.zio" %% "zio-managed" % "<2.x version>"
 ```
 And then by adding `import zio.managed._` we can access all `ZManaged` capabilities including extension methods on ZIO data types. This helps us to compile the ZIO 1.x code base which uses the `ZManaged` data type. Then we can smoothly refactor it to use the `Scope` data type instead.
@@ -2682,7 +2694,7 @@ for {
 } yield ()
 ```
 
-Visit the [Hub](../../reference/concurrency/hub.md) page to learn more about it.
+Visit the [Hub](../../reference/concurrency/primitives/hub.md) page to learn more about it.
 
 ### ZIO Aspects
 
@@ -2859,9 +2871,10 @@ The output is more descriptive than in ZIO 1.x. It is similar to a Java stacktra
 ```
 Hello!
 Do something 5
-timestamp=2021-12-19T08:25:09.372926403Z level=ERROR thread=#zio-fiber-1639902309 message="Exception in thread "zio-fiber-1639902309" java.lang.String: Boom!
+timestamp=2021-12-19T08:25:09.372926403Z level=ERROR thread=#zio-fiber-1639902309 message="" cause="java.lang.String: Boom!
 	at zio.examples.TracingExample.doSomething(TracingExample.scala:8)
-	at zio.examples.TracingExample.myApp(TracingExample.scala:15)"
+	at zio.examples.TracingExample.myApp(TracingExample.scala:15)
+"
 ```
 
 As we see, the first line of the execution trace points to the exact location in the source code which causes the failure (`ZIO.fail("Boom!")`) that is line number 8.

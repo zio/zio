@@ -988,6 +988,39 @@ object ZIOSpec extends ZIOBaseSpec {
         } yield assert(rs)(hasSize(equalTo(as.length))) &&
           assert(rs.toSet)(equalTo(as.toList.toSet))
       },
+      test("passes null elements to the function when the parallelism is limited") {
+        val as = List(null, "a", null, "b")
+        for {
+          ref <- Ref.make(List.empty[String])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.count(_ eq null) == 2, rs.filter(_ ne null).toSet == Set("a", "b"))
+      },
+      test("passes null elements after a boxed primitive when the parallelism is limited") {
+        val as = List[Any](1, null, 2)
+        for {
+          ref <- Ref.make(List.empty[Any])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.toSet == Set[Any](1, null, 2))
+      },
+      test("runs exactly the elements of a collection whose size changes when the parallelism is limited") {
+        def collection(reported: Int, actual: Int): Iterable[Int] =
+          new Iterable[Int] {
+            override def size: Int      = reported
+            def iterator: Iterator[Int] = Iterator.range(0, actual)
+          }
+        def run(as: Iterable[Any]): UIO[List[Any]] =
+          for {
+            ref <- Ref.make(List.empty[Any])
+            _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+            rs  <- ref.get
+          } yield rs
+        for {
+          shrunk <- run(collection(reported = 5, actual = 3))
+          grown  <- run(collection(reported = 3, actual = 5))
+        } yield assertTrue(shrunk.toSet == Set[Any](0, 1, 2), grown.toSet == Set[Any](0, 1, 2, 3, 4))
+      },
       test("completes on empty input") {
         ZIO.foreachParDiscard(Nil)(_ => ZIO.unit).as(assertCompletes)
       }
@@ -1601,7 +1634,46 @@ object ZIOSpec extends ZIOBaseSpec {
           res1.isInterrupted,
           res2.forall(_ == res3)
         )
-      }
+      },
+      test("ZIO.memoize runs its function with the interruptibility of the first caller") {
+        for {
+          memoized        <- ZIO.memoize((_: Int) => ZIO.checkInterruptible(status => Exit.succeed(status.isInterruptible)))
+          interruptible   <- memoized(1).interruptible
+          uninterruptible <- memoized(2).uninterruptible
+        } yield assertTrue(interruptible, !uninterruptible)
+      },
+      test("ZIO.memoize interrupts its first caller when its function interrupts itself") {
+        for {
+          runs <- Ref.make(0)
+          memoized <- ZIO.memoize { (_: Int) =>
+                        runs.updateAndGet(_ + 1).flatMap(run => if (run == 1) ZIO.interrupt else ZIO.succeed("result"))
+                      }
+          first  <- memoized(1).exit
+          second <- memoized(1).exit
+        } yield assertTrue(first.isInterrupted, second == Exit.succeed("result"))
+      },
+      test("ZIO.memoize doesn't hang after its first caller was interrupted while it stored its promise") {
+        // `memoize` compares the key with the one already in its map: once in a plain read, then again as it stores
+        // the promise. The second comparison interrupts `caller`.
+        final class Key(caller: Fiber.Runtime[Any, Any]) {
+          private var comparisons = 0
+          override def equals(that: Any): Boolean = {
+            comparisons += 1
+            if (comparisons == 2) caller.tellInterrupt(Cause.interrupt(FiberId.None))
+            super.equals(that)
+          }
+        }
+        for {
+          memoized   <- ZIO.memoize((_: Any) => ZIO.succeed("result"))
+          _          <- memoized("another key")
+          keyPromise <- Promise.make[Nothing, Key]
+          makeKey     = ZIO.withFiberRuntime[Any, Nothing, Key]((fiber, _) => Exit.succeed(new Key(fiber)))
+          first      <- makeKey.tap(key => keyPromise.succeed(key)).flatMap(key => memoized(key)).fork
+          firstExit  <- first.await
+          key        <- keyPromise.await
+          second     <- memoized(key)
+        } yield assertTrue(firstExit.isInterrupted, second == "result")
+      } @@ timeout(10.seconds)
     ),
     suite("merge")(
       test("on flipped result") {
@@ -1941,6 +2013,12 @@ object ZIOSpec extends ZIOBaseSpec {
           res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
         } yield assert(res._1)(equalTo(List(0, 2, 4, 6, 8))) && assert(res._2)(equalTo(List(1, 3, 5, 7, 9)))
       } @@ zioTag(errors),
+      test("keeps the order of the elements of a chunk") {
+        val in = Chunk.range(0, 10)
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
+        } yield assertTrue(res._1 == List(0, 2, 4, 6, 8), res._2 == List(1, 3, 5, 7, 9))
+      } @@ zioTag(errors),
       test("evaluates effects in correct order") {
         implicit val canFail = CanFail
         val as               = List(2, 4, 6, 3, 5, 6)
@@ -1949,7 +2027,19 @@ object ZIOSpec extends ZIOBaseSpec {
           _       <- ZIO.partition(as)(a => ref.update(a :: _))
           effects <- ref.get.map(_.reverse)
         } yield assert(effects)(equalTo(List(2, 4, 6, 3, 5, 6)))
-      }
+      },
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partition(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
+      } @@ zioTag(errors)
     ),
     suite("partitionPar")(
       test("collects a lot of successes") {
@@ -1970,6 +2060,18 @@ object ZIOSpec extends ZIOBaseSpec {
         for {
           res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
         } yield assert(res._1)(equalTo(List(0, 2, 4, 6, 8))) && assert(res._2)(equalTo(List(1, 3, 5, 7, 9)))
+      } @@ zioTag(errors),
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
       } @@ zioTag(errors)
     ),
     suite("partitionParN")(
@@ -2507,6 +2609,29 @@ object ZIOSpec extends ZIOBaseSpec {
           Cause.die(InterruptCause3)
 
         assertZIO(io.exit)(equalTo(Exit.failCause(expectedCause)))
+      } @@ zioTag(errors),
+      test("fiber dies when the context of a failure cannot be collected") {
+        // Adding the null annotations to the failure throws. The runtime used to handle that by
+        // running `ZIO.failCause` again, which threw the same way, forever.
+        val io = FiberRef.currentLogAnnotations.locally(null)(ZIO.succeed(throw ExampleError))
+
+        assertZIO(io.sandbox.flip.map(_.defects))(
+          hasSize[Throwable](equalTo(2)) &&
+            hasAt(0)(equalTo(ExampleError)) &&
+            hasAt(1)(isSubtype[NullPointerException](anything))
+        )
+      } @@ zioTag(errors) @@ timeout(10.seconds) @@ exceptJS,
+      test("defect keeps its trace, log spans and annotations") {
+        val io = ZIO.logAnnotate("key", "value")(ZIO.logSpan("span")(ZIO.succeed(throw ExampleError)))
+
+        io.sandbox.flip.map { cause =>
+          assertTrue(
+            cause.defects == List(ExampleError),
+            cause.annotations == Map("key" -> "value"),
+            cause.spans.map(_.label) == List("span"),
+            cause.traces.exists(!_.isEmpty)
+          )
+        }
       } @@ zioTag(errors),
       test("run preserves interruption status") {
         for {
@@ -3911,6 +4036,831 @@ object ZIOSpec extends ZIOBaseSpec {
               ZLayer.succeed(List(1, 2)) ++
               ZLayer.succeed(List("a", "b"))
           )
+      },
+      test("8 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L)
+          )
+      },
+      test("9 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true)
+          )
+      },
+      test("10 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort)
+          )
+      },
+      test("11 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f)
+          )
+      },
+      test("12 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12)
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12))
+          )
+      },
+      test("13 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13)
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13))
+          )
+      },
+      test("14 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int]
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14)
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14))
+          )
+      },
+      test("15 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15)
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15)
+          )
+      },
+      test("16 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int]
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15),
+              si == Set(16)
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16))
+          )
+      },
+      test("17 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String]
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15),
+              si == Set(16),
+              ss == Set("17")
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17"))
+          )
+      },
+      test("18 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int]
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15),
+              si == Set(16),
+              ss == Set("17"),
+              vi == Vector(18)
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18))
+          )
+      },
+      test("19 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String]
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15),
+              si == Set(16),
+              ss == Set("17"),
+              vi == Vector(18),
+              chunk == Chunk("19")
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19"))
+          )
+      },
+      test("20 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String],
+            mi: Map[String, Int]
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15),
+              si == Set(16),
+              ss == Set("17"),
+              vi == Vector(18),
+              chunk == Chunk("19"),
+              mi == Map("a" -> 20)
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19")) ++
+              ZLayer.succeed(Map("a" -> 20))
+          )
+      },
+      test("21 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String],
+            mi: Map[String, Int],
+            ms: Map[Int, String]
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15),
+              si == Set(16),
+              ss == Set("17"),
+              vi == Vector(18),
+              chunk == Chunk("19"),
+              mi == Map("a" -> 20),
+              ms == Map(21 -> "b")
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19")) ++
+              ZLayer.succeed(Map("a" -> 20)) ++
+              ZLayer.succeed(Map(21 -> "b"))
+          )
+      },
+      test("22 arg") {
+        ZIO.fromFunction {
+          (
+            int: Int,
+            s: String,
+            d: Double,
+            b: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String],
+            mi: Map[String, Int],
+            ms: Map[Int, String],
+            pair: (Int, String)
+          ) =>
+            assertTrue(
+              int == 1,
+              s == "a",
+              d == 2.0,
+              b == 3,
+              c == 'c',
+              li == List(1, 2),
+              ls == List("a", "b"),
+              long == 8L,
+              bool == true,
+              short == 10.toShort,
+              float == 11.0f,
+              bigInt == BigInt(12),
+              decimal == BigDecimal(13),
+              oi == Option(14),
+              range == (1 until 15),
+              si == Set(16),
+              ss == Set("17"),
+              vi == Vector(18),
+              chunk == Chunk("19"),
+              mi == Map("a" -> 20),
+              ms == Map(21 -> "b"),
+              pair == Tuple2(22, "c")
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("a") ++
+              ZLayer.succeed(2.0) ++
+              ZLayer.succeed(3.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19")) ++
+              ZLayer.succeed(Map("a" -> 20)) ++
+              ZLayer.succeed(Map(21 -> "b")) ++
+              ZLayer.succeed((22, "c"))
+          )
       }
     ),
     suite("fromFunctionZIO")(
@@ -4008,6 +4958,964 @@ object ZIOSpec extends ZIOBaseSpec {
               ZLayer.succeed(List(1, 2)) ++
               ZLayer.succeed(List("a", "b"))
           )
+      },
+      test("8 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L)
+          )
+      },
+      test("9 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true)
+          )
+      },
+      test("10 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort)
+          )
+      },
+      test("11 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f)
+          )
+      },
+      test("12 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12)
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12))
+          )
+      },
+      test("13 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13)
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13))
+          )
+      },
+      test("14 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int]
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14)
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14))
+          )
+      },
+      test("15 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15)
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15)
+          )
+      },
+      test("16 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int]
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15),
+                si == Set(16)
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16))
+          )
+      },
+      test("17 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String]
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15),
+                si == Set(16),
+                ss == Set("17")
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17"))
+          )
+      },
+      test("18 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int]
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15),
+                si == Set(16),
+                ss == Set("17"),
+                vi == Vector(18)
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18))
+          )
+      },
+      test("19 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String]
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15),
+                si == Set(16),
+                ss == Set("17"),
+                vi == Vector(18),
+                chunk == Chunk("19")
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19"))
+          )
+      },
+      test("20 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String],
+            mi: Map[String, Int]
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15),
+                si == Set(16),
+                ss == Set("17"),
+                vi == Vector(18),
+                chunk == Chunk("19"),
+                mi == Map("a" -> 20)
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19")) ++
+              ZLayer.succeed(Map("a" -> 20))
+          )
+      },
+      test("21 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String],
+            mi: Map[String, Int],
+            ms: Map[Int, String]
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15),
+                si == Set(16),
+                ss == Set("17"),
+                vi == Vector(18),
+                chunk == Chunk("19"),
+                mi == Map("a" -> 20),
+                ms == Map(21 -> "b")
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19")) ++
+              ZLayer.succeed(Map("a" -> 20)) ++
+              ZLayer.succeed(Map(21 -> "b"))
+          )
+      },
+      test("22 arg") {
+        ZIO.fromFunctionZIO {
+          (
+            int: Int,
+            string: String,
+            double: Double,
+            byte: Byte,
+            c: Char,
+            li: List[Int],
+            ls: List[String],
+            long: Long,
+            bool: Boolean,
+            short: Short,
+            float: Float,
+            bigInt: BigInt,
+            decimal: BigDecimal,
+            oi: Option[Int],
+            range: Range,
+            si: Set[Int],
+            ss: Set[String],
+            vi: Vector[Int],
+            chunk: Chunk[String],
+            mi: Map[String, Int],
+            ms: Map[Int, String],
+            pair: (Int, String)
+          ) =>
+            ZIO.succeed(
+              assertTrue(
+                int == 1,
+                string == "ab",
+                double == 3,
+                byte == 4,
+                c == 'c',
+                li == List(1, 2),
+                ls == List("a", "b"),
+                long == 8L,
+                bool == true,
+                short == 10.toShort,
+                float == 11.0f,
+                bigInt == BigInt(12),
+                decimal == BigDecimal(13),
+                oi == Option(14),
+                range == (1 until 15),
+                si == Set(16),
+                ss == Set("17"),
+                vi == Vector(18),
+                chunk == Chunk("19"),
+                mi == Map("a" -> 20),
+                ms == Map(21 -> "b"),
+                pair == Tuple2(22, "c")
+              )
+            )
+        }
+          .provide(
+            ZLayer.succeed(1) ++
+              ZLayer.succeed("ab") ++
+              ZLayer.succeed(3.toDouble) ++
+              ZLayer.succeed(4.toByte) ++
+              ZLayer.succeed('c') ++
+              ZLayer.succeed(List(1, 2)) ++
+              ZLayer.succeed(List("a", "b")) ++
+              ZLayer.succeed(8L) ++
+              ZLayer.succeed(true) ++
+              ZLayer.succeed(10.toShort) ++
+              ZLayer.succeed(11.0f) ++
+              ZLayer.succeed(BigInt(12)) ++
+              ZLayer.succeed(BigDecimal(13)) ++
+              ZLayer.succeed(Option(14)) ++
+              ZLayer.succeed(1 until 15) ++
+              ZLayer.succeed(Set(16)) ++
+              ZLayer.succeed(Set("17")) ++
+              ZLayer.succeed(Vector(18)) ++
+              ZLayer.succeed(Chunk("19")) ++
+              ZLayer.succeed(Map("a" -> 20)) ++
+              ZLayer.succeed(Map(21 -> "b")) ++
+              ZLayer.succeed((22, "c"))
+          )
+      },
+      test("22 arg keeps the environment and error type of the returned ZIO") {
+        trait MyService {
+          def n: Int
+        }
+
+        val effect: ZIO[
+          MyService
+            with Int
+            with String
+            with Double
+            with Byte
+            with Char
+            with List[Int]
+            with List[String]
+            with Long
+            with Boolean
+            with Short
+            with Float
+            with BigInt
+            with BigDecimal
+            with Option[Int]
+            with Range
+            with Set[Int]
+            with Set[String]
+            with Vector[Int]
+            with Chunk[String]
+            with Map[String, Int]
+            with Map[Int, String]
+            with (Int, String),
+          String,
+          TestResult
+        ] =
+          ZIO.fromFunctionZIO {
+            (
+              int: Int,
+              string: String,
+              double: Double,
+              byte: Byte,
+              c: Char,
+              li: List[Int],
+              ls: List[String],
+              long: Long,
+              bool: Boolean,
+              short: Short,
+              float: Float,
+              bigInt: BigInt,
+              decimal: BigDecimal,
+              oi: Option[Int],
+              range: Range,
+              si: Set[Int],
+              ss: Set[String],
+              vi: Vector[Int],
+              chunk: Chunk[String],
+              mi: Map[String, Int],
+              ms: Map[Int, String],
+              pair: (Int, String)
+            ) =>
+              ZIO.serviceWithZIO[MyService] { service =>
+                if (service.n < 0) ZIO.fail("negative")
+                else
+                  ZIO.succeed(
+                    assertTrue(
+                      int == 1,
+                      string == "ab",
+                      double == 3,
+                      byte == 4,
+                      c == 'c',
+                      li == List(1, 2),
+                      ls == List("a", "b"),
+                      long == 8L,
+                      bool == true,
+                      short == 10.toShort,
+                      float == 11.0f,
+                      bigInt == BigInt(12),
+                      decimal == BigDecimal(13),
+                      oi == Option(14),
+                      range == (1 until 15),
+                      si == Set(16),
+                      ss == Set("17"),
+                      vi == Vector(18),
+                      chunk == Chunk("19"),
+                      mi == Map("a" -> 20),
+                      ms == Map(21 -> "b"),
+                      pair == Tuple2(22, "c"),
+                      service.n == 23
+                    )
+                  )
+              }
+          }
+
+        effect.provide(
+          ZLayer.succeed(1) ++ ZLayer.succeed("ab") ++ ZLayer.succeed(3.toDouble) ++ ZLayer.succeed(4.toByte) ++ ZLayer
+            .succeed('c') ++ ZLayer.succeed(List(1, 2)) ++ ZLayer.succeed(List("a", "b")) ++ ZLayer.succeed(
+            8L
+          ) ++ ZLayer.succeed(true) ++ ZLayer.succeed(10.toShort) ++ ZLayer.succeed(11.0f) ++ ZLayer.succeed(
+            BigInt(12)
+          ) ++ ZLayer.succeed(BigDecimal(13)) ++ ZLayer.succeed(Option(14)) ++ ZLayer.succeed(1 until 15) ++ ZLayer
+            .succeed(Set(16)) ++ ZLayer.succeed(Set("17")) ++ ZLayer.succeed(Vector(18)) ++ ZLayer.succeed(
+            Chunk("19")
+          ) ++ ZLayer.succeed(Map("a" -> 20)) ++ ZLayer.succeed(Map(21 -> "b")) ++ ZLayer.succeed((22, "c")) ++ ZLayer
+            .succeed(new MyService { def n = 23 })
+        )
       }
     ),
     suite("schedule")(
@@ -4811,6 +6719,12 @@ object ZIOSpec extends ZIOBaseSpec {
           future <- ZIO.fail(new Throwable(new IllegalArgumentException)).toFuture
           result <- ZIO.fromFuture(_ => future).either
         } yield assert(result)(isLeft(hasSuppressed(exists(hasMessage(containsString("IllegalArgumentException"))))))
+      },
+      test("fails with the defect of a side of `&>` rather than with the interruption of the other side") {
+        for {
+          future <- (ZIO.die(ExampleError) &> ZIO.never).toFuture
+          result <- ZIO.fromFuture(_ => future).either
+        } yield assert(result)(isLeft(equalTo(ExampleError)))
       }
     ) @@ zioTag(future),
     suite("resurrect")(
@@ -4932,6 +6846,13 @@ object ZIOSpec extends ZIOBaseSpec {
       }
     ),
     suite("eager evaluation of ZIO methods on Exit")(
+      test("attempt succeeds") {
+        assertTrue(Exit.attempt(1) == Exit.succeed(1))
+      },
+      test("attempt captures non-fatal exceptions") {
+        val exception = new RuntimeException("failure")
+        assertTrue(Exit.attempt(throw exception) == Exit.fail(exception))
+      },
       test("as") {
         val exit = Exit.succeed(1).as(2)
         assertTrue(exit == Exit.succeed(2))

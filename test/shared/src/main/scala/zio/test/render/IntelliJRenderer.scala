@@ -8,22 +8,37 @@ import zio.test.render.ExecutionResult.{ResultType, Status}
 import zio.test.render.LogLine.Message
 import zio.test._
 
+/**
+ * A [[TestRenderer]] that renders test events as messages for the test runner
+ * of IntelliJ IDEA, so that the IDE can show the suites and tests of a run. The
+ * test runner selects it with the `-renderer intellij` test argument.
+ */
 trait IntelliJRenderer extends TestRenderer {
   import IntelliJRenderer._
 
+  /**
+   * Returns a `Started` suite result when a suite with a label starts, a
+   * `Passed` suite result when it ends, one result when a test finishes (with
+   * its duration) and one for a runtime failure, and no results for the other
+   * events.
+   *
+   * @param includeCause
+   *   whether the result for a runtime failure (an error rather than a failed
+   *   assertion) includes the rendered cause
+   */
   override def renderEvent(event: ExecutionEvent, includeCause: Boolean)(implicit
     trace: Trace
   ): Seq[ExecutionResult] =
     event match {
       case SectionStart(labelsReversed, _, _) =>
         val depth = labelsReversed.length - 1
-        labelsReversed.reverse match {
+        labelsReversed match {
           case Nil => Seq.empty
-          case nonEmptyList =>
+          case label :: _ =>
             Seq(
               ExecutionResult.withoutSummarySpecificOutput(
                 ResultType.Suite,
-                label = nonEmptyList.last,
+                label = label,
                 Status.Started,
                 offset = depth,
                 annotations = Nil,
@@ -35,8 +50,8 @@ trait IntelliJRenderer extends TestRenderer {
 
       case _: TestStarted => Nil
 
-      case Test(labelsReversed, results, annotations, _, duration, _, _) =>
-        val labels       = labelsReversed.reverse
+      case testEvent: Test[_] =>
+        import testEvent.{annotations, duration, labels, test => results}
         val initialDepth = labels.length - 1
         val (streamingOutput, summaryOutput) =
           testCaseOutput(labels, results, includeCause, annotations)
@@ -70,17 +85,17 @@ trait IntelliJRenderer extends TestRenderer {
         }
       case SectionEnd(labelsReversed, _, _) =>
         val depth = labelsReversed.length - 1
-        labelsReversed.reverse match {
+        labelsReversed match {
           case Nil => Seq.empty
-          case nonEmptyList =>
+          case label :: _ =>
             Seq(
               ExecutionResult.withoutSummarySpecificOutput(
                 ResultType.Suite,
-                label = nonEmptyList.last,
+                label = label,
                 Status.Passed,
                 offset = depth,
                 List(TestAnnotationMap.empty),
-                lines = List(fr(nonEmptyList.last).toLine),
+                lines = List(fr(label).toLine),
                 duration = None
               )
             )
@@ -144,9 +159,18 @@ trait IntelliJRenderer extends TestRenderer {
       case Nil              => ""
     }
 
+  /** Returns an empty string. */
   def renderSummary(summary: Summary): String = ""
 }
+
+/** The [[IntelliJRenderer]] instance that ZIO Test uses. */
 object IntelliJRenderer extends IntelliJRenderer {
+
+  /**
+   * Renders the first entry of the source-location trace recorded for a test,
+   * which [[IntelliJRenderer]] gives the IDE as the location of the test.
+   * Renders nothing when the recorded trace is empty.
+   */
   val locationRenderer: TestAnnotationRenderer =
     LeafRenderer(TestAnnotation.trace) { case child :: _ =>
       child.headOption.collect { case SourceLocation(path, line) =>

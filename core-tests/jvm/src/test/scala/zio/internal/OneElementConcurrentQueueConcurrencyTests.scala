@@ -17,7 +17,7 @@ object OneElementConcurrentQueueConcurrencyTests {
   )
   @State
   class OfferSimpleTest {
-    val q = new OneElementConcurrentQueue[Int]()
+    val q = OneElementConcurrentQueue[Int](addMetrics = false)
 
     @Actor
     def actor1(): Unit = {
@@ -53,7 +53,7 @@ object OneElementConcurrentQueueConcurrencyTests {
   )
   @State
   class OfferNoOverwritesTest {
-    val q                        = new OneElementConcurrentQueue[Int]()
+    val q                        = OneElementConcurrentQueue[Int](addMetrics = false)
     var (o1, o2, o3, p1, p2, p3) = (-42, -42, -42, -42, -42, -42)
 
     @Actor
@@ -114,7 +114,7 @@ object OneElementConcurrentQueueConcurrencyTests {
   )
   @State
   class PollSimpleTest {
-    val q        = new OneElementConcurrentQueue[Int]()
+    val q        = OneElementConcurrentQueue[Int](addMetrics = false)
     var (p1, p2) = (0, 0)
 
     @Actor
@@ -166,7 +166,7 @@ object OneElementConcurrentQueueConcurrencyTests {
   )
   @State
   class PollNoNullsTest {
-    val q                = new OneElementConcurrentQueue[Int]()
+    val q                = OneElementConcurrentQueue[Int](addMetrics = false)
     var (o1, o2, p1, p2) = (-42, -42, -42, -42)
 
     @Actor

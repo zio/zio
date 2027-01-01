@@ -817,6 +817,17 @@ object ZStreamSpec extends ZIOBaseSpec {
               (ZStream.range(1, 1) ++ ZStream.range(2, 1)).runCollect
             )(equalTo(Chunk.empty))
           },
+          test("range works when the distance between the bounds does not fit in an Int") {
+            for {
+              first <- ZStream.range(-2, Int.MaxValue).take(2).runCollect
+              last  <- ZStream.range(Int.MaxValue - 2, Int.MaxValue).runCollect
+              empty <- ZStream.range(Int.MaxValue, -2).take(2).runCollect
+            } yield assertTrue(
+              first == Chunk(-2, -1),
+              last == Chunk(Int.MaxValue - 2, Int.MaxValue - 1),
+              empty == Chunk.empty
+            )
+          },
           test("range emits values in chunks of chunkSize") {
             assertZIO(
               (ZStream
@@ -1052,6 +1063,46 @@ object ZStreamSpec extends ZIOBaseSpec {
                 case x => ZIO.succeed(x)
               }.either.runCollect
             )(equalTo(Chunk(Right(1), Right(2), Left("boom"))))
+          },
+          test("emits one chunk per collected element") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2, 3, 4), Chunk(5, 6))
+                .collectZIO { case i if i % 2 == 0 => ZIO.succeed(i * 10) }
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(20), Chunk(40), Chunk(60))))
+          },
+          test("evaluates the guard once per element") {
+            val evaluations = new AtomicInteger(0)
+            ZStream
+              .fromChunks(Chunk(1, 2, 3), Chunk(4, 5))
+              .collectZIO {
+                case i if { evaluations.incrementAndGet(); i % 2 == 0 } => ZIO.succeed(i)
+              }
+              .runCollect
+              .map(res => assert(res)(equalTo(Chunk(2, 4))) && assert(evaluations.get)(equalTo(5)))
+          },
+          test("dies when the partial function throws") {
+            for {
+              seen <- Ref.make(Chunk.empty[Int])
+              exit <- ZStream
+                        .fromChunks(Chunk(1, 2, 3))
+                        .collectZIO {
+                          case i if { if (i == 2) throw new RuntimeException("boom"); true } => ZIO.succeed(i)
+                        }
+                        .runForeach(i => seen.update(_ :+ i))
+                        .exit
+              res <- seen.get
+            } yield assert(exit)(dies(hasMessage(equalTo("boom")))) && assert(res)(equalTo(Chunk(1)))
+          },
+          test("skips a long run of elements") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(0 until 100000))
+                .collectZIO { case i if i < 0 || i == 99999 => ZIO.succeed(i) }
+                .runCollect
+            )(equalTo(Chunk(99999)))
           }
         ),
         test("collectSome")(check(Gen.bounded(0, 5)(pureStreamGen(Gen.option(Gen.int), _))) { s =>
@@ -1193,7 +1244,35 @@ object ZStreamSpec extends ZIOBaseSpec {
           test("fails the foreground stream if the background fails with a defect") {
             val ex = new RuntimeException("Boom")
             assertZIO(ZStream.never.drainFork(ZStream.die(ex)).runDrain.exit)(dies(equalTo(ex)))
-          } @@ zioTag(errors)
+          } @@ zioTag(errors),
+          test("starts the background stream again on each run") {
+            for {
+              queue <- Queue.unbounded[Int]
+              runs  <- Ref.make(0)
+              stream = ZStream
+                         .fromZIO(queue.take)
+                         .drainFork(ZStream.fromZIO(runs.updateAndGet(_ + 1).flatMap(queue.offer)))
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert(first)(equalTo(Chunk(1))) && assert(second)(equalTo(Chunk(2)))
+          },
+          test("a failure of the background stream does not carry over to the next run") {
+            for {
+              mainRuns       <- Ref.make(0)
+              backgroundRuns <- Ref.make(0)
+              mainStarted    <- Promise.make[Nothing, Unit]
+              stream = ZStream
+                         .fromZIO(mainRuns.getAndUpdate(_ + 1) <* mainStarted.succeed(()))
+                         .flatMap(run => if (run == 0) ZStream.never else ZStream(run))
+                         .drainFork(
+                           ZStream
+                             .fromZIO(mainStarted.await *> backgroundRuns.getAndUpdate(_ + 1))
+                             .flatMap(run => if (run == 0) ZStream.fail("Boom") else ZStream.empty)
+                         )
+              first  <- stream.runCollect.exit
+              second <- stream.runCollect
+            } yield assert(first)(fails(equalTo("Boom"))) && assert(second)(equalTo(Chunk(1)))
+          }
         ),
         suite("drop")(
           test("drop")(check(streamOfInts, Gen.int) { (s, n) =>
@@ -1310,6 +1389,129 @@ object ZStreamSpec extends ZIOBaseSpec {
                  } yield ()).ensuring(log.update("Ensuring" :: _)).runDrain
             execution <- log.get
           } yield assert(execution)(equalTo(List("Ensuring", "Release", "Use", "Acquire")))
+        },
+        test("ensuring with a finalizer that dies fails the stream") {
+          val boom = new RuntimeException("boom")
+          (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through flatMap") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.flatMap(ZStream.succeed(_)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through zip") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.zip(ZStream(10, 20)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("ensuring with a finalizer that dies fails the stream read through merge") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.merge(ZStream(100)).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
+        },
+        test("catchAllCause recovers from a finalizer that dies") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          upstream.catchAllCause(_ => ZStream(3)).runCollect.map(result => assertTrue(result == Chunk(1, 3)))
+        },
+        test("catchAllCause recovers from orDie after ensuring") {
+          val boom   = new RuntimeException("boom")
+          val stream = (ZStream(1) ++ ZStream.fail(boom)).ensuring(ZIO.unit).orDie
+          stream.catchAllCause(_ => ZStream(3)).runCollect.map(result => assertTrue(result == Chunk(1, 3)))
+        },
+        test("a stream after a flatMap whose upstream finalizer dies doesn't run") {
+          val boom     = new RuntimeException("boom")
+          val upstream = ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)
+          (upstream.flatMap(ZStream.succeed(_)) ++ ZStream(5)).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
+        test("a flatMap whose inner finalizer dies fails the stream, with the defect once") {
+          val boom = new RuntimeException("boom")
+          ZStream(1, 2).flatMap(n => ZStream(n).ensuring(ZIO.die(boom))).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
+        test("a flatMap whose inner finalizer dies stops its upstream, which runs effects") {
+          val boom = new RuntimeException("boom")
+          for {
+            runs <- Ref.make(List.empty[Int])
+            stream = ZStream(1, 2, 3)
+                       .mapZIO(n => runs.update(n :: _).as(n))
+                       .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+            exit <- stream.runCollect.exit
+            ran  <- runs.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), ran == List(1))
+        },
+        test("a flatMap whose inner finalizer dies stops its upstream, read by ZPipeline.fromFunction") {
+          val boom = new RuntimeException("boom")
+          for {
+            runs <- Ref.make(List.empty[Int])
+            stream = ZStream(1, 2, 3)
+                       .mapZIO(n => runs.update(n :: _).as(n))
+                       .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+            exit <- stream.via(ZPipeline.fromFunction[Any, Nothing, Int, Int](_.map(_ * 10))).runCollect.exit
+            ran  <- runs.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), ran == List(1))
+        },
+        test("catchAllCause recovers from a flatMap whose inner finalizer dies before the next element") {
+          val boom = new RuntimeException("boom")
+          val stream = ZStream(1, 2, 3)
+            .rechunk(1)
+            .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+          stream.catchAllCause(_ => ZStream(9)).runCollect.map(result => assertTrue(result == Chunk(1, 9)))
+        },
+        test("catchAllCause recovers from a flatMap whose inner finalizer dies before an effect") {
+          val boom = new RuntimeException("boom")
+          val stream = ZStream(1, 2, 3)
+            .mapZIO(ZIO.succeed(_))
+            .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+          stream.catchAllCause(_ => ZStream(9)).runCollect.map(result => assertTrue(result == Chunk(1, 9)))
+        },
+        test("a stream after a flatMap whose inner finalizer dies doesn't run, read by ZPipeline.fromFunction") {
+          val boom = new RuntimeException("boom")
+          val stream = ZStream(1, 2, 3)
+            .mapZIO(ZIO.succeed(_))
+            .flatMap(n => if (n == 1) ZStream(n).ensuring(ZIO.die(boom)) else ZStream(n))
+          val pipeline = ZPipeline.fromFunction[Any, Nothing, Int, Int](_.map(_ * 10))
+          (stream ++ ZStream(5)).via(pipeline).runCollect.exit.map { exit =>
+            assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          }
+        },
+        test("a finalizer runs after a function given to ensuringWith throws") {
+          val boom = new RuntimeException("boom")
+          for {
+            ran    <- Ref.make(false)
+            exit   <- ZStream(1).ensuringWith(_ => throw boom).ensuring(ran.set(true)).runCollect.exit
+            result <- ran.get
+          } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), result)
+        },
+        test("a finalizer that is interrupted fails the stream") {
+          val stream = ZStream(1).ensuring(ZIO.interrupt) ++ ZStream(2)
+          stream.runCollect.exit.map(exit => assertTrue(exit.isInterrupted))
+        },
+        test("orDie after ensuring dies with the error") {
+          val boom = new RuntimeException("boom")
+          for {
+            finalized <- Ref.make(false)
+            exit      <- (ZStream(1) ++ ZStream.fail(boom)).ensuring(finalized.set(true)).orDie.runDrain.exit
+            ran       <- finalized.get
+          } yield assert(exit)(dies(equalTo(boom))) && assertTrue(ran)
+        },
+        test("ensuring with a finalizer that dies fails the stream read through ZPipeline.fromFunction") {
+          val boom     = new RuntimeException("boom")
+          val upstream = (ZStream(1).ensuring(ZIO.die(boom)) ++ ZStream(2)).map(_ + 1)
+          upstream.via(ZPipeline.fromFunction[Any, Nothing, Int, Int](_.map(_ * 10))).runCollect.exit.map { exit =>
+            assert(exit)(dies(equalTo(boom)))
+          }
         },
         test("environmentWith") {
           for {
@@ -1459,6 +1661,39 @@ object ZStreamSpec extends ZIOBaseSpec {
                   .runHead
                   .exit
             } yield assert(result)(fails(equalTo("fail")))
+          } @@ zioTag(errors),
+          test("calls f once per run") {
+            val calls = new AtomicInteger(0)
+            val stream = ZStream
+              .environmentWithStream[Int] { environment =>
+                calls.incrementAndGet()
+                ZStream.succeed(environment.get)
+              }
+              .provideEnvironment(ZEnvironment(1))
+            for {
+              before <- ZIO.succeed(calls.get)
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assertTrue(before == 0, first == Chunk(1), second == Chunk(1), calls.get == 2)
+          },
+          test("keeps the chunks of the stream f returns") {
+            ZStream
+              .environmentWithStream[Int](_ =>
+                ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3)))
+              )
+              .provideEnvironment(ZEnvironment(0))
+              .chunks
+              .runCollect
+              .map(chunks => assertTrue(chunks == Chunk(Chunk(1, 2), Chunk.empty, Chunk(3))))
+          },
+          test("dies when f throws") {
+            val boom                                               = new RuntimeException("boom")
+            val f: ZEnvironment[Int] => ZStream[Int, Nothing, Int] = _ => throw boom
+            val stream                                             = ZStream.environmentWithStream[Int](f).provideEnvironment(ZEnvironment(0))
+            for {
+              exit   <- stream.runCollect.exit
+              caught <- stream.catchAllCause(cause => ZStream.succeed(cause.dieOption)).runCollect
+            } yield assert(exit)(dies(equalTo(boom))) && assertTrue(caught == Chunk(Some(boom)))
           } @@ zioTag(errors)
         ),
         test("execute") {
@@ -1630,6 +1865,390 @@ object ZStreamSpec extends ZIOBaseSpec {
               )
             )
           },
+          test("a nested flatMap closes a resource before the upstream runs its next effect") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => event(s"effect $i").as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open $i").as(i))(_ => event(s"close $i")))
+                     .flatMap(i => ZStream(i))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk("effect 1", "open 1", "close 1", "effect 2", "open 2", "close 2")
+            )
+          },
+          test("a nested flatMap gives a permit back before it takes the next one") {
+            for {
+              semaphore <- Semaphore.make(1)
+              result <- ZStream(1, 2)
+                          .mapZIO(i => ZIO.succeed(i))
+                          .flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i))
+                          .flatMap(i => ZStream(i))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 2))
+          } @@ TestAspect.timeout(10.seconds),
+          test("catchAllCause before a flatMap recovers from a finalizer that dies") {
+            for {
+              result <- ZStream(1, 2)
+                          .mapZIO(i => ZIO.succeed(i))
+                          .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("boom")))
+                          .catchAllCause(_ => ZStream(99))
+                          .flatMap(i => ZStream(i))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 99))
+          },
+          test("catchAllCause before a flatMap doesn't recover from a finalizer of that flatMap") {
+            val boom = new RuntimeException("boom")
+            for {
+              recovered <- Ref.make(false)
+              exit <- ZStream(1, 2)
+                        .mapZIO(i => ZIO.succeed(i))
+                        .flatMap(i => ZStream(i))
+                        .catchAllCause(_ => ZStream.fromZIO(recovered.set(true).as(99)))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.die(boom).when(i == 1)))
+                        .runCollect
+                        .exit
+              wasRecovered <- recovered.get
+            } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)), !wasRecovered)
+          },
+          test("catchAllCause after nested flatMaps recovers when the finalizers of both die") {
+            for {
+              result <- ZStream(1, 2)
+                          .mapZIO(i => ZIO.succeed(i))
+                          .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("inner")))
+                          .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("outer")))
+                          .catchAllCause(_ => ZStream(99))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 99))
+          },
+          test("a nested flatMap closes the resources of streams that emit nothing as it goes") {
+            for {
+              closed          <- Ref.make(0)
+              closedAtElement <- Ref.make(Chunk.empty[Int])
+              _ <- ZStream(1, 2, 3, 4)
+                     .mapZIO(i => closed.get.flatMap(n => closedAtElement.update(_ :+ n)).as(i))
+                     .flatMap(_ => ZStream.acquireReleaseWith(ZIO.unit)(_ => closed.update(_ + 1)).drain)
+                     .flatMap((i: Int) => ZStream(i))
+                     .runDrain
+              result <- closedAtElement.get
+            } yield assertTrue(result == Chunk(0, 1, 2, 3))
+          },
+          test("three nested flatMaps close their resources from the last one to the first one") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => event(s"effect $i").as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close c$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk(
+                "effect 1",
+                "close c1",
+                "close b1",
+                "close a1",
+                "effect 2",
+                "close c2",
+                "close b2",
+                "close a2"
+              )
+            )
+          },
+          test("the failure of a finalizer is reported once when the next stream is empty") {
+            val boom = new RuntimeException("boom")
+            for {
+              exit <- ZStream(1, 2, 3)
+                        .mapZIO(i => ZIO.succeed(i))
+                        .flatMap(i => if (i == 3) ZStream.empty else ZStream(i))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.die(boom).when(i == 2)))
+                        .flatMap(i => ZStream(i))
+                        .runDrain
+                        .exit
+            } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(boom)))
+          },
+          test("resources opened after mapZIOPar are closed by the fiber that opened them") {
+            for {
+              openedBy <- Ref.make(Set.empty[FiberId])
+              closedBy <- Ref.make(Set.empty[FiberId])
+              open      = ZIO.fiberIdWith(id => openedBy.update(_ + id))
+              close     = ZIO.fiberIdWith(id => closedBy.update(_ + id))
+              _ <- ZStream(1, 2, 3)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.unit))
+                     .mapZIOPar(1)(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(open.as(i))(_ => close))
+                     .flatMap(i => ZStream(i) ++ ZStream.fromZIO(ZIO.yieldNow.as(i)))
+                     .runDrain
+              opened <- openedBy.get
+              closed <- closedBy.get
+            } yield assertTrue(opened.size == 1, closed == opened)
+          } @@ TestAspect.jvm(TestAspect.nonFlaky(1000)),
+          test("resources opened after a pipeline made from a function are closed by the fiber that opened them") {
+            for {
+              openedBy <- Ref.make(Set.empty[FiberId])
+              closedBy <- Ref.make(Set.empty[FiberId])
+              open      = ZIO.fiberIdWith(id => openedBy.update(_ + id))
+              close     = ZIO.fiberIdWith(id => closedBy.update(_ + id))
+              _ <- ZStream(1, 2, 3)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.unit))
+                     .via(ZPipeline.fromFunction[Any, Nothing, Int, Int](_.mapZIOPar(1)(i => ZIO.succeed(i))))
+                     .flatMap(i => ZStream.acquireReleaseWith(open.as(i))(_ => close))
+                     .flatMap(i => ZStream(i) ++ ZStream.fromZIO(ZIO.yieldNow.as(i)))
+                     .runDrain
+              opened <- openedBy.get
+              closed <- closedBy.get
+            } yield assertTrue(opened.size == 1, closed == opened)
+          } @@ TestAspect.jvm(TestAspect.nonFlaky(1000)),
+          test("resources opened after mapZIOPar of an unwrapped stream are closed by the fiber that opened them") {
+            for {
+              openedBy <- Ref.make(Set.empty[FiberId])
+              closedBy <- Ref.make(Set.empty[FiberId])
+              open      = ZIO.fiberIdWith(id => openedBy.update(_ + id))
+              close     = ZIO.fiberIdWith(id => closedBy.update(_ + id))
+              _ <- ZStream
+                     .unwrap(
+                       ZIO.succeed(
+                         ZStream(1, 2, 3)
+                           .mapZIO(i => ZIO.succeed(i))
+                           .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.unit))
+                           .map(i => i)
+                       )
+                     )
+                     .mapZIOPar(1)(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(open.as(i))(_ => close))
+                     .flatMap(i => ZStream(i) ++ ZStream.fromZIO(ZIO.yieldNow.as(i)))
+                     .runDrain
+              opened <- openedBy.get
+              closed <- closedBy.get
+            } yield assertTrue(opened.size == 1, closed == opened)
+          } @@ TestAspect.jvm(TestAspect.nonFlaky(1000)),
+          test("a resource that mapZIOPar hands over while the stream is closing is closed") {
+            for {
+              closed   <- Ref.make(Chunk.empty[String])
+              closing  <- Promise.make[Nothing, Unit]
+              nextRuns <- Promise.make[Nothing, Unit]
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"a$i")))
+                     .flatMap(i => ZStream(i) ++ ZStream.execute(closing.await))
+                     .mapZIOPar(1)(i => ZIO.succeed(i))
+                     .flatMap { i =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(i)) { _ =>
+                         closing.succeed(()) *> nextRuns.await *> closed.update(_ :+ s"b$i")
+                       }
+                     }
+                     .flatMap(i => ZStream(i))
+                     .take(1)
+                     .runDrain
+              result <- closed.get
+            } yield assertTrue(result.count(_ == "a1") == 1, result.count(_ == "b1") == 1)
+          },
+          test("nested flatMaps over a stream without effects close each resource before they open the next one") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2)
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open a$i").as(i))(_ => event(s"close a$i")))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open b$i").as(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk(
+                "open a1",
+                "open b1",
+                "close b1",
+                "close a1",
+                "open a2",
+                "open b2",
+                "close b2",
+                "close a2"
+              )
+            )
+          },
+          test("a flatMap gives a permit back before an effect of a stream made by another flatMap takes it") {
+            for {
+              semaphore <- Semaphore.make(1)
+              result <- ZStream(1)
+                          .flatMap(_ => ZStream(1, 2).mapZIO(i => semaphore.withPermit(ZIO.succeed(i))))
+                          .flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 2))
+          } @@ TestAspect.timeout(10.seconds),
+          test("a flatMap gives the permit of the left side of ++ back before an effect of the right side takes it") {
+            for {
+              semaphore <- Semaphore.make(1)
+              left       = ZStream(0)
+              right = ZStream(1)
+                        .flatMap(_ => ZStream(1).mapZIO(i => semaphore.withPermit(ZIO.succeed(i))))
+                        .flatMap(i => ZStream(i))
+              result <- (left ++ right).flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i)).runCollect
+            } yield assertTrue(result == Chunk(0, 1))
+          } @@ TestAspect.timeout(10.seconds),
+          test("a nested flatMap gives a permit back when the stream before it ran in another fiber") {
+            for {
+              semaphore <- Semaphore.make(1)
+              before     = ZStream(0).via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+              held = ZStream(1, 2)
+                       .mapZIO(i => ZIO.succeed(i))
+                       .flatMap(i => ZStream.scoped(semaphore.withPermitScoped).as(i))
+              result <- (before ++ held).flatMap(i => ZStream(i)).runCollect
+            } yield assertTrue(result == Chunk(0, 1, 2))
+          } @@ TestAspect.timeout(10.seconds),
+          test("nested flatMaps inside a flatMap close their resources from the last one to the first one") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              inner = ZStream(1, 2)
+                        .mapZIO(i => event(s"effect $i").as(i))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+              _ <- ZStream("x", "y")
+                     .rechunk(1)
+                     .flatMap(_ => inner)
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close b$i")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk(
+                "effect 1",
+                "close b1",
+                "close a1",
+                "effect 2",
+                "close b2",
+                "close a2",
+                "effect 1",
+                "close b1",
+                "close a1",
+                "effect 2",
+                "close b2",
+                "close a2"
+              )
+            )
+          },
+          test("an interruption while a nested flatMap closes a resource closes the resource before it too") {
+            for {
+              closed <- Ref.make(Chunk.empty[String])
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"a$i")))
+                     .flatMap(i =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => interruptSelf *> closed.update(_ :+ s"b$i"))
+                     )
+                     .runDrain
+                     .exit
+              result <- closed.get
+            } yield assertTrue(result == Chunk("b1", "a1"))
+          },
+          test("a resource opened before a pipeline made from a function is closed after the one opened after it") {
+            for {
+              closed <- Ref.make(Chunk.empty[String])
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"a$i")))
+                     .via(ZPipeline.fromFunction[Any, Nothing, Int, Int](stream => stream))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"b$i")))
+                     .runDrain
+              result <- closed.get
+            } yield assertTrue(result == Chunk("b1", "a1", "b2", "a2"))
+          },
+          test("a resource opened before a pipeline made from a function is closed when the next finalizer dies") {
+            for {
+              closed <- Ref.make(Chunk.empty[String])
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closed.update(_ :+ s"a$i")))
+                     .via(ZPipeline.fromFunction[Any, Nothing, Int, Int](stream => stream))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => ZIO.dieMessage("boom")))
+                     .runDrain
+                     .exit
+              result <- closed.get
+            } yield assertTrue(result.contains("a1"))
+          },
+          test("a resource that mapZIOPar hands over while a flatMap ends is closed before the next stream starts") {
+            for {
+              events   <- Ref.make(Chunk.empty[String])
+              event     = (label: String) => events.update(_ :+ label)
+              closing  <- Promise.make[Nothing, Unit]
+              nextRuns <- Promise.make[Nothing, Unit]
+              first = ZStream(1, 2)
+                        .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
+                        .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                        .flatMap(i => ZStream(i) ++ ZStream.execute(closing.await))
+                        .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                        .take(1)
+                        .flatMap { i =>
+                          ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => closing.succeed(()) *> nextRuns.await)
+                        }
+              _      <- (first ++ ZStream.execute(event("next stream"))).runDrain
+              result <- events.get
+            } yield assertTrue(result.takeWhile(_ != "next stream").contains("close a1"))
+          },
+          test("a resource that mapZIOPar handed over is closed before catchAllCause recovers") {
+            for {
+              events   <- Ref.make(Chunk.empty[String])
+              event     = (label: String) => events.update(_ :+ label)
+              nextRuns <- Promise.make[Nothing, Unit]
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                     .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                     .flatMap(_ => ZStream.fromZIO(nextRuns.await *> ZIO.fail("boom")))
+                     .catchAllCause(_ => ZStream.execute(event("recovery")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result.takeWhile(_ != "recovery").contains("close a1"))
+          },
+          test(
+            "a resource that mapZIOPar hands over while the next finalizer dies is closed before catchAllCause recovers"
+          ) {
+            for {
+              events   <- Ref.make(Chunk.empty[String])
+              event     = (label: String) => events.update(_ :+ label)
+              nextRuns <- Promise.make[Nothing, Unit]
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => nextRuns.succeed(()).when(i == 2).as(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => event(s"close a$i")))
+                     .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                     .mapConcat(i => List(i, i))
+                     .rechunk(1)
+                     .flatMap(i =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(i))(_ => nextRuns.await *> ZIO.dieMessage("boom"))
+                     )
+                     .catchAllCause(_ => ZStream.execute(event("recovery")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(result.takeWhile(_ != "recovery").contains("close a1"))
+          },
+          test("resources around a pipeline that runs in another fiber are closed once") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              _ <- ZStream(1, 2)
+                     .mapZIO(i => ZIO.succeed(i))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open a$i").as(i))(_ => event(s"close a$i")))
+                     .via(ZPipeline.mapZIOPar(1)((i: Int) => ZIO.succeed(i)))
+                     .flatMap(i => ZStream.acquireReleaseWith(event(s"open b$i").as(i))(_ => event(s"close b$i")))
+                     .flatMap(i => ZStream(i))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result.sorted == Chunk(
+                "close a1",
+                "close a2",
+                "close b1",
+                "close b2",
+                "open a1",
+                "open a2",
+                "open b1",
+                "open b2"
+              )
+            )
+          } @@ TestAspect.jvm(TestAspect.nonFlaky(1000)),
           test("exit signal") {
             for {
               ref <- Ref.make(false)
@@ -2069,6 +2688,22 @@ object ZStreamSpec extends ZIOBaseSpec {
             sum <- stream.runFoldWhile(0)(_ < 3)(_ + _)
           } yield assertTrue(sum == 3)
         },
+        test("runFoldScoped keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScoped(0)(_ + _) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
+        test("runFoldScopedZIO keeps the resources of the stream open until the scope is closed") {
+          for {
+            closed <- Ref.make(false)
+            stream  = ZStream.acquireReleaseWith(ZIO.succeed(1))(_ => closed.set(true))
+            before <- ZIO.scoped(stream.runFoldScopedZIO(0)((s, n) => ZIO.succeed(s + n)) *> closed.get)
+            after  <- closed.get
+          } yield assertTrue(!before, after)
+        },
         suite("foreach")(
           suite("foreach")(
             test("with small data set") {
@@ -2303,6 +2938,11 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("groupedWithin")(
+          test("emits no group when the stream only emits empty chunks") {
+            for {
+              result <- ZStream(1, 2, 3).filter(_ > 3).groupedWithin(10, 2.seconds).runCollect
+            } yield assertTrue(result == Chunk.empty)
+          },
           test("group based on time passed") {
             assertWithChunkCoordination(List(Chunk(1, 2), Chunk(3, 4), Chunk.single(5))) { c =>
               val stream = ZStream
@@ -2750,11 +3390,29 @@ object ZStreamSpec extends ZIOBaseSpec {
             res2 <- s.runCollect.map(_.map(f))
           } yield assert(res1)(equalTo(res2))
         }),
-        test("mapAccum") {
-          assertZIO(ZStream(1, 1, 1).mapAccum(0)((acc, el) => (acc + el, acc + el)).runCollect)(
-            equalTo(Chunk(1, 2, 3))
-          )
-        },
+        suite("mapAccum")(
+          test("mapAccum") {
+            assertZIO(ZStream(1, 1, 1).mapAccum(0)((acc, el) => (acc + el, acc + el)).runCollect)(
+              equalTo(Chunk(1, 2, 3))
+            )
+          },
+          test("evaluates the initial state once per run") {
+            for {
+              evaluated <- ZIO.succeed(new AtomicInteger(0))
+              stream = ZStream
+                         .fromChunks(Chunk(1, 2), Chunk(3))
+                         .mapAccum { evaluated.incrementAndGet(); 0 }((acc, el) => (acc + el, acc + el))
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert((first, second, evaluated.get))(equalTo((Chunk(1, 3, 6), Chunk(1, 3, 6), 2)))
+          },
+          test("fails the stream when a finalizer of its upstream dies") {
+            val stream = ZStream(1, 2).ensuring(ZIO.dieMessage("boom")).mapAccum(0)((acc, el) => (acc + el, acc + el))
+            for {
+              exit <- (stream ++ ZStream(3)).runCollect.exit
+            } yield assertTrue(exit.causeOption.exists(_.defects.map(_.getMessage) == List("boom")))
+          }
+        ),
         suite("mapAccumZIO")(
           test("mapAccumZIO happy path") {
             assertZIO(
@@ -2762,6 +3420,14 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .mapAccumZIO[Any, Nothing, Int, Int](0)((acc, el) => ZIO.succeed((acc + el, acc + el)))
                 .runCollect
             )(equalTo(Chunk(1, 2, 3)))
+          },
+          test("keeps the state from one chunk to the next when the effect returns exits") {
+            for {
+              result <- ZStream
+                          .fromChunks(Chunk(1, 2), Chunk(3))
+                          .mapAccumZIO(0)((s, n) => Exit.succeed((s + n, s + n)))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 3, 6))
           },
           test("mapAccumZIO error") {
             ZStream(1, 1, 1)
@@ -2780,6 +3446,59 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .either
                 .runCollect
             )(equalTo(Chunk(Right(1), Right(2), Left("boom"))))
+          },
+          test("emits the partial output of a chunk when the effect fails mid-chunk") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2), Chunk(3, 4, 5))
+                .mapAccumZIO(0) { (s, a) =>
+                  if (a == 5) ZIO.fail("boom") else ZIO.succeed((s + a, s + a))
+                }
+                .either
+                .runCollect
+            )(equalTo(Chunk(Right(1), Right(3), Right(6), Right(10), Left("boom"))))
+          },
+          test("dies when the effect dies") {
+            val boom = new RuntimeException("boom")
+            assertZIO(
+              ZStream(1, 2, 3)
+                .mapAccumZIO(0)((s, a) => if (a == 2) ZIO.die(boom) else ZIO.succeed((s, a)))
+                .runCollect
+                .exit
+            )(dies(equalTo(boom)))
+          },
+          test("dies when the function throws") {
+            val boom = new RuntimeException("boom")
+            def run(next: ((Int, Int)) => ZIO[Any, Nothing, (Int, Int)]) =
+              ZStream(1, 2, 3).mapAccumZIO(0)((s, a) => if (a == 2) throw boom else next((s, a))).runCollect.exit
+            for {
+              exit1 <- run(Exit.succeed(_))
+              exit2 <- run(ZIO.succeed(_))
+            } yield assert(exit1)(dies(equalTo(boom))) && assert(exit2)(dies(equalTo(boom)))
+          },
+          test("is stack safe on a large chunk when the effect returns exits") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .mapAccumZIO(0L)((s, a) => Exit.succeed((s + a, s + a)))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
+          },
+          test("scanZIO is stack safe on a large chunk when the effect returns exits") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .scanZIO(0L)((s, a) => Exit.succeed(s + a))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
+          },
+          test("is stack safe on a large chunk when no result is available yet") {
+            assertZIO(
+              ZStream
+                .fromChunk(Chunk.fromIterable(1 to 100000))
+                .mapAccumZIO(0L)((s, a) => ZIO.succeed((s + a, s + a)))
+                .runLast
+            )(isSome(equalTo(5000050000L)))
           }
         ),
         test("mapConcat")(check(pureStreamOfInts, Gen.function(Gen.listOf(Gen.int))) { (s, f) =>
@@ -2794,6 +3513,20 @@ object ZStreamSpec extends ZIOBaseSpec {
             res2 <- s.runCollect.map(_.flatMap(v => f(v).toSeq))
           } yield assert(res1)(equalTo(res2))
         }),
+        suite("the operators that run an effect per element pass an upstream failure on")({
+          val upstream = ZStream(1) ++ ZStream.fail("boom")
+
+          def upstreamFailure(stream: ZStream[Any, String, Int]) =
+            stream.either.runCollect.map(result => assertTrue(result == Chunk(Right(1), Left("boom"))))
+
+          Chunk(
+            test("collectZIO")(upstreamFailure(upstream.collectZIO { case i => ZIO.succeed(i) })),
+            test("collectWhileZIO")(upstreamFailure(upstream.collectWhileZIO { case i => ZIO.succeed(i) })),
+            test("mapConcatChunkZIO")(upstreamFailure(upstream.mapConcatChunkZIO(i => ZIO.succeed(Chunk(i))))),
+            test("mapConcatZIO")(upstreamFailure(upstream.mapConcatZIO(i => ZIO.succeed(List(i))))),
+            test("tap")(upstreamFailure(upstream.tap(_ => ZIO.unit)))
+          )
+        }: _*),
         suite("mapConcatChunkZIO")(
           test("mapConcatChunkZIO happy path") {
             check(pureStreamOfInts, Gen.function(Gen.chunkOf(Gen.int))) { (s, f) =>
@@ -2803,12 +3536,36 @@ object ZStreamSpec extends ZIOBaseSpec {
               } yield assert(res1)(equalTo(res2))
             }
           },
+          test("mapConcatChunkZIO keeps a null that follows a boxed number") {
+            val chunk = Chunk.fromArray(Array[Integer](1, null))
+            for {
+              result <- ZStream(0).mapConcatChunkZIO(_ => ZIO.succeed(chunk)).runCollect
+            } yield assertTrue(result.toList == List[Integer](1, null))
+          },
           test("mapConcatChunkZIO error") {
             ZStream(1, 2, 3)
               .mapConcatChunkZIO(_ => ZIO.fail("Ouch"))
               .runCollect
               .either
               .map(assert(_)(equalTo(Left("Ouch"))))
+          },
+          test("emits one chunk per element, including empty ones") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2), Chunk(3))
+                .mapConcatChunkZIO(i => ZIO.succeed(if (i == 2) Chunk.empty else Chunk(i, i)))
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(1, 1), Chunk.empty, Chunk(3, 3))))
+          },
+          test("emits the elements mapped before a failure") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2, 3))
+                .mapConcatChunkZIO(i => if (i == 2) ZIO.fail("boom") else ZIO.succeed(Chunk(i, i)))
+                .either
+                .runCollect
+            )(equalTo(Chunk(Right(1), Right(1), Left("boom"))))
           }
         ),
         suite("mapConcatZIO")(
@@ -2826,6 +3583,15 @@ object ZStreamSpec extends ZIOBaseSpec {
               .runCollect
               .either
               .map(assert(_)(equalTo(Left("Ouch"))))
+          },
+          test("emits one chunk per element, including empty ones") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk(1, 2), Chunk(3))
+                .mapConcatZIO(i => ZIO.succeed(if (i == 2) List.empty[Int] else List(i, i)))
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(1, 1), Chunk.empty, Chunk(3, 3))))
           }
         ),
         test("mapError") {
@@ -3005,6 +3771,87 @@ object ZStreamSpec extends ZIOBaseSpec {
               _     <- f.join
             } yield assertTrue(count == 0)
           } @@ TestAspect.jvmOnly @@ nonFlaky,
+          test("honors parallelism when bufferSize is smaller than n (#9339)") {
+            val parallelism = 32
+            val bufferSize  = 4
+            for {
+              latch1 <- CountdownLatch.make(parallelism)
+              _ <- Live.live(
+                     ZStream
+                       .range(0, parallelism)
+                       .mapZIOPar(parallelism, bufferSize)(_ => latch1.countDown *> latch1.await)
+                       .runDrain
+                   )
+              latch2 <- CountdownLatch.make(parallelism)
+              _ <- Live.live(
+                     ZStream
+                       .range(0, parallelism)
+                       .mapZIOPar(parallelism)(_ => latch2.countDown *> latch2.await)
+                       .runDrain
+                   )
+              reverseLatch <- CountdownLatch.make(3)
+              ordered <- Live.live(
+                           ZStream
+                             .range(0, 4)
+                             .mapZIOPar(4, 1) { i =>
+                               if (i == 0) reverseLatch.await.as(i)
+                               else reverseLatch.countDown.as(i)
+                             }
+                             .runCollect
+                         )
+              pulled       <- Ref.make(0)
+              firstEmitted <- Promise.make[Nothing, Unit]
+              releaseSink  <- Promise.make[Nothing, Unit]
+              consumer <- Live.live(
+                            ZStream
+                              .range(0, 1000)
+                              .rechunk(1)
+                              .tap(_ => pulled.update(_ + 1))
+                              .mapZIOPar(8, bufferSize)(ZIO.succeed(_))
+                              .tap(_ => firstEmitted.succeed(()) *> releaseSink.await)
+                              .runDrain
+                              .fork
+                          )
+              _           <- firstEmitted.await
+              _           <- Live.live(pulled.get.delay(1.milli)).repeatUntil(_ >= 8 + bufferSize)
+              _           <- ZIO.yieldNow.repeatN(50)
+              pulledCount <- pulled.get
+              _           <- releaseSink.succeed(())
+              _           <- consumer.join
+              maxPar      <- ZStream.range(0, 8).mapZIOPar(Int.MaxValue)(ZIO.succeed(_)).runCollect
+            } yield assertTrue(
+              ordered == Chunk(0, 1, 2, 3),
+              pulledCount <= 8 + bufferSize + 2,
+              maxPar == Chunk.fromIterable(0 until 8)
+            )
+          } @@ TestAspect.jvmOnly @@ TestAspect.timeout(10.seconds) @@ nonFlaky,
+          test("resources acquired by f stay open until the scope around the stream closes") {
+            for {
+              released <- Ref.make(0)
+              during <- ZIO.scoped {
+                          ZStream
+                            .range(0, 20)
+                            .mapZIOPar(4)(i => ZIO.acquireRelease(ZIO.succeed(i))(_ => released.update(_ + 1)))
+                            .runDrain *> released.get
+                        }
+            } yield assertTrue(during == 0)
+          },
+          test("fibers forked by f stop when f is done, not when its result is consumed") {
+            for {
+              stopped <- Promise.make[Nothing, Unit]
+              result <- ZStream(1, 2)
+                          .mapZIOPar(2) { i =>
+                            for {
+                              started <- Promise.make[Nothing, Unit]
+                              _ <-
+                                (started.succeed(()) *> ZIO.never).onInterrupt(stopped.succeed(()).when(i == 2)).fork
+                              _ <- started.await
+                            } yield i
+                          }
+                          .tap(i => stopped.await.when(i == 1))
+                          .runCollect
+            } yield assertTrue(result == Chunk(1, 2))
+          } @@ TestAspect.timeout(10.seconds),
           test("accumulates parallel errors") {
             sealed abstract class DbError extends Product with Serializable
             case object Missing           extends DbError
@@ -3432,6 +4279,55 @@ object ZStreamSpec extends ZIOBaseSpec {
               exit <- stream.peel(sink).exit
             } yield assert(exit)(fails(equalTo("fail")))
           },
+          test("propagates errors to the remainder of the stream") {
+            ZIO.scoped {
+              (ZStream(1, 2, 3) ++ ZStream.fail("fail")).peel(ZSink.take[Int](1)).flatMap { case (_, rest) =>
+                rest.runCollect.exit.map(exit => assert(exit)(fails(equalTo("fail"))))
+              }
+            }
+          },
+          test("propagates defects to the remainder of the stream") {
+            val boom = new RuntimeException("boom")
+            ZIO.scoped {
+              ZStream.die(boom).peel(ZSink.succeed(())).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(dies(equalTo(boom))))
+              }
+            }
+          },
+          test("propagates interruption to the remainder of the stream") {
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fromZIO(ZIO.interrupt)).peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(isInterrupted))
+              }
+            }
+          },
+          test("propagates composite causes to the remainder of the stream unchanged") {
+            val boom   = new RuntimeException("boom")
+            val stream = ZStream(1) ++ ZStream.fromChannel(ZChannel.refailCause(Cause.fail("a") ++ Cause.die(boom)))
+            ZIO.scoped {
+              stream.peel(ZSink.head[Int]).flatMap { case (_, rest) =>
+                rest.runDrain.exit.map(exit => assert(exit)(fails(equalTo("a")) && dies(equalTo(boom))))
+              }
+            }
+          },
+          test("a sink that handles the failure of the stream decides the result") {
+            val sink = ZSink.collectAll[Int].foldCauseSink(_ => ZSink.succeed(Chunk(-1)), ZSink.succeed(_))
+            ZIO.scoped {
+              (ZStream(1) ++ ZStream.fail("fail")).peel(sink).flatMap { case (chunk, rest) =>
+                rest.runCollect.exit
+                  .map(exit => assert(chunk)(equalTo(Chunk(-1))) && assert(exit)(fails(equalTo("fail"))))
+              }
+            }
+          },
+          test("orDie on the remainder of the stream dies with the error") {
+            val boom = new RuntimeException("boom")
+            ZStream
+              .unwrapScoped((ZStream(1) ++ ZStream.fail(boom)).peel(ZSink.succeed(())).map(_._2))
+              .orDie
+              .runDrain
+              .exit
+              .map(exit => assert(exit)(dies(equalTo(boom))))
+          },
           test("preserves the scope") {
             for {
               ref     <- Ref.make[Chunk[String]](Chunk.empty)
@@ -3507,13 +4403,210 @@ object ZStreamSpec extends ZIOBaseSpec {
             }
           } @@ zio.test.TestAspect.timeout(5.seconds)
         ),
-        test("onError") {
-          for {
-            flag   <- Ref.make(false)
-            exit   <- ZStream.fail("Boom").onError(_ => flag.set(true)).runDrain.exit
-            called <- flag.get
-          } yield assert(called)(isTrue) && assert(exit)(fails(equalTo("Boom")))
-        } @@ zioTag(errors),
+        suite("onError")(
+          test("runs the cleanup once with the failure of the stream, before the failure is handled") {
+            for {
+              log <- Ref.make(Chunk.empty[String])
+              _ <- (ZStream(1) ++ ZStream.fail("Boom"))
+                     .onError(cause => log.update(_ :+ s"cleanup ${cause.failures}"))
+                     .catchAll(error => ZStream.execute(log.update(_ :+ s"handler $error")))
+                     .runDrain
+              result <- log.get
+            } yield assertTrue(result == Chunk("cleanup List(Boom)", "handler Boom"))
+          },
+          test("runs the cleanup once when a later operator recovers from the failure") {
+            for {
+              count  <- Ref.make(0)
+              result <- ZStream.fail("Boom").onError(_ => count.update(_ + 1)).either.runCollect
+              runs   <- count.get
+            } yield assertTrue(result == Chunk(Left("Boom")), runs == 1)
+          },
+          test("runs the cleanup once with the defect of the stream") {
+            val defect = new RuntimeException("Boom")
+            for {
+              causes <- Ref.make(Chunk.empty[Cause[Nothing]])
+              exit   <- (ZStream(1) ++ ZStream.die(defect)).onError(cause => causes.update(_ :+ cause)).runDrain.exit
+              result <- causes.get
+            } yield assertTrue(result.map(_.defects) == Chunk(List(defect))) && assert(exit)(dies(equalTo(defect)))
+          },
+          test("runs the cleanup once when the stream is interrupted while it is pulled") {
+            for {
+              causes  <- Ref.make(Chunk.empty[Cause[Nothing]])
+              started <- Promise.make[Nothing, Unit]
+              stream   = ZStream(1) ++ ZStream.fromZIO(started.succeed(()) *> ZIO.never)
+              fiber   <- stream.onError(cause => causes.update(_ :+ cause)).runDrain.fork
+              _       <- started.await *> fiber.interrupt
+              result  <- causes.get
+            } yield assertTrue(result.map(_.isInterruptedOnly) == Chunk(true))
+          } @@ zioTag(interruption),
+          test("runs the cleanup once when the stream is interrupted while a later operator runs an effect") {
+            for {
+              causes  <- Ref.make(Chunk.empty[Cause[Nothing]])
+              started <- Promise.make[Nothing, Unit]
+              stream   = ZStream(1, 2).onError(cause => causes.update(_ :+ cause))
+              fiber   <- stream.mapZIO(_ => started.succeed(()) *> ZIO.never).runDrain.fork
+              _       <- started.await *> fiber.interrupt
+              result  <- causes.get
+            } yield assertTrue(result.map(_.isInterruptedOnly) == Chunk(true))
+          } @@ zioTag(interruption),
+          test("doesn't run the cleanup when a later operator fails") {
+            for {
+              count <- Ref.make(0)
+              exit  <- ZStream(1, 2).onError(_ => count.update(_ + 1)).mapZIO(_ => ZIO.fail("Boom")).runDrain.exit
+              runs  <- count.get
+            } yield assertTrue(runs == 0) && assert(exit)(fails(equalTo("Boom")))
+          },
+          test("doesn't run the cleanup when a later operator fails and interrupts one of its own fibers") {
+            for {
+              count  <- Ref.make(0)
+              failure = ZIO.fail("Boom") <&> ZIO.never
+              exit   <- ZStream(1, 2).onError(_ => count.update(_ + 1)).mapZIO(_ => failure).runDrain.exit
+              runs   <- count.get
+            } yield assertTrue(exit.isFailure, runs == 0)
+          },
+          test("doesn't run the cleanup when a later operator fails in an uninterruptible fiber that was interrupted") {
+            for {
+              count  <- Ref.make(0)
+              failure = interruptSelf *> ZIO.fail("Boom")
+              stream  = ZStream(1, 2).onError(_ => count.update(_ + 1)).mapZIO(_ => failure)
+              fiber  <- stream.runDrain.uninterruptible.fork
+              _      <- fiber.await
+              runs   <- count.get
+            } yield assertTrue(runs == 0)
+          } @@ zioTag(interruption),
+          test("doesn't run the cleanup when the stream succeeds") {
+            for {
+              count <- Ref.make(0)
+              _     <- ZStream(1, 2).onError(_ => count.update(_ + 1)).runDrain
+              runs  <- count.get
+            } yield assertTrue(runs == 0)
+          },
+          test("doesn't run the cleanup when the sink is interrupted after the stream has succeeded") {
+            for {
+              count   <- Ref.make(0)
+              started <- Promise.make[Nothing, Unit]
+              sink     = ZSink.drain.mapZIO(_ => started.succeed(()) *> ZIO.never)
+              fiber   <- ZStream(1, 2).onError(_ => count.update(_ + 1)).run(sink).fork
+              _       <- started.await *> fiber.interrupt
+              runs    <- count.get
+            } yield assertTrue(runs == 0)
+          } @@ zioTag(interruption),
+          test("doesn't run the cleanup when `take` ends the stream early") {
+            for {
+              count <- Ref.make(0)
+              _     <- (ZStream(1, 2) ++ ZStream.fail("Boom")).onError(_ => count.update(_ + 1)).take(1).runDrain
+              runs  <- count.get
+            } yield assertTrue(runs == 0)
+          },
+          test("doesn't run the cleanup when `interruptWhen` ends the stream early") {
+            for {
+              count   <- Ref.make(0)
+              started <- Promise.make[Nothing, Unit]
+              stream   = ZStream.fromZIO(started.succeed(()) *> ZIO.never)
+              _       <- stream.onError(_ => count.update(_ + 1)).interruptWhen(started).runDrain
+              runs    <- count.get
+            } yield assertTrue(runs == 0)
+          },
+          test("runs the cleanup when a later operator interrupts the fiber that runs the stream") {
+            for {
+              count <- Ref.make(0)
+              stream = (ZStream(1) ++ ZStream.never).onError(_ => count.update(_ + 1))
+              _     <- stream.buffer(1).take(1).runDrain
+              runs  <- count.get
+            } yield assertTrue(runs == 1)
+          } @@ zioTag(interruption),
+          test("completes the cleanup, once, when the stream is interrupted during the cleanup") {
+            for {
+              count  <- Ref.make(0)
+              cleanup = interruptSelf *> ZIO.yieldNow *> count.update(_ + 1)
+              fiber  <- ZStream.fail("Boom").onError(_ => cleanup).runDrain.fork
+              _      <- fiber.await
+              runs   <- count.get
+            } yield assertTrue(runs == 1)
+          } @@ zioTag(interruption),
+          test("runs the cleanup once when the stream is interrupted during a cleanup that dies") {
+            for {
+              count  <- Ref.make(0)
+              cleanup = count.update(_ + 1) *> interruptSelf *> ZIO.dieMessage("cleanup")
+              fiber  <- ZStream.fail("Boom").onError(_ => cleanup).runDrain.fork
+              _      <- fiber.await
+              runs   <- count.get
+            } yield assertTrue(runs == 1)
+          } @@ zioTag(interruption),
+          test("keeps the failure of the stream when the function that makes the cleanup throws") {
+            val defect             = new RuntimeException("cleanup")
+            def cleanup: UIO[Unit] = throw defect
+            for {
+              cause <- ZStream.fail("Boom").onError(_ => cleanup).runDrain.sandbox.flip
+            } yield assertTrue(cause.failures == List("Boom"), cause.defects == List(defect))
+          },
+          test("keeps the failure of the stream when the cleanup dies") {
+            val defect = new RuntimeException("cleanup")
+            val stream = ZStream.fail("Boom").onError(_ => ZIO.die(defect))
+            for {
+              cause       <- stream.runDrain.sandbox.flip
+              mappedCause <- stream.map(identity).catchAllCause(cause => ZStream.succeed(cause)).runHead.some
+            } yield assertTrue(
+              cause.failures == List("Boom"),
+              cause.defects == List(defect),
+              mappedCause.failures == List("Boom"),
+              mappedCause.defects == List(defect)
+            )
+          },
+          test("runs the cleanup of a failure with the environment of the operator") {
+            for {
+              log <- Ref.make(Chunk.empty[String])
+              _ <- ZStream
+                     .fail("Boom")
+                     .onError(_ => ZIO.serviceWithZIO[Int](n => log.update(_ :+ s"inner $n")))
+                     .provideEnvironment(ZEnvironment(1))
+                     .onError(_ => ZIO.serviceWithZIO[Int](n => log.update(_ :+ s"outer $n")))
+                     .provideEnvironment(ZEnvironment(2))
+                     .runDrain
+                     .exit
+              result <- log.get
+            } yield assertTrue(result == Chunk("inner 1", "outer 2"))
+          },
+          test("runs the cleanup of an interruption with the environment of the operator") {
+            for {
+              log     <- Ref.make(Chunk.empty[String])
+              started <- Promise.make[Nothing, Unit]
+              fiber <- ZStream
+                         .fromZIO(started.succeed(()) *> ZIO.never)
+                         .onError(_ => ZIO.serviceWithZIO[Int](n => log.update(_ :+ s"inner $n")))
+                         .provideEnvironment(ZEnvironment(1))
+                         .onError(_ => ZIO.serviceWithZIO[Int](n => log.update(_ :+ s"outer $n")))
+                         .provideEnvironment(ZEnvironment(2))
+                         .runDrain
+                         .fork
+              _      <- started.await *> fiber.interrupt
+              result <- log.get
+            } yield assertTrue(result == Chunk("inner 1", "outer 2"))
+          } @@ zioTag(interruption),
+          test("doesn't share state between the runs of a stream") {
+            for {
+              count   <- Ref.make(0)
+              stream   = ZStream.fail("Boom").onError(_ => count.update(_ + 1))
+              _       <- stream.runDrain.exit *> stream.runDrain.exit
+              runs    <- count.get
+              _       <- ZIO.foreachParDiscard(1 to 100)(_ => stream.runDrain.exit)
+              parRuns <- count.get
+            } yield assertTrue(runs == 2, parRuns == 102)
+          },
+          test("doesn't share state between a run that fails and one that is interrupted") {
+            for {
+              count   <- Ref.make(0)
+              started <- Promise.make[Nothing, Unit]
+              failing <- Ref.make(false)
+              source   = failing.get.flatMap(if (_) ZIO.fail("Boom") else started.succeed(()) *> ZIO.never)
+              stream   = ZStream.fromZIO(source).onError(_ => count.update(_ + 1))
+              fiber   <- stream.runDrain.fork
+              _       <- started.await *> failing.set(true) *> stream.runDrain.exit
+              _       <- fiber.interrupt
+              runs    <- count.get
+            } yield assertTrue(runs == 2)
+          }
+        ) @@ zioTag(errors),
         test("orElse") {
           val s1 = ZStream(1, 2, 3) ++ ZStream.fail("Boom")
           val s2 = ZStream(4, 5, 6)
@@ -3542,6 +4635,48 @@ object ZStreamSpec extends ZIOBaseSpec {
           val layer  = ZLayer.succeed(1)
           assertZIO(stream.provideLayer(layer).runDrain)(Assertion.anything)
         },
+        suite("updateService")(
+          test("calls f once per run") {
+            val calls = new AtomicInteger(0)
+            val stream: ZStream[Int, Nothing, Int] =
+              ZStream.service[Int].updateService[Int] { n =>
+                calls.incrementAndGet()
+                n + 1
+              }
+            for {
+              before <- ZIO.succeed(calls.get)
+              first  <- stream.provideEnvironment(ZEnvironment(1)).runCollect
+              second <- stream.provideEnvironment(ZEnvironment(1)).runCollect
+            } yield assertTrue(before == 0, first == Chunk(2), second == Chunk(2), calls.get == 2)
+          },
+          test("keeps the chunks of the stream") {
+            val stream: ZStream[Int, Nothing, Int] =
+              ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3))).updateService[Int](_ + 1)
+            stream
+              .provideEnvironment(ZEnvironment(0))
+              .chunks
+              .runCollect
+              .map(chunks => assertTrue(chunks == Chunk(Chunk(1, 2), Chunk.empty, Chunk(3))))
+          },
+          test("a finalizer outside it sees the outer environment") {
+            for {
+              seen <- Ref.make(0)
+              _ <- ZStream
+                     .service[Int]
+                     .updateService[Int](_ + 100)
+                     .ensuring(ZIO.serviceWithZIO[Int](seen.set))
+                     .runDrain
+                     .provideEnvironment(ZEnvironment(1))
+              seen <- seen.get
+            } yield assertTrue(seen == 1)
+          },
+          test("fails the stream when a finalizer inside it dies") {
+            val stream = ZStream(1).ensuring(ZIO.dieMessage("boom")) ++ ZStream(2)
+            for {
+              exit <- stream.updateService[Int](_ + 1).runCollect.provideEnvironment(ZEnvironment(1)).exit
+            } yield assertTrue(exit.causeOption.exists(_.defects.map(_.getMessage) == List("boom")))
+          }
+        ),
         suite("repeat")(
           test("repeat")(
             assertZIO(
@@ -3685,7 +4820,32 @@ object ZStreamSpec extends ZIOBaseSpec {
               streamResult <- s.scanReduce(_ + _).runCollect
               chunkResult  <- s.runCollect.map(_.scan(0)(_ + _).tail)
             } yield assert(streamResult)(equalTo(chunkResult))
-          })
+          }),
+          test("passes a null first element to the function") {
+            assertZIO(
+              ZStream[String](null, "a", "b").scanReduce((acc, s) => s"$acc+$s").runCollect
+            )(equalTo(Chunk[String](null, "null+a", "null+a+b")))
+          }
+        ),
+        suite("scanZIO")(
+          test("evaluates the initial state once per run") {
+            for {
+              evaluated <- ZIO.succeed(new AtomicInteger(0))
+              stream     = ZStream(10, 20).scanZIO(evaluated.incrementAndGet())((s, i) => ZIO.succeed(s + i))
+              first     <- stream.runCollect
+              second    <- stream.runCollect
+              count     <- ZIO.succeed(evaluated.get)
+            } yield assert((first, second, count))(equalTo((Chunk(1, 11, 31), Chunk(2, 12, 32), 2)))
+          },
+          test("runs the function once per element") {
+            for {
+              calls  <- Ref.make(0)
+              stream  = ZStream(1, 2, 3).scanZIO(0)((s, i) => calls.update(_ + 1).as(s + i))
+              first  <- stream.runCollect
+              second <- stream.runCollect
+              count  <- calls.get
+            } yield assert((first, second, count))(equalTo((Chunk(0, 1, 3, 6), Chunk(0, 1, 3, 6), 6)))
+          }
         ),
         suite("schedule")(
           test("schedule") {
@@ -3944,7 +5104,46 @@ object ZStreamSpec extends ZIOBaseSpec {
               }))
               .runCollect
               .map(result => assertTrue(result == Chunk.fromIterable(numbers)))
-          }
+          },
+          test("serviceWithStream calls f once per run") {
+            val calls = new AtomicInteger(0)
+            val stream = ZStream
+              .serviceWithStream[Int] { n =>
+                calls.incrementAndGet()
+                ZStream.succeed(n)
+              }
+              .provideEnvironment(ZEnvironment(1))
+            for {
+              before <- ZIO.succeed(calls.get)
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assertTrue(before == 0, first == Chunk(1), second == Chunk(1), calls.get == 2)
+          },
+          test("serviceWithStream keeps the chunks of the stream f returns") {
+            ZStream
+              .serviceWithStream[Int](_ => ZStream.fromChannel(ZChannel.writeAll(Chunk(1, 2), Chunk.empty, Chunk(3))))
+              .provideEnvironment(ZEnvironment(0))
+              .chunks
+              .runCollect
+              .map(chunks => assertTrue(chunks == Chunk(Chunk(1, 2), Chunk.empty, Chunk(3))))
+          },
+          test("serviceWithStream fails when the stream f returns fails") {
+            ZStream
+              .serviceWithStream[Int](_ => ZStream.fail("fail"))
+              .provideEnvironment(ZEnvironment(0))
+              .runCollect
+              .exit
+              .map(exit => assert(exit)(fails(equalTo("fail"))))
+          } @@ zioTag(errors),
+          test("serviceWithStream dies when f throws") {
+            val boom                                 = new RuntimeException("boom")
+            val f: Int => ZStream[Int, Nothing, Int] = _ => throw boom
+            val stream                               = ZStream.serviceWithStream[Int](f).provideEnvironment(ZEnvironment(0))
+            for {
+              exit   <- stream.runCollect.exit
+              caught <- stream.catchAllCause(cause => ZStream.succeed(cause.dieOption)).runCollect
+            } yield assert(exit)(dies(equalTo(boom))) && assertTrue(caught == Chunk(Some(boom)))
+          } @@ zioTag(errors)
         ),
         test("some") {
           val s1 = ZStream.succeed(Some(1)) ++ ZStream.succeed(None)
@@ -3998,6 +5197,18 @@ object ZStreamSpec extends ZIOBaseSpec {
                 arrays   = partial.toArray.sliding(chunkSize, stepSize).toArray
                 result2  = Chunk.fromArray(arrays.map(Chunk.fromArray(_)))
               } yield assert(result1)(equalTo(result2))
+            }
+          },
+          test("emits the same windows for every chunking when stepSize is larger than chunkSize") {
+            check(Gen.int(0, 30), Gen.int(1, 4), Gen.int(1, 12), Gen.int(1, 31)) { (n, chunkSize, stepSize, rechunk) =>
+              val values   = Chunk.fromIterable(1 to n)
+              val expected = Chunk.fromIterator(values.sliding(chunkSize, stepSize).map(Chunk.fromIterable(_)))
+              ZStream
+                .fromChunk(values)
+                .rechunk(rechunk)
+                .sliding(chunkSize, stepSize)
+                .runCollect
+                .map(result => assertTrue(result == expected))
             }
           },
           test("is mostly equivalent to ZStream#grouped when stepSize and chunkSize are equal") {
@@ -4057,6 +5268,18 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("splitOnChunk")(
+          test("evaluates the delimiter once per run") {
+            for {
+              evaluated <- ZIO.succeed(new AtomicInteger(0))
+              stream = ZStream
+                         .fromChunks(Chunk(1, 0), Chunk(2, 0, 3))
+                         .splitOnChunk { evaluated.incrementAndGet(); Chunk(0) }
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert((first, second, evaluated.get))(
+              equalTo((Chunk(Chunk(1), Chunk(2), Chunk(3)), Chunk(Chunk(1), Chunk(2), Chunk(3)), 2))
+            )
+          },
           test("consecutive delimiter yields empty Chunk") {
             val input         = ZStream.apply(Chunk(1, 2), Chunk(1), Chunk(2, 1, 2, 3, 1, 2), Chunk(1, 2))
             val splitSequence = Chunk(1, 2)
@@ -4248,6 +5471,21 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertZIO(ZStream(1, 2, 3).tap(x => ZIO.when(x == 3)(ZIO.fail("error"))).either.runCollect)(
               equalTo(Chunk(Right(1), Right(2), Left("error")))
             )
+          },
+          test("emits one chunk per element") {
+            assertZIO(ZStream.fromChunks(Chunk(1, 2), Chunk(3)).tap(_ => ZIO.unit).chunks.runCollect)(
+              equalTo(Chunk(Chunk(1), Chunk(2), Chunk(3)))
+            )
+          },
+          test("runs the effect of an element before emitting it") {
+            for {
+              log <- Ref.make(Chunk.empty[String])
+              _ <- ZStream
+                     .fromChunks(Chunk(1, 2))
+                     .tap(i => log.update(_ :+ s"tap $i"))
+                     .runForeach(i => log.update(_ :+ s"emit $i"))
+              res <- log.get
+            } yield assert(res)(equalTo(Chunk("tap 1", "emit 1", "tap 2", "emit 2")))
           }
         ),
         suite("tapChunks")(
@@ -4351,7 +5589,17 @@ object ZStreamSpec extends ZIOBaseSpec {
               _      <- stream.tapSink(sink).take(3).runDrain
               result <- ref.get
             } yield assertTrue(result == 6)
-          } @@ TestAspect.flaky
+          } @@ TestAspect.flaky,
+          test("sends the elements of every run to the sink") {
+            for {
+              ref    <- Ref.make(Chunk.empty[Int])
+              sink    = ZSink.foreach((n: Int) => ref.update(_ :+ n))
+              stream  = ZStream(1, 2, 3).tapSink(sink)
+              first  <- stream.runCollect
+              second <- stream.runCollect
+              tapped <- ref.get
+            } yield assertTrue(first == Chunk(1, 2, 3), second == Chunk(1, 2, 3), tapped == Chunk(1, 2, 3, 1, 2, 3))
+          }
         ),
         suite("throttleEnforce")(
           test("free elements") {
@@ -4603,6 +5851,14 @@ object ZStreamSpec extends ZIOBaseSpec {
                 .timeout(Duration.Zero)
                 .runCollect
             )(isEmpty)
+          },
+          test("evaluates the duration once per run") {
+            for {
+              evaluated <- ZIO.succeed(new AtomicInteger(0))
+              stream     = ZStream.fromChunks(Chunk(1, 2), Chunk(3)).timeout { evaluated.incrementAndGet(); 1.hour }
+              first     <- stream.runCollect
+              second    <- stream.runCollect
+            } yield assert((first, second, evaluated.get))(equalTo((Chunk(1, 2, 3), Chunk(1, 2, 3), 2)))
           }
         ),
         suite("timeoutFail")(
@@ -4637,18 +5893,43 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assertTrue(error == "OriginalError")
           }
         ),
-        test("timeoutFailCause") {
-          val throwable = new Exception("BOOM")
-          assertZIO(
-            ZStream
-              .range(0, 5)
-              .tap(_ => ZIO.sleep(Duration.Infinity))
-              .timeoutFailCause(Cause.die(throwable))(Duration.Zero)
-              .runDrain
-              .sandbox
-              .either
-          )(equalTo(Left(Cause.Die(throwable, StackTrace.none))))
-        },
+        suite("timeoutFailCause")(
+          test("timeoutFailCause") {
+            val throwable = new Exception("BOOM")
+            assertZIO(
+              ZStream
+                .range(0, 5)
+                .tap(_ => ZIO.sleep(Duration.Infinity))
+                .timeoutFailCause(Cause.die(throwable))(Duration.Zero)
+                .runDrain
+                .sandbox
+                .either
+            )(equalTo(Left(Cause.Die(throwable, StackTrace.none))))
+          },
+          test("evaluates the cause and the duration once per run") {
+            for {
+              causes    <- ZIO.succeed(new AtomicInteger(0))
+              durations <- ZIO.succeed(new AtomicInteger(0))
+              stream = ZStream
+                         .fromChunks(Chunk(1, 2), Chunk(3))
+                         .timeoutFailCause { causes.incrementAndGet(); Cause.fail("timeout") } {
+                           durations.incrementAndGet(); 1.hour
+                         }
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert((first, second, causes.get, durations.get))(
+              equalTo((Chunk(1, 2, 3), Chunk(1, 2, 3), 2, 2))
+            )
+          },
+          test("evaluates the cause once when the timeout fires") {
+            for {
+              causes <- ZIO.succeed(new AtomicInteger(0))
+              exit <- ZStream.never.timeoutFailCause { causes.incrementAndGet(); Cause.fail("timeout") }(
+                        Duration.Zero
+                      ).runDrain.exit
+            } yield assertTrue(exit == Exit.fail("timeout"), causes.get == 1)
+          }
+        ),
         suite("timeoutTo")(
           test("succeed") {
             assertZIO(
@@ -5230,6 +6511,41 @@ object ZStreamSpec extends ZIOBaseSpec {
                 out <- left.zipLatestWith(right)(_ + _).runCollect
               } yield assert(out)(isSorted)
             }
+          },
+          test("ends without elements when one side ends before emitting") {
+            assertZIO(ZStream.empty.zipLatest(ZStream(1, 2)).runCollect)(isEmpty)
+          },
+          test("fails when one side fails before emitting") {
+            assertZIO(ZStream.fail("boom").zipLatest(ZStream(1, 2)).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test(
+            "combines the last element of the left side with each element of the right side when the left side is first"
+          ) {
+            val left  = ZStream(1, 2)
+            val right = ZStream.fromZIO(ZIO.sleep(1.second)) *> ZStream(10, 20)
+            for {
+              fiber  <- left.zipLatest(right).runCollect.fork
+              _      <- TestClock.adjust(1.second)
+              result <- fiber.join
+            } yield assertTrue(result == Chunk((2, 10), (2, 20)))
+          },
+          test(
+            "combines each element of the left side with the last element of the right side when the right side is first"
+          ) {
+            val left  = ZStream.fromZIO(ZIO.sleep(1.second)) *> ZStream(1, 2)
+            val right = ZStream(10, 20)
+            for {
+              fiber  <- left.zipLatest(right).runCollect.fork
+              _      <- TestClock.adjust(1.second)
+              result <- fiber.join
+            } yield assertTrue(result == Chunk((1, 20), (2, 20)))
+          },
+          test("gives the same result when run twice") {
+            val stream = ZStream(1).zipLatestWith(ZStream.fromChunks(Chunk(10), Chunk(20)))(_ + _)
+            for {
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert(first)(equalTo(Chunk(11, 21))) && assert(second)(equalTo(Chunk(11, 21)))
           }
         ),
         suite("zipWithNext")(
@@ -5396,6 +6712,12 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertZIO(ZStream.whenCaseZIO(ZIO.succeed(Option.empty[Int])) { case _ => throw exception }.runDrain.exit)(
               dies(equalTo(exception))
             )
+          },
+          test("dies if the given partial function throws an InterruptedException") {
+            val exception = new InterruptedException
+            for {
+              exit <- ZStream.whenCaseZIO(ZIO.succeed(1)) { case _ => throw exception }.runDrain.exit
+            } yield assertTrue(exit == Exit.die(exception))
           },
           test("infers types correctly") {
             trait R
@@ -5584,6 +6906,44 @@ object ZStreamSpec extends ZIOBaseSpec {
               streamEnv    <- streamEnv.get
               finalizerEnv <- finalizerEnv.get
             } yield assertTrue(streamEnv == "env", finalizerEnv == "env")
+          },
+          test("a finalizer outside a provideEnvironment sees the outer environment") {
+            for {
+              seen <- Ref.make(0)
+              _ <- ZStream
+                     .service[Int]
+                     .provideEnvironment(ZEnvironment(101))
+                     .ensuring(ZIO.serviceWithZIO[Int](seen.set))
+                     .runDrain
+                     .provideEnvironment(ZEnvironment(1))
+              seen <- seen.get
+            } yield assertTrue(seen == 1)
+          },
+          test("a finalizer outside a provideEnvironment runs when the inner environment lacks its service") {
+            for {
+              ran <- Ref.make(false)
+              exit <- ZStream
+                        .service[String]
+                        .provideEnvironment(ZEnvironment("inner"))
+                        .ensuring(ZIO.service[Int] *> ran.set(true))
+                        .runCollect
+                        .provideEnvironment(ZEnvironment(1))
+                        .exit
+              ran <- ran.get
+            } yield assertTrue(ran, exit == Exit.succeed(Chunk("inner")))
+          },
+          test("nested finalizers each see the environment provided around them") {
+            for {
+              seen <- Ref.make(List.empty[Int])
+              _ <- ZStream
+                     .service[Int]
+                     .ensuring(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+                     .provideEnvironment(ZEnvironment(2))
+                     .ensuring(ZIO.serviceWithZIO[Int](n => seen.update(n :: _)))
+                     .provideEnvironment(ZEnvironment(1))
+                     .runDrain
+              seen <- seen.get
+            } yield assertTrue(seen.reverse == List(2, 1))
           }
         ),
         suite("from")(
@@ -5748,6 +7108,33 @@ object ZStreamSpec extends ZIOBaseSpec {
                 assertZIO(nPulls(pull, 3))(equalTo(List(Right(Chunk(1)), Right(Chunk(1)), Left(None))))
               }
             }
+          },
+          test("keeps the non-empty chunks in order") {
+            assertZIO(
+              ZStream
+                .fromChunks(Chunk.empty, Chunk(1, 2), Chunk.empty, Chunk.empty, Chunk(3), Chunk(4, 5), Chunk.empty)
+                .chunks
+                .runCollect
+            )(equalTo(Chunk(Chunk(1, 2), Chunk(3), Chunk(4, 5))))
+          },
+          test("is empty without non-empty chunks") {
+            for {
+              none  <- ZStream.fromChunks[Int]().chunks.runCollect
+              empty <- ZStream.fromChunks(Chunk.empty[Int], Chunk.empty[Int]).chunks.runCollect
+            } yield assert(none)(isEmpty) && assert(empty)(isEmpty)
+          },
+          test("can be run more than once") {
+            val stream = ZStream.fromChunks(List(Chunk(1), Chunk.empty, Chunk(2, 3)): _*)
+            for {
+              first  <- stream.chunks.runCollect
+              second <- stream.chunks.runCollect
+            } yield assert(first)(equalTo(Chunk(Chunk(1), Chunk(2, 3)))) && assert(second)(equalTo(first))
+          },
+          test("skips a long run of empty chunks") {
+            val empties = List.fill(50000)(Chunk.empty[Int])
+            assertZIO(ZStream.fromChunks(empties ++ (Chunk(1) :: empties): _*).chunks.runCollect)(
+              equalTo(Chunk(Chunk(1)))
+            )
           }
         ),
         suite("fromZIO")(
@@ -5806,6 +7193,11 @@ object ZStreamSpec extends ZIOBaseSpec {
               assertZIO(ZStream.fromIterator(chunk.iterator, maxChunkSize).runCollect)(equalTo(chunk))
             }
           },
+          test("emits chunks of at most maxChunkSize elements") {
+            assertZIO(ZStream.fromIterator(Iterator(1, 2, 3, 4, 5), maxChunkSize = 2).chunks.runCollect)(
+              equalTo(Chunk(Chunk(1, 2), Chunk(3, 4), Chunk(5)))
+            )
+          },
           test("handles exceptions from making the iterator") {
             check(Gen.small(Gen.const(_), min = 1)) { maxChunkSize =>
               val exception                      = new RuntimeException("Iterator error")
@@ -5824,7 +7216,72 @@ object ZStreamSpec extends ZIOBaseSpec {
                 }
               assertZIO(ZStream.fromIterator(failingIterator, maxChunkSize).runCollect.exit)(fails(equalTo(exception)))
             }
-          }
+          },
+          test("fails with the exception thrown by hasNext, after the elements read one by one") {
+            val exception = new RuntimeException("hasNext error")
+            for {
+              emitted <- Ref.make(Chunk.empty[Int])
+              exit <- ZStream
+                        .fromIterator(iteratorFailingInHasNext(2, exception), maxChunkSize = 1)
+                        .runForeach(i => emitted.update(_ :+ i))
+                        .exit
+              elements <- emitted.get
+            } yield assert(exit)(fails(equalTo(exception))) && assert(elements)(equalTo(Chunk(1, 2)))
+          },
+          test("fails with the exception thrown by hasNext, after the chunks already read") {
+            val exception = new RuntimeException("hasNext error")
+            for {
+              emitted <- Ref.make(Chunk.empty[Int])
+              exit <- ZStream
+                        .fromIterator(iteratorFailingInHasNext(2, exception), maxChunkSize = 2)
+                        .runForeach(i => emitted.update(_ :+ i))
+                        .exit
+              elements <- emitted.get
+            } yield assert(exit)(fails(equalTo(exception))) && assert(elements)(equalTo(Chunk(1, 2)))
+          },
+          test("evaluates the iterator and the chunk size once per run") {
+            for {
+              iterators <- ZIO.succeed(new AtomicInteger(0))
+              sizes     <- ZIO.succeed(new AtomicInteger(0))
+              stream = ZStream.fromIterator(
+                         { iterators.incrementAndGet(); Iterator(1, 2, 3) },
+                         { sizes.incrementAndGet(); 2 }
+                       )
+              first  <- stream.runCollect
+              second <- stream.runCollect
+            } yield assert((first, second, iterators.get, sizes.get))(
+              equalTo((Chunk(1, 2, 3), Chunk(1, 2, 3), 2, 2))
+            )
+          },
+          test("stops reading at the end of the chunk during which it is interrupted") {
+            val elementsRead = new AtomicInteger(0)
+            val stream = ZStream.unwrap {
+              ZIO.withFiberRuntime[Any, Nothing, ZStream[Any, Throwable, Int]] { (fiber, _) =>
+                val iterator = Iterator.from(1).map { i =>
+                  elementsRead.set(i)
+                  if (i == 10) fiber.tellInterrupt(Cause.interrupt(FiberId.None))
+                  i
+                }
+                ZIO.succeed(ZStream.fromIterator(iterator, maxChunkSize = 4096))
+              }
+            }
+            for {
+              exit <- stream.runDrain.exit
+            } yield assertTrue(exit.isInterrupted, elementsRead.get == 4096)
+          },
+          test("interrupts an infinite iterator") {
+            ZIO
+              .foreachDiscard(List(1, 16, 4096)) { maxChunkSize =>
+                for {
+                  started <- Promise.make[Nothing, Unit]
+                  fiber <-
+                    ZStream.fromIterator(Iterator.from(0), maxChunkSize).tap(_ => started.succeed(())).runDrain.fork
+                  _ <- started.await
+                  _ <- fiber.interrupt
+                } yield ()
+              }
+              .as(assertCompletes)
+          } @@ TestAspect.timeout(30.seconds)
         ),
         test("fromIteratorSucceed") {
           check(Gen.small(Gen.chunkOfN(_)(Gen.int)), Gen.small(Gen.const(_), 1)) { (chunk, maxChunkSize) =>
@@ -5836,6 +7293,35 @@ object ZStreamSpec extends ZIOBaseSpec {
             assertZIO(ZStream.blocking(ZStream.fromIterator(chunk.iterator)).runCollect)(equalTo(chunk))
           }
         },
+        suite("blocking")(
+          test("runs the stream on the blocking executor") {
+            for {
+              blockingExecutor <- ZIO.blockingExecutor
+              executors        <- ZStream.blocking(ZStream.fromZIO(ZIO.executor)).runCollect
+            } yield assertTrue(executors == Chunk(blockingExecutor))
+          },
+          test("dies if its argument throws an InterruptedException") {
+            val exception = new InterruptedException
+            for {
+              exit <- ZStream.blocking(throw exception).runDrain.exit
+            } yield assertTrue(exit == Exit.die(exception))
+          }
+        ),
+        suite("fromIteratorZIO")(
+          test("emits chunks of the given size") {
+            for {
+              chunks <- ZStream.fromIteratorZIO(ZIO.succeed(Iterator(1, 2, 3, 4, 5)), 2).chunks.runCollect
+            } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3, 4), Chunk(5)))
+          }
+        ),
+        suite("fromJavaIteratorZIO")(
+          test("emits chunks of the given size") {
+            val iterator = java.util.Arrays.asList(1, 2, 3, 4, 5).iterator
+            for {
+              chunks <- ZStream.fromJavaIteratorZIO(ZIO.succeed(iterator), 2).chunks.runCollect
+            } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3, 4), Chunk(5)))
+          }
+        ),
         suite("fromIteratorScoped")(
           test("is safe to pull again after success") {
             for {
@@ -5866,6 +7352,42 @@ object ZStreamSpec extends ZIOBaseSpec {
           val expected = Chunk(1.seconds, 2.seconds, 4.seconds, 8.seconds, 16.seconds)
           assertZIO(zio)(equalTo(expected))
         },
+        suite("fromHubScopedWithShutdown")(
+          test("shuts the hub down when the scope closes without running the stream") {
+            for {
+              hub      <- Hub.bounded[Int](16)
+              _        <- ZIO.scoped(ZStream.fromHubScopedWithShutdown(hub))
+              shutdown <- hub.isShutdown
+            } yield assertTrue(shutdown)
+          },
+          test("shuts the hub down when the stream is run to the end") {
+            ZIO.scoped {
+              for {
+                hub      <- Hub.bounded[Int](16)
+                stream   <- ZStream.fromHubScopedWithShutdown(hub)
+                _        <- hub.publish(1)
+                _        <- stream.take(1).runDrain
+                shutdown <- hub.isShutdown
+              } yield assertTrue(shutdown)
+            }
+          },
+          test("keeps the hub open while the scope is open") {
+            ZIO.scoped {
+              for {
+                hub      <- Hub.bounded[Int](16)
+                _        <- ZStream.fromHubScopedWithShutdown(hub)
+                shutdown <- hub.isShutdown
+              } yield assertTrue(!shutdown)
+            }
+          },
+          test("fromChunkHubScopedWithShutdown shuts the hub down when the scope closes without running the stream") {
+            for {
+              hub      <- Hub.bounded[Chunk[Int]](16)
+              _        <- ZIO.scoped(ZStream.fromChunkHubScopedWithShutdown(hub))
+              shutdown <- hub.isShutdown
+            } yield assertTrue(shutdown)
+          }
+        ),
         suite("fromQueue")(
           test("emits queued elements") {
             assertWithChunkCoordination(List(Chunk(1, 2))) { c =>
@@ -5910,10 +7432,53 @@ object ZStreamSpec extends ZIOBaseSpec {
             }
           }
         },
-        test("iterate")(
-          assertZIO(ZStream.iterate(1)(_ + 1).take(10).runCollect)(
-            equalTo(Chunk.fromIterable(1 to 10))
+        suite("the initial state is evaluated once per run, not when the stream is built")({
+          def initialState(make: (=> Int) => ZStream[Any, Nothing, Int]) = {
+            val evaluations = new AtomicInteger(0)
+            val stream      = make(evaluations.incrementAndGet())
+            for {
+              before <- ZIO.succeed(evaluations.get)
+              _      <- stream.take(2).runDrain
+              _      <- stream.take(2).runDrain
+              after  <- ZIO.succeed(evaluations.get)
+            } yield assertTrue(before == 0, after == 2)
+          }
+
+          Chunk(
+            test("iterate")(initialState(s => ZStream.iterate(s)(_ + 1))),
+            test("paginate")(initialState(s => ZStream.paginate(s)(i => (i, Some(i + 1))))),
+            test("paginateZIO")(initialState(s => ZStream.paginateZIO(s)(i => ZIO.succeed((i, Some(i + 1)))))),
+            test("unfold")(initialState(s => ZStream.unfold(s)(i => Some((i, i + 1))))),
+            test("unfoldZIO")(initialState(s => ZStream.unfoldZIO(s)(i => ZIO.succeed(Some((i, i + 1))))))
           )
+        }: _*),
+        suite("iterate")(
+          test("emits the initial value, then each result of the function")(
+            assertZIO(ZStream.iterate(1)(_ + 1).take(10).runCollect)(
+              equalTo(Chunk.fromIterable(1 to 10))
+            )
+          ),
+          test("computes the next element before emitting the current one") {
+            val calls = new AtomicInteger(0)
+            for {
+              one   <- ZStream.iterate(0) { i => calls.incrementAndGet(); i + 1 }.take(1).runCollect
+              after <- ZIO.succeed(calls.getAndSet(0))
+              three <- ZStream.iterate(0) { i => calls.incrementAndGet(); i + 1 }.take(3).chunks.runCollect
+            } yield assert(one)(equalTo(Chunk(0))) &&
+              assert(after)(equalTo(1)) &&
+              assert(three)(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2)))) &&
+              assert(calls.get)(equalTo(3))
+          },
+          test("dies before emitting an element whose successor throws") {
+            for {
+              seen <- Ref.make(Chunk.empty[Int])
+              exit <- ZStream
+                        .iterate(0)(i => if (i == 1) throw new RuntimeException("boom") else i + 1)
+                        .runForeach(i => seen.update(_ :+ i))
+                        .exit
+              res <- seen.get
+            } yield assert(exit)(dies(hasMessage(equalTo("boom")))) && assert(res)(equalTo(Chunk(0)))
+          }
         ),
         test("paginate") {
           val s = (0, List(1, 2, 3))
@@ -5925,6 +7490,24 @@ object ZStreamSpec extends ZIOBaseSpec {
             }
             .runCollect
             .map(assert(_)(equalTo(Chunk(0, 1, 2, 3))))
+        },
+        test("paginate emits one chunk per element") {
+          assertZIO(ZStream.paginate(0)(s => (s, if (s < 2) Some(s + 1) else None)).chunks.runCollect)(
+            equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2)))
+          )
+        },
+        test("paginateZIO emits one chunk per element") {
+          assertZIO(
+            ZStream.paginateZIO(0)(s => ZIO.succeed((s, if (s < 2) Some(s + 1) else None))).chunks.runCollect
+          )(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2))))
+        },
+        test("paginateZIO emits the elements before a failure, then fails") {
+          assertZIO(
+            ZStream
+              .paginateZIO(0)(s => if (s == 2) ZIO.fail("boom") else ZIO.succeed((s, Some(s + 1))))
+              .either
+              .runCollect
+          )(equalTo(Chunk(Right(0), Right(1), Left("boom"))))
         },
         test("paginateZIO") {
           val s = (0, List(1, 2, 3))
@@ -6028,6 +7611,118 @@ object ZStreamSpec extends ZIOBaseSpec {
                    }
               result <- ref.get
             } yield assert(result)(equalTo(1))
+          },
+          test("fails when the effect fails with Some") {
+            val fa: IO[Option[String], Int] = ZIO.fail(Some("boom"))
+            assertZIO(ZStream.repeatZIOOption(fa).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("stops evaluating the effect once it fails with Some") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail(Some("boom")) else ZIO.succeed(n))
+              res <- ZStream.repeatZIOOption(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIOOption { evaluated.incrementAndGet(); ZIO.succeed(1) }.take(3)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          }
+        ),
+        suite("repeatZIO")(
+          test("evaluates the effect on each pull") {
+            for {
+              ref <- Ref.make(0)
+              res <- ZStream.repeatZIO(ref.updateAndGet(_ + 1)).take(3).runCollect
+              n   <- ref.get
+            } yield assert(res)(equalTo(Chunk(1, 2, 3))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIO { evaluated.incrementAndGet(); ZIO.succeed(1) }.take(3)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          },
+          test("fails with the first error of the effect and stops evaluating it") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail("boom") else ZIO.succeed(n))
+              res <- ZStream.repeatZIO(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("does not catch defects") {
+            val ex = new RuntimeException("boom")
+            assertZIO(ZStream.repeatZIO(ZIO.die(ex)).runCollect.exit)(dies(equalTo(ex)))
+          }
+        ),
+        suite("repeatZIOChunk")(
+          test("emits each chunk of the effect, including empty ones") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).map(n => if (n % 2 == 0) Chunk.empty else Chunk(n, n))
+              res <- ZStream.repeatZIOChunk(fa).chunks.take(4).runCollect
+            } yield assert(res)(equalTo(Chunk(Chunk(1, 1), Chunk.empty, Chunk(3, 3), Chunk.empty)))
+          },
+          test("fails with the first error of the effect") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail("boom") else ZIO.succeed(Chunk(n)))
+              res <- ZStream.repeatZIOChunk(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream    = ZStream.repeatZIOChunk { evaluated.incrementAndGet(); ZIO.succeed(Chunk(1, 2)) }.take(5)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          }
+        ),
+        suite("repeatZIOChunkOption")(
+          test("emits chunks until the effect fails with None") {
+            for {
+              ref <- Ref.make(0)
+              fa   = ref.updateAndGet(_ + 1).flatMap(n => if (n >= 3) ZIO.fail(None) else ZIO.succeed(Chunk(n, n)))
+              res <- ZStream.repeatZIOChunkOption(fa).runCollect
+              n   <- ref.get
+            } yield assert(res)(equalTo(Chunk(1, 1, 2, 2))) && assert(n)(equalTo(3))
+          },
+          test("fails when the effect fails with Some") {
+            val fa: IO[Option[String], Chunk[Int]] = ZIO.fail(Some("boom"))
+            assertZIO(ZStream.repeatZIOChunkOption(fa).runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("stops evaluating the effect once it fails with Some") {
+            for {
+              ref <- Ref.make(0)
+              fa = ref
+                     .updateAndGet(_ + 1)
+                     .flatMap(n => if (n >= 3) ZIO.fail(Some("boom")) else ZIO.succeed(Chunk(n)))
+              res <- ZStream.repeatZIOChunkOption(fa).runCollect.exit
+              n   <- ref.get
+            } yield assert(res)(fails(equalTo("boom"))) && assert(n)(equalTo(3))
+          },
+          test("evaluates the by-name argument once per run") {
+            val evaluated = new AtomicInteger(0)
+            val stream =
+              ZStream.repeatZIOChunkOption { evaluated.incrementAndGet(); ZIO.succeed(Chunk(1, 2)) }.take(5)
+            for {
+              first  <- stream.runDrain *> ZIO.succeed(evaluated.get)
+              second <- stream.runDrain *> ZIO.succeed(evaluated.get)
+            } yield assert(first)(equalTo(1)) && assert(second)(equalTo(2))
+          },
+          test("does not catch defects") {
+            val ex                                 = new RuntimeException("boom")
+            val fa: IO[Option[String], Chunk[Int]] = ZIO.die(ex)
+            assertZIO(ZStream.repeatZIOChunkOption(fa).runCollect.exit)(dies(equalTo(ex)))
           }
         ),
         suite("repeatZIOWithSchedule")(
@@ -6093,6 +7788,23 @@ object ZStreamSpec extends ZIOBaseSpec {
               .runCollect
           )(equalTo(Chunk.fromIterable(0 to 9)))
         },
+        test("unfold emits one chunk per element") {
+          assertZIO(ZStream.unfold(0)(i => if (i < 3) Some((i, i + 1)) else None).chunks.runCollect)(
+            equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2)))
+          )
+        },
+        test("unfold is lazy and can be run more than once") {
+          val calls  = new AtomicInteger(0)
+          val stream = ZStream.unfold(0) { i => calls.incrementAndGet(); if (i < 3) Some((i, i + 1)) else None }
+          for {
+            before <- ZIO.succeed(calls.get)
+            first  <- stream.runCollect
+            second <- stream.runCollect
+          } yield assert(before)(equalTo(0)) &&
+            assert(first)(equalTo(Chunk(0, 1, 2))) &&
+            assert(second)(equalTo(first)) &&
+            assert(calls.get)(equalTo(8))
+        },
         test("unfoldChunk") {
           assertZIO(
             ZStream
@@ -6122,6 +7834,19 @@ object ZStreamSpec extends ZIOBaseSpec {
               }
               .runCollect
           )(equalTo(Chunk.fromIterable(0 to 9)))
+        },
+        test("unfoldZIO emits one chunk per element") {
+          assertZIO(
+            ZStream.unfoldZIO(0)(i => ZIO.succeed(if (i < 3) Some((i, i + 1)) else None)).chunks.runCollect
+          )(equalTo(Chunk(Chunk(0), Chunk(1), Chunk(2))))
+        },
+        test("unfoldZIO emits the elements before a failure, then fails") {
+          assertZIO(
+            ZStream
+              .unfoldZIO(0)(i => if (i == 2) ZIO.fail("boom") else ZIO.succeed(Some((i, i + 1))))
+              .either
+              .runCollect
+          )(equalTo(Chunk(Right(0), Right(1), Left("boom"))))
         },
         test("unwrapScoped") {
           def stream(promise: Promise[Nothing, Unit]) =
@@ -6183,4 +7908,21 @@ object ZStreamSpec extends ZIOBaseSpec {
   val cat2: Cat   = Cat("cat2")
 
   case class Resource(idx: Int)
+
+  // Returns 1 to `elements`, then throws `exception` from `hasNext`.
+  def iteratorFailingInHasNext(elements: Int, exception: Throwable): Iterator[Int] =
+    new Iterator[Int] {
+      private var returned = 0
+
+      def hasNext: Boolean = if (returned < elements) true else throw exception
+
+      def next(): Int = {
+        returned += 1
+        returned
+      }
+    }
+
+  // Sends an interruption to the fiber that runs this effect.
+  val interruptSelf: UIO[Unit] =
+    ZIO.withFiberRuntime[Any, Nothing, Unit]((fiber, _) => fiber.interruptAsFork(FiberId.None))
 }

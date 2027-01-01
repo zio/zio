@@ -21,23 +21,26 @@ import org.junit.platform.engine.{TestDescriptor, TestTag, UniqueId}
 import zio.test.{TestAnnotation, TestAnnotationMap}
 
 import java.util
+import java.util.logging.Logger
 import scala.jdk.CollectionConverters._
 
 /**
- * Describes a JUnit 5 test descriptor for a single ZIO tests.
+ * The JUnit Platform descriptor of one ZIO test, whose display name is the test
+ * label. Its tags are the `TestAnnotation.tagged` tags of the test that are
+ * valid JUnit tag names, for example without spaces. Its source is the file and
+ * line where the test is defined (from `TestAnnotation.trace`), or the spec
+ * class when that location is missing.
  *
- * @constructor
- *   Creates a new ZIOTestDescriptor instance.
  * @param parent
- *   The parent descriptor of this test descriptor.
+ *   the parent descriptor
  * @param uniqueId
- *   A unique identifier for this test descriptor.
+ *   the unique id of this descriptor
  * @param label
- *   The display name or label for this test descriptor.
+ *   the test label, used as the display name
  * @param testClass
- *   The test class associated with this descriptor.
+ *   the spec class
  * @param annotations
- *   A map of annotations applied to this test descriptor.
+ *   the annotations of the test
  */
 class ZIOTestDescriptor(
   parent: TestDescriptor,
@@ -47,12 +50,33 @@ class ZIOTestDescriptor(
   annotations: TestAnnotationMap
 ) extends AbstractTestDescriptor(uniqueId, label, ZIOTestSource(testClass, annotations)) {
   setParent(parent)
+
+  /** Returns `TEST`. */
   override def getType: TestDescriptor.Type = TestDescriptor.Type.TEST
 
-  override def getTags: util.Set[TestTag] =
-    annotations.get(TestAnnotation.tagged).map(TestTag.create).asJava
+  /**
+   * Returns the `TestAnnotation.tagged` tags of the test as JUnit tags. Leaves
+   * out a tag that isn't a valid JUnit tag name, for example one that contains
+   * a space, and logs a warning for it.
+   */
+  override def getTags: util.Set[TestTag] = tags
+
+  private lazy val tags: util.Set[TestTag] = {
+    val (valid, invalid) = annotations.get(TestAnnotation.tagged).partition(TestTag.isValid)
+    invalid.foreach { tag =>
+      ZIOTestDescriptor.logger.warning(
+        s"JUnit doesn't allow the tag '$tag' of the test '$label', so the test can't be selected by it."
+      )
+    }
+    valid.map(TestTag.create).asJava
+  }
 }
 
+/** Constants of [[ZIOTestDescriptor]]. */
 object ZIOTestDescriptor {
+
+  /** The unique id segment type of test descriptors: `test`. */
   val segmentType = "test"
+
+  private val logger = Logger.getLogger(classOf[ZIOTestDescriptor].getName)
 }

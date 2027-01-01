@@ -7,6 +7,7 @@ import zio.metrics._
 import zio.test._
 
 import java.time.temporal.ChronoUnit
+import scala.runtime.ScalaRunTime
 
 object MetricSpec extends ZIOBaseSpec {
 
@@ -523,6 +524,56 @@ object MetricSpec extends ZIOBaseSpec {
         histogram <- timer.value
       } yield assertTrue(histogram.sum > 0d)
     },
+    suite("MetricKey")(
+      test("equal keys have equal and stable hash codes") {
+        val boundaries = Histogram.Boundaries.exponential(0.001, 2.0, 20)
+        val key1       = MetricKey.histogram("histogram", boundaries)
+        val key2       = MetricKey.histogram("histogram", Histogram.Boundaries.exponential(0.001, 2.0, 20))
+        val summary1   = MetricKeyType.Summary(1.minute, 10, 0.01, Chunk(0.5, 0.99))
+        val summary2   = MetricKeyType.Summary(1.minute, 10, 0.01, Chunk(0.5, 0.99))
+        assertTrue(
+          key1 == key2,
+          key1.hashCode == key2.hashCode,
+          key1.hashCode == key1.hashCode,
+          key1.hashCode == ScalaRunTime._hashCode((key1.name, key1.keyType, key1.tags, key1.description)),
+          boundaries.hashCode == Histogram.Boundaries.exponential(0.001, 2.0, 20).hashCode,
+          boundaries.hashCode != Histogram.Boundaries.exponential(0.001, 2.0, 10).hashCode,
+          summary1.hashCode == summary2.hashCode,
+          summary1.hashCode != summary1.copy(maxSize = 11).hashCode
+        )
+      },
+      test("tagged and copied keys hash from their own fields") {
+        val key    = MetricKey.counter("counter", "description")
+        val hashed = key.hashCode
+        val tagged = key.tagged("x", "a")
+        val copied = key.copy(name = "other")
+        def expected(key: MetricKey[Any]): Int =
+          ScalaRunTime._hashCode((key.name, key.keyType, key.tags, key.description))
+        assertTrue(
+          tagged.hashCode == expected(tagged),
+          tagged.hashCode == MetricKey.counter("counter", "description").tagged("x", "a").hashCode,
+          tagged.hashCode != hashed,
+          copied.hashCode == expected(copied),
+          copied.hashCode != hashed,
+          key.hashCode == hashed
+        )
+      },
+      test("a key with a description includes it in its hash code") {
+        val keys = List(
+          MetricKey.counter("key", "description"),
+          MetricKey.frequency("key", "description"),
+          MetricKey.gauge("key", "description"),
+          MetricKey.histogram("key", "description", Histogram.Boundaries.linear(0, 1, 3)),
+          MetricKey.summary("key", "description", 1.minute, 10, 0.01, Chunk(0.5))
+        )
+        assertTrue(
+          keys.forall(key =>
+            key.hashCode == ScalaRunTime._hashCode((key.name, key.keyType, key.tags, Some("description")))
+          ),
+          MetricKey.counter("key", "description").hashCode != MetricKey.counter("key").hashCode
+        )
+      }
+    ),
     test("metrics with description") {
       val name = "counterName"
 
@@ -552,6 +603,23 @@ object MetricSpec extends ZIOBaseSpec {
         pair2.metricKey.toString == "MetricKey(counterName,Counter,Set(),Some(description1))",
         pair3.metricState == MetricState.Counter(1.0),
         pair3.metricKey.description.contains("description2")
+      )
+    },
+    test("equal histogram and summary states have the same hash code") {
+      def histogram(count: Long) =
+        MetricState.Histogram(Chunk((1.0, 1L), (2.0, count)), count, min = 0.5, max = 1.5, sum = 2.0)
+      def summary(sum: Double) =
+        MetricState.Summary(0.1, Chunk((0.5, Some(1.0)), (0.9, None)), count = 2L, min = 0.5, max = 1.5, sum)
+
+      assertTrue(
+        histogram(2L) == histogram(2L),
+        histogram(2L).hashCode == histogram(2L).hashCode,
+        histogram(2L).hashCode != histogram(3L).hashCode,
+        summary(2.0) == summary(2.0),
+        summary(2.0).hashCode == summary(2.0).hashCode,
+        summary(0.0) == summary(-0.0),
+        summary(0.0).hashCode == summary(-0.0).hashCode,
+        summary(2.0).hashCode != summary(3.0).hashCode
       )
     },
     test("trackDurationWith propagates regional tags") {

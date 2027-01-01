@@ -82,6 +82,22 @@ object ConfigSpec extends ZIOBaseSpec {
           assertTrue(Secret("secret").hashCode == Secret("secret").hashCode) &&
           assertTrue(Secret("secret1").hashCode != Secret("secret2").hashCode)
         } +
+        test("equals compares the lengths and every character") {
+          assertTrue(
+            Secret("secret") == Secret("secret"),
+            Secret("") == Secret(""),
+            Secret("secret") != Secret("secreT"),
+            Secret("secret") != Secret("Xecret"),
+            Secret("secret") != Secret("seXret"),
+            Secret("ab") != Secret("ba"),
+            Secret("secret") != Secret("secrets"),
+            Secret("secrets") != Secret("secret"),
+            Secret("aaaa") != Secret("aaa"),
+            Secret("aaa") != Secret("aaaa"),
+            Secret("a") != Secret(""),
+            Secret("") != Secret("a")
+          )
+        } +
         test("wipe") {
           val secret = Secret("secret")
 
@@ -100,10 +116,11 @@ object ConfigSpec extends ZIOBaseSpec {
             )
           },
           test("leak length inverted") {
-            val secret          = zio.Config.Secret("some-secret" * 1000)
-            val differentLength = zio.Config.Secret("some-secre" * 1000)
-            val sameLength      = zio.Config.Secret("some-secrez" * 1000)
-            assertZIO(boxTest(ZIO.attempt(sameLength equals secret), ZIO.attempt(differentLength equals secret)))(
+            // `equals` does one step per character of its receiver: half the length leaves a gap that noise can't hide
+            val secret     = zio.Config.Secret("some-secret" * 1000)
+            val halfLength = zio.Config.Secret("some-secret" * 500)
+            val sameLength = zio.Config.Secret("some-secrez" * 1000)
+            assertZIO(boxTest(ZIO.attempt(sameLength equals secret), ZIO.attempt(halfLength equals secret)))(
               equalTo(false)
             )
           },
@@ -196,11 +213,59 @@ object ConfigSpec extends ZIOBaseSpec {
         for {
           duration <- configProvider.load(config)
         } yield assertTrue(duration == 1.hour)
+      },
+      test("fails with invalid data when the duration is too long") {
+        val config = Config.duration("duration")
+        def load(text: String) =
+          ConfigProvider.fromMap(Map("duration" -> text)).load(config).either
+        for {
+          tooLong  <- load("300000 days")
+          negative <- load("-300000 days")
+        } yield assertTrue(
+          tooLong == Left(
+            Config.Error.InvalidData(Chunk("duration"), "Expected a duration value, but found 300000 days")
+          ),
+          negative == Left(
+            Config.Error.InvalidData(Chunk("duration"), "Expected a duration value, but found -300000 days")
+          )
+        )
       }
     )
 
   def spec =
     suite("ConfigSpec")(
+      suite("int and long")(
+        test("read the smallest and the largest number") {
+          def load[A](text: String, config: Config[A]) =
+            ConfigProvider.fromMap(Map("n" -> text)).load(config.nested("n"))
+          for {
+            minInt  <- load(Int.MinValue.toString, Config.int)
+            maxInt  <- load(Int.MaxValue.toString, Config.int)
+            minLong <- load(Long.MinValue.toString, Config.long)
+            maxLong <- load(Long.MaxValue.toString, Config.long)
+          } yield assertTrue(
+            minInt == Int.MinValue,
+            maxInt == Int.MaxValue,
+            minLong == Long.MinValue,
+            maxLong == Long.MaxValue
+          )
+        },
+        test("fail with invalid data when the number does not fit") {
+          def load[A](text: String, config: Config[A]) =
+            ConfigProvider.fromMap(Map("n" -> text)).load(config.nested("n")).either
+          def invalid(message: String) =
+            Left(Config.Error.InvalidData(Chunk("n"), message))
+          for {
+            int      <- load("4294967376", Config.int)
+            negative <- load("-2147483649", Config.int)
+            long     <- load("9223372036854775808", Config.long)
+          } yield assertTrue(
+            int == invalid("Expected an Int value, but found 4294967376"),
+            negative == invalid("Expected an Int value, but found -2147483649"),
+            long == invalid("Expected a Long value, but found 9223372036854775808")
+          )
+        }
+      ),
       secretSuite,
       withDefaultSuite,
       optionalSuite,

@@ -1,24 +1,31 @@
 const ecosystemSidebar = require("./ecosystem-sidebar");
+const perProjectSidebars = require("./per-project-sidebars");
 
 module.exports = {
   overview_sidebar:
     [
       "overview/getting-started",
+      "overview/coding-agents",
       "overview/summary",
+      "overview/concepts",
       "overview/creating-effects",
       "overview/basic-operations",
       "overview/handling-errors",
       "overview/handling-resources",
       "overview/basic-concurrency",
       "overview/running-effects",
+      "overview/services-and-layers",
+      "overview/writing-tests",
       "overview/performance",
+      "overview/modules",
       "overview/platforms"
     ],
   "reference-sidebar": [
     "reference/index",
     {
       type: "category",
-      label: "Core",
+      label: "Core Data Types",
+      link: { type: "doc", id: "reference/core/index" },
       collapsed: false,
       items: [
         "reference/core/zio/zio",
@@ -36,8 +43,10 @@ module.exports = {
         },
         "reference/core/zioapp",
         "reference/core/runtime",
+        "reference/core/unsafe",
         "reference/core/exit",
-        "reference/core/cause"
+        "reference/core/cause",
+        "reference/core/duration"
       ]
     },
     "reference/control-flow/index",
@@ -67,6 +76,7 @@ module.exports = {
           {
             type: "category",
             label: "Recovering From Errors",
+            link: { type: "doc", id: "reference/error-management/recovering/index" },
             items:
               [
                 "reference/error-management/recovering/catching",
@@ -81,6 +91,7 @@ module.exports = {
           {
             type: "category",
             label: "Error Channel Operations",
+            link: { type: "doc", id: "reference/error-management/operations/index" },
             items:
               [
                 "reference/error-management/operations/map-operations",
@@ -101,6 +112,7 @@ module.exports = {
           {
             type: "category",
             label: "Best Practices",
+            link: { type: "doc", id: "reference/error-management/best-practices/index" },
             items:
               [
                 "reference/error-management/best-practices/algebraic-data-types",
@@ -112,7 +124,104 @@ module.exports = {
           "reference/error-management/examples"
         ]
     },
-    "reference/interruption/index",
+    {
+      type: "category",
+      label: "Concurrency",
+      link: { type: "doc", id: "reference/concurrency/index" },
+      items: [
+        {
+          type: "category",
+          label: "Fibers",
+          link: { type: "doc", id: "reference/fiber/index" },
+          items: [
+            "reference/fiber/forking",
+            "reference/fiber/joining",
+            {
+              type: "category",
+              label: "Interruption",
+              link: { type: "doc", id: "reference/fiber/interruption/index" },
+              items: [
+                "reference/fiber/interruption/interruptible-regions",
+                "reference/fiber/interruption/triggering-interruption",
+                "reference/fiber/interruption/interruption-and-finalizers",
+                "reference/fiber/interruption/blocking-operations",
+                "reference/fiber/interruption/common-pitfalls"
+              ]
+            },
+            {
+              type: "category",
+              label: "Fiber-local State",
+              link: { type: "doc", id: "reference/fiber/fiber-local-state/index" },
+              items: [
+                "reference/fiber/fiber-local-state/fiberref",
+                "reference/fiber/fiber-local-state/zstate",
+                "reference/fiber/fiber-local-state/threadlocal-bridge",
+              ]
+            },
+            "reference/fiber/fibers-and-threads",
+            {
+              type: "category",
+              label: "Observing Fibers",
+              link: { type: "doc", id: "reference/fiber/observing" },
+              items: [
+                "reference/fiber/supervisor",
+              ]
+            },
+          ]
+        },
+        {
+          type: "category",
+          label: "Synchronization",
+          link: { type: "doc", id: "reference/sync/index" },
+          items: [
+            "reference/sync/reentrantlock",
+            "reference/sync/countdownlatch",
+            "reference/sync/cyclicbarrier",
+            "reference/sync/concurrentmap",
+            "reference/sync/concurrentset",
+            "reference/sync/mvar",
+          ]
+        },
+        {
+          type: "category",
+          label: "Primitives",
+          link: { type: "doc", id: "reference/concurrency/primitives/index" },
+          items: [
+            {
+              type: "category",
+              label: "Mutable Reference",
+              items: [
+                "reference/concurrency/primitives/ref",
+                "reference/concurrency/primitives/refsynchronized",
+              ]
+            },
+            "reference/concurrency/primitives/promise",
+            "reference/concurrency/primitives/queue",
+            "reference/concurrency/primitives/hub",
+            "reference/concurrency/primitives/semaphore"
+          ]
+        },
+        {
+          type: "category",
+          label: "STM",
+          link: { type: "doc", id: "reference/stm/index" },
+          items: [
+            "reference/stm/stm",
+            "reference/stm/tarray",
+            "reference/stm/trandom",
+            "reference/stm/tset",
+            "reference/stm/tmap",
+            "reference/stm/tref",
+            "reference/stm/tpriorityqueue",
+            "reference/stm/tpromise",
+            "reference/stm/tqueue",
+            "reference/stm/treentrantlock",
+            "reference/stm/tsemaphore",
+            "reference/stm/thub",
+          ]
+        },
+      ]
+    },
     {
       type: "category",
       label: "Built-in Services",
@@ -127,6 +236,7 @@ module.exports = {
     {
       type: "category",
       label: "Application Architecture",
+      link: { type: "doc", id: "reference/architecture/index" },
       items: [
         "reference/architecture/programming-paradigms-in-zio",
         "reference/architecture/non-functional-requirements",
@@ -203,14 +313,16 @@ module.exports = {
     },
     {
       type: "category",
-      label: "Scheduling",
+      label: "Schedule",
       link: { type: "doc", id: "reference/schedule/index" },
       items: [
-        "reference/schedule/repetition",
-        "reference/schedule/retrying",
-        "reference/schedule/built-in-schedules",
-        "reference/schedule/combinators",
-        "reference/schedule/examples",
+        "reference/schedule/creating-schedules",
+        "reference/schedule/combining-schedules",
+        "reference/schedule/transforming-schedules",
+        "reference/schedule/timing-and-delays",
+        "reference/schedule/inspecting-and-controlling",
+        "reference/schedule/nested-types",
+        "reference/schedule/repeating-and-retrying",
       ]
     },
     {
@@ -222,86 +334,7 @@ module.exports = {
         [
           "reference/state-management/recursion",
           "reference/state-management/global-shared-state",
-          {
-            type: "category",
-            label: "Fiber-local State",
-            link: { type: "doc", id: "reference/state-management/fiber-local-state" },
-            collapsed: true,
-            items:
-              [
-                "reference/state-management/fiberref",
-                "reference/state-management/zstate",
-                "reference/state-management/threadlocal-bridge",
-              ]
-          }
         ]
-    },
-    {
-      type: "category",
-      label: "Concurrency",
-      link: { type: "doc", id: "reference/concurrency/index" },
-      items: [
-        {
-          type: "category",
-          label: "ZIO Fibers",
-          link: { type: "doc", id: "reference/fiber/index" },
-          items: [
-            "reference/fiber/fiber",
-            "reference/fiber/fiberid",
-            "reference/fiber/fiberstatus"
-          ]
-        },
-        {
-          type: "category",
-          label: "Synchronization",
-          link: { type: "doc", id: "reference/sync/index" },
-          items: [
-            "reference/sync/reentrantlock",
-            "reference/sync/countdownlatch",
-            "reference/sync/cyclicbarrier",
-            "reference/sync/concurrentmap",
-            "reference/sync/concurrentset",
-          ]
-        },
-        {
-          type: "category",
-          label: "Concurrency Primitives",
-          link: { type: "doc", id: "reference/concurrency/index" },
-          items: [
-            {
-              type: "category",
-              label: "Mutable Reference",
-              items: [
-                "reference/concurrency/ref",
-                "reference/concurrency/refsynchronized",
-              ]
-            },
-            "reference/concurrency/promise",
-            "reference/concurrency/queue",
-            "reference/concurrency/hub",
-            "reference/concurrency/semaphore"
-          ]
-        },
-        {
-          type: "category",
-          label: "STM",
-          link: { type: "doc", id: "reference/stm/index" },
-          items: [
-            "reference/stm/stm",
-            "reference/stm/tarray",
-            "reference/stm/trandom",
-            "reference/stm/tset",
-            "reference/stm/tmap",
-            "reference/stm/tref",
-            "reference/stm/tpriorityqueue",
-            "reference/stm/tpromise",
-            "reference/stm/tqueue",
-            "reference/stm/treentrantlock",
-            "reference/stm/tsemaphore",
-            "reference/stm/thub",
-          ]
-        },
-      ]
     },
     {
       type: "category",
@@ -320,8 +353,8 @@ module.exports = {
       label: "Streaming",
       link: { type: "doc", id: "reference/stream/index" },
       items: [
-        "reference/stream/installation",
         "reference/stream/chunk",
+        "reference/stream/nonemptychunk",
         {
           type: "category",
           label: "ZStream",
@@ -367,6 +400,7 @@ module.exports = {
     {
       type: "category",
       label: "Observability",
+      link: { type: "doc", id: "reference/observability/index" },
       items: [
         {
           type: "category",
@@ -395,7 +429,6 @@ module.exports = {
           ]
         },
         "reference/observability/tracing",
-        "reference/observability/supervisor",
       ]
     },
     {
@@ -424,6 +457,7 @@ module.exports = {
             "reference/test/assertions/built-in-assertions",
           ]
         },
+        "reference/test/zio-test-diff",
         "reference/test/test-hierarchies-and-organization",
         "reference/test/sharing-layers-within-the-same-file",
         "reference/test/sharing-layers-between-multiple-files",
@@ -473,7 +507,9 @@ module.exports = {
             "reference/test/property-testing/getting-started",
             "reference/test/property-testing/how-generators-work",
             "reference/test/property-testing/built-in-generators",
+            "reference/test/property-testing/operators",
             "reference/test/property-testing/shrinking",
+            "reference/test/property-testing/laws",
           ]
         }
       ]
@@ -510,13 +546,34 @@ module.exports = {
         "guides/tutorials/gracefully-shutdown-zio-application",
         "guides/tutorials/getting-started-threadlocal-bridge",
         "guides/tutorials/reloadable-services",
+        "guides/tutorials/build-a-concurrent-job-processor",
+        "guides/tutorials/process-a-large-file-with-zio-streams",
+        "guides/tutorials/build-an-app-with-services-and-layers",
+        "guides/tutorials/test-a-zio-application",
+        "guides/tutorials/handle-errors-in-a-zio-service",
+        "guides/tutorials/coordinate-state-with-stm",
         "guides/compositional-fiberref-updates-with-differ",
+      ]
+    },
+    {
+      type: "category",
+      label: "How-to Guides",
+      items: [
+        "guides/how-to/run-effects-in-parallel-with-a-limit",
+        "guides/how-to/run-a-background-job",
+        "guides/how-to/rate-limit-calls",
+        "guides/how-to/batch-and-debounce-stream-events",
+        "guides/how-to/pool-connections-with-zpool",
+        "guides/how-to/diagnose-a-slow-application",
+        "guides/how-to/read-a-zio-stack-trace",
       ]
     },
     {
       type: "category",
       label: "Integration Guides",
       items: [
+        { type: "doc", id: "guides/scala-native", label: "Scala Native" },
+        { type: "doc", id: "guides/scala-js", label: "Scala.js" },
         "guides/interop/with-cats-effect",
         "guides/interop/with-future",
         "guides/interop/with-java",
@@ -532,55 +589,19 @@ module.exports = {
         "guides/migrate/from-akka",
         "guides/migrate/from-cats-effect",
         "guides/migrate/from-monix",
+        "guides/migrate/from-future",
       ]
     }
   ],
   "ecosystem-sidebar": [
-    "ecosystem/index",
+    { type: "doc", id: "ecosystem/index", label: "Overview", className: "eco-overview" },
+    ...ecosystemSidebar,
     {
-      type: "category",
-      label: "Official Libraries",
-      collapsed: false,
-      link: { type: "doc", id: "ecosystem/officials/index" },
-      items: ecosystemSidebar
-    },
-    {
-      type: "category",
-      label: "Community Libraries",
-      link: { type: "doc", id: "ecosystem/community/index" },
-      items: [
-        "ecosystem/community/caliban",
-        "ecosystem/community/distage",
-        "ecosystem/community/fhir-indexer",
-        "ecosystem/community/logstage",
-        "ecosystem/community/munit-zio",
-        "ecosystem/community/rezilience",
-        "ecosystem/community/scala-k8s",
-        "ecosystem/community/tamer",
-        "ecosystem/community/tofu-zio2-logging",
-        "ecosystem/community/tranzactio",
-        "ecosystem/community/zio-amqp",
-        "ecosystem/community/zio-apache-parquet",
-        "ecosystem/community/zio-eclipsestore",
-        "ecosystem/community/zio-grpc",
-        "ecosystem/community/zio-k8s",
-        "ecosystem/community/zio-kinesis",
-        "ecosystem/community/zio-nebula",
-        "ecosystem/community/zio-pulsar",
-        "ecosystem/community/zio-slick-interop",
-        "ecosystem/community/zio-temporal",
-        "ecosystem/community/zio-test-akka-http",
-      ],
-    },
-    "ecosystem/compatible",
-    "ecosystem/tools",
-    "ecosystem/templates"
+      type: "link",
+      label: "Add your library",
+      href: "/contributing-to-zio-ecosystem",
+      className: "eco-add-library"
+    }
   ],
-  "resources-sidebar": [
-    "resources/index",
-    "resources/articles",
-    "resources/videos",
-    "resources/sampleprojects",
-    "resources/poweredbyzio"
-  ]
+  ...perProjectSidebars
 }

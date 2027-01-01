@@ -96,6 +96,14 @@ object GunzipSpec extends ZIOBaseSpec {
         assertZIO(
           (headerWithAll.channel >>> Gunzip.makeGunzipper(64)).runCollect.map(_._1.flatten)
         )(equalTo(Chunk.fromArray(shortText)))
+      ),
+      test("parses FNAME and FCOMMENT split over chunks")(
+        check(Gen.fromIterable(List(headerWithComment, headerWithFileName, headerWithAll)), Gen.int(1, 40)) {
+          (stream, n) =>
+            assertZIO(
+              (stream.rechunk(n).channel >>> Gunzip.makeGunzipper(64)).runCollect.map(_._1.flatten)
+            )(equalTo(Chunk.fromArray(shortText)))
+        }
       )
     )
 

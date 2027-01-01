@@ -22,8 +22,31 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
 import scala.collection.immutable.{Queue => ScalaQueue}
 
 /**
- * A `TQueue` is a transactional queue. Offerors can offer values to the queue
- * and takers can take values from the queue.
+ * A `TQueue` is a transactional first-in, first-out queue. Its operations are
+ * STM transactions, so an offer or a take can be combined with changes to other
+ * transactional data structures and commit together. Use it instead of `Queue`
+ * when queue operations are part of a larger transaction.
+ *
+ * A take on an empty queue retries the transaction, so the fiber suspends until
+ * a value arrives. What an offer does on a full queue depends on the
+ * constructor: `bounded` waits for room, `dropping` discards the new value, and
+ * `sliding` discards the oldest value.
+ *
+ * {{{
+ * import zio._
+ *
+ * val program: UIO[(Int, Chunk[Int])] =
+ *   for {
+ *     queue <- TQueue.bounded[Int](4).commit
+ *     _     <- queue.offerAll(List(1, 2, 3)).commit
+ *     first <- queue.take.commit
+ *     rest  <- queue.takeAll.commit
+ *   } yield (first, rest)
+ * // (1,Chunk(2,3))
+ * }}}
+ *
+ * @see
+ *   [[https://zio.dev/reference/stm/tqueue/ TQueue]]
  */
 sealed trait TQueue[A] extends TDequeue.Internal[A] with TEnqueue.Internal[A] {
 
@@ -43,44 +66,43 @@ sealed trait TQueue[A] extends TDequeue.Internal[A] with TEnqueue.Internal[A] {
     size.map(_ == capacity)
 
   /**
-   * Views all elements in the queue without removing them
+   * Views all elements in the queue, oldest first, without removing them.
    */
   def peekAll: ZSTM[Any, Nothing, Chunk[A]] = takeAll.tap(offerAll(_))
 
 }
 
+/**
+ * Constructors for [[TQueue]]: `bounded`, `dropping`, `sliding` and
+ * `unbounded`.
+ */
 object TQueue {
 
   /**
-   * Creates a bounded queue with the back pressure strategy. The queue will
-   * retain values until they have been taken, applying back pressure to
-   * offerors if the queue is at capacity.
-   *
-   * For best performance use capacities that are powers of two.
+   * Creates a bounded queue with the back pressure strategy. The queue keeps
+   * values until they are taken. When it is full, `offer` retries, so the
+   * offering fiber suspends until a take makes room.
    */
   def bounded[A](requestedCapacity: => Int): USTM[TQueue[A]] =
     makeQueue(requestedCapacity, Strategy.BackPressure)
 
   /**
-   * Creates a bounded queue with the dropping strategy. The queue will drop new
-   * values if the queue is at capacity.
-   *
-   * For best performance use capacities that are powers of two.
+   * Creates a bounded queue with the dropping strategy. When the queue is full,
+   * `offer` discards the new value and succeeds with `false`.
    */
   def dropping[A](requestedCapacity: => Int): USTM[TQueue[A]] =
     makeQueue(requestedCapacity, Strategy.Dropping)
 
   /**
-   * Creates a bounded queue with the sliding strategy. The queue will add new
-   * values and drop old values if the queue is at capacity.
-   *
-   * For best performance use capacities that are powers of two.
+   * Creates a bounded queue with the sliding strategy. When the queue is full,
+   * `offer` drops the oldest value, adds the new one and succeeds with `true`.
    */
   def sliding[A](requestedCapacity: => Int): USTM[TQueue[A]] =
     makeQueue(requestedCapacity, Strategy.Sliding)
 
   /**
-   * Creates an unbounded queue.
+   * Creates an unbounded queue: its capacity is `Int.MaxValue`, so `offer` does
+   * not wait for room.
    */
   def unbounded[A]: USTM[TQueue[A]] =
     makeQueue(Int.MaxValue, Strategy.Dropping)
@@ -121,13 +143,8 @@ object TQueue {
               case Strategy.BackPressure => throw ZSTM.RetryException
               case Strategy.Dropping     => false
               case Strategy.Sliding =>
-                queue.dequeueOption match {
-                  case Some((_, queue)) =>
-                    ref.unsafeSet(journal, queue.enqueue(a))
-                    true
-                  case None =>
-                    true
-                }
+                if (queue.nonEmpty) ref.unsafeSet(journal, queue.tail.enqueue(a))
+                true
             }
         }
       def offerAll(as: Iterable[A]): ZSTM[Any, Nothing, Boolean] =
@@ -145,7 +162,7 @@ object TQueue {
                 ref.unsafeSet(journal, queue ++ forQueue)
                 false
               case Strategy.Sliding =>
-                val forQueue = as.take(capacity)
+                val forQueue = as.takeRight(capacity)
                 val toDrop   = queue.size + forQueue.size - capacity
                 ref.unsafeSet(journal, queue.drop(toDrop) ++ forQueue)
                 true
@@ -161,11 +178,8 @@ object TQueue {
         ZSTM.Effect { (journal, fiberId, _) =>
           val queue = ref.unsafeGet(journal)
           if (queue eq null) throw ZSTM.InterruptException(fiberId)
-          else
-            queue.headOption match {
-              case Some(a) => a
-              case None    => throw ZSTM.RetryException
-            }
+          else if (queue.isEmpty) throw ZSTM.RetryException
+          else queue.head
         }
       val peekOption: USTM[Option[A]] =
         ZSTM.Effect { (journal, fiberId, _) =>
@@ -187,12 +201,12 @@ object TQueue {
         ZSTM.Effect { (journal, fiberId, _) =>
           val queue = ref.unsafeGet(journal)
           if (queue eq null) throw ZSTM.InterruptException(fiberId)
+          else if (queue.isEmpty) throw ZSTM.RetryException
           else
-            queue.dequeueOption match {
-              case Some((a, queue)) =>
+            queue.dequeue match {
+              case (a, queue) =>
                 ref.unsafeSet(journal, queue)
                 a
-              case None => throw ZSTM.RetryException
             }
         }
       val takeAll: ZSTM[Any, Nothing, zio.Chunk[A]] =

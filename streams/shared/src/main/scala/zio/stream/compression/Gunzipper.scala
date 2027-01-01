@@ -113,10 +113,16 @@ private[compression] class Gunzipper private (bufferSize: Int) {
 
   private class SkipCommentsStep(checkCrc16: Boolean, crc32: CRC32, commentsToSkip: Int) extends State {
     override def feed(chunkBytes: Array[Byte]): (State, Chunk[Byte]) = {
-      val idx               = chunkBytes.indexOf(0)
-      val (upTo0, leftover) = if (idx == -1) (chunkBytes, Array.emptyByteArray) else chunkBytes.splitAt(idx + 1)
-      crc32.update(upTo0)
-      nextStep(Array.emptyByteArray, checkCrc16, crc32, false, commentsToSkip - 1).feed(leftover)
+      val idx = chunkBytes.indexOf(0)
+      if (idx == -1) {
+        // The field goes on in the next chunk.
+        crc32.update(chunkBytes)
+        (this, Chunk.empty)
+      } else {
+        val (upTo0, leftover) = chunkBytes.splitAt(idx + 1)
+        crc32.update(upTo0)
+        nextStep(Array.emptyByteArray, checkCrc16, crc32, false, commentsToSkip - 1).feed(leftover)
+      }
     }
   }
 

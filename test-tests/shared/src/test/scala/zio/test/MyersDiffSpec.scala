@@ -57,6 +57,14 @@ object MyersDiffSpec extends ZIOBaseSpec {
           )
       )
     },
+    test("diffing lines keeps empty lines at the end") {
+      import zio.test.internal.myers.Action._
+      assertTrue(
+        MyersDiff.diff("a\n", "a") == DiffResult(Chunk(Keep("a"), Delete(""))),
+        MyersDiff.diff("a", "a\n\n") == DiffResult(Chunk(Keep("a"), Insert(""), Insert(""))),
+        MyersDiff.diff("a\n", "a\n") == DiffResult(Chunk(Keep("a"), Keep("")))
+      )
+    },
     test("diffing works for all random strings both ways") {
       check(Gen.string, Gen.string) { (original, modified) =>
         assert(MyersDiff.diffChars(original, modified).applyChanges(original))(equalTo(modified)) &&
