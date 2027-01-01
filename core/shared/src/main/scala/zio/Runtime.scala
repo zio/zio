@@ -224,6 +224,10 @@ trait Runtime[+R] { self =>
 
       val exit = fiber.start[R](zio)
 
+      // The calling code may now block this thread. So another thread has to run the task that this one would run next,
+      // such as a fiber that `zio` interrupted and whose finalizer yielded.
+      internal.Blocking.signalMayBlock()
+
       if (exit ne null) Right(exit)
       else {
         FiberScope.global.add(null, runtimeFlags, fiber)

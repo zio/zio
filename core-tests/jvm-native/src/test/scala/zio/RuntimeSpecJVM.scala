@@ -3,8 +3,8 @@ package zio
 import zio.test._
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
-import java.util.concurrent.atomic.AtomicReference
-import scala.concurrent.Await
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import scala.concurrent.{Await, ExecutionContext}
 import scala.concurrent.duration.SECONDS
 
 object RuntimeSpecJVM extends ZIOBaseSpec {
@@ -79,6 +79,123 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
                        }
         } yield assertTrue(completed)
       },
+      test(
+        "Runtime.unsafe.runOrFork interrupts a fiber whose finalizer uses timeout when the calling code blocks its thread"
+      ) {
+        val done = new CountDownLatch(1)
+        for {
+          fiber <- ZIO.never.onInterrupt(ZIO.unit.timeout(1.hour)).fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          effect = fiber.interrupt *> ZIO.succeed(done.countDown())
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(30, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
+      } @@ TestAspect.withLiveClock,
+      test(
+        "Runtime.unsafe.runOrFork interrupts a fiber whose finalizer yields when the calling code blocks its thread"
+      ) {
+        val done = new CountDownLatch(1)
+        for {
+          fiber <- ZIO.never.onInterrupt(ZIO.yieldNow).fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          effect = fiber.interrupt *> ZIO.succeed(done.countDown())
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(30, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
+      } @@ TestAspect.withLiveClock,
+      test(
+        "Runtime.unsafe.runOrFork interrupts a fiber of another scheduler when the calling code blocks its thread"
+      ) {
+        val done     = new CountDownLatch(1)
+        val executor = Unsafe.unsafe(implicit unsafe => Executor.makeDefault(autoBlocking = false))
+        for {
+          fiber <- ZIO.never.onInterrupt(ZIO.yieldNow).onExecutor(executor).fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          effect = fiber.interrupt *> ZIO.succeed(done.countDown())
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(30, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
+      } @@ TestAspect.withLiveClock,
+      test("Runtime.unsafe.runOrFork returns the result of an interruption when no finalizer yields") {
+        for {
+          fiber  <- ZIO.never.fork
+          _      <- fiber.status.repeatUntil(_.isSuspended)
+          result <- ZIO.succeed(Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(fiber.interrupt)))
+        } yield assertTrue(result.isRight)
+      } @@ TestAspect.withLiveClock,
+      test("Runtime.unsafe.runOrFork lets another thread run the next task of this thread, only once") {
+        val runs = new AtomicInteger(0)
+        val ran  = new CountDownLatch(1)
+        val task = new Runnable {
+          def run(): Unit = {
+            runs.incrementAndGet()
+            ran.countDown()
+          }
+        }
+        for {
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe { implicit unsafe =>
+                           Runtime.defaultExecutor.submitAndYield(task)
+                           Runtime.default.unsafe.runOrFork(ZIO.unit)
+                         }
+                         ran.await(30, TimeUnit.SECONDS)
+                       }
+          _ <- ZIO.sleep(100.millis)
+        } yield assertTrue(completed, runs.get == 1)
+      } @@ TestAspect.withLiveClock,
+      test(
+        "Fiber#interrupt runs a finalizer to its end when the interrupting fiber is interrupted and blocks its thread"
+      ) {
+        val done = new CountDownLatch(1)
+        for {
+          interrupter <- Promise.make[Nothing, Fiber[Nothing, Any]]
+          completed   <- Promise.make[Nothing, Boolean]
+          finalizer =
+            interrupter.await.flatMap(_.interruptFork) *> ZIO.unit.timeout(1.hour) *> ZIO.succeed(done.countDown())
+          fiber        <- ZIO.never.onInterrupt(finalizer).fork
+          _            <- fiber.status.repeatUntil(_.isSuspended)
+          block         = ZIO.succeed(done.await(30, TimeUnit.SECONDS)).flatMap(completed.succeed(_))
+          interrupting <- (interrupter.await *> fiber.interrupt).onInterrupt(block).fork
+          _            <- interrupter.succeed(interrupting)
+          result       <- completed.await
+        } yield assertTrue(result)
+      } @@ TestAspect.withLiveClock,
+      test(
+        "Fiber#interrupt resumes the caller of a timeout whose effect runs on an executor that uses the calling thread"
+      ) {
+        val done = new CountDownLatch(1)
+        val sameThread = Executor.fromExecutionContext(new ExecutionContext {
+          def execute(task: Runnable): Unit             = task.run()
+          def reportFailure(throwable: Throwable): Unit = throw throwable
+        })
+        for {
+          fiber     <- ZIO.never.onExecutor(sameThread).timeout(1.hour).onExit(_ => ZIO.succeed(done.countDown())).fork
+          children  <- fiber.children.repeatUntil(_.nonEmpty)
+          child      = children.head
+          _         <- child.status.repeatUntil(_.isSuspended)
+          _         <- fiber.status.repeatUntil(_.isSuspended)
+          _         <- child.interrupt
+          completed <- ZIO.succeed(done.await(30, TimeUnit.SECONDS))
+        } yield assertTrue(completed)
+      } @@ TestAspect.withLiveClock,
+      test("Fiber#interrupt resumes the caller of a timeout when the interrupting fiber then blocks its thread") {
+        val done = new CountDownLatch(1)
+        for {
+          fiber     <- ZIO.never.timeout(1.hour).onExit(_ => ZIO.succeed(done.countDown())).fork
+          children  <- fiber.children.repeatUntil(_.nonEmpty)
+          child      = children.head
+          _         <- child.status.repeatUntil(_.isSuspended)
+          _         <- fiber.status.repeatUntil(_.isSuspended)
+          _         <- child.interrupt
+          completed <- ZIO.succeed(done.await(30, TimeUnit.SECONDS))
+        } yield assertTrue(completed)
+      } @@ TestAspect.withLiveClock,
       test("Runtime.unsafe.run passes host thread's interruption to fork and waits for fork interruption to finish") {
         val rtm                     = Runtime.default.unsafe
         implicit val unsafe: Unsafe = Unsafe.unsafe

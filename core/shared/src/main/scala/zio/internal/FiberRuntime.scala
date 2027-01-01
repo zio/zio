@@ -143,6 +143,11 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
           val executor = getCurrentExecutor()
           if (executor.isCurrentThreadInExecutor) drainQueueOnCurrentThread(0)
           else drainQueueLaterOnExecutor(false)
+
+          // The calling fiber may now block this thread: it goes on here when this fiber has ended, or when it is itself
+          // interrupted. So another thread has to run the task that this one would run next, such as the rest of a
+          // finalizer of this fiber, or the caller of `timeout` that waited for the end of this fiber.
+          Blocking.signalMayBlock()
         }
 
         awaitUnsafe(trace)

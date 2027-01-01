@@ -410,6 +410,17 @@ private final class ZScheduler(autoBlocking: Boolean) extends Executor { parent 
         }
       }
 
+      // Only this worker sets `nextRunnable`, so it doesn't need the lock to see that there is none. The supervisor can
+      // also take it, in `markAsBlocking`, hence the second check: it must not run twice.
+      final def releaseNextRunnable(): Unit =
+        if (nextRunnable ne null) synchronized {
+          if (nextRunnable ne null) {
+            globalQueue.offer(nextRunnable)
+            nextRunnable = null
+            maybeUnparkWorker(state.get)
+          }
+        }
+
       // NOTE: Synchronized block in case the supervisor attempts to mark the worker as blocking at the same time
       // as an external call
       final def markAsBlocking(): Unit = synchronized {
@@ -463,6 +474,11 @@ private final class ZScheduler(autoBlocking: Boolean) extends Executor { parent 
 
 private object ZScheduler {
   private val poolSize = java.lang.Runtime.getRuntime.availableProcessors
+
+  def releaseNextRunnableOfCurrentWorker(): Unit = {
+    val worker = workerOrNull()
+    if (worker ne null) worker.releaseNextRunnable()
+  }
 
   def markCurrentWorkerAsBlocking(): Unit = {
     val worker = workerOrNull()
@@ -580,6 +596,8 @@ private object ZScheduler {
       0L
 
     def markAsBlocking(): Unit
+
+    def releaseNextRunnable(): Unit
 
     final def setName(i: Int): Unit =
       setName(s"ZScheduler-Worker-$i")
