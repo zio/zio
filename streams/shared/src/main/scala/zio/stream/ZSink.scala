@@ -1235,6 +1235,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       // Folds one chunk, and returns the reader for the next chunk. It is itself the continuation of each effect, so
       // that no function is allocated per element. An `Exit.Success` is consumed by the `while` loop, without
       // recursing, so a long run of them cannot overflow the stack.
+      // `it` is a `cheapChunkIterator`, because the `chunkIterator` of some chunks gives other elements than the chunk:
+      // `0` for a `null` in a chunk of primitives.
       final class FoldChunk(it: Chunk.ChunkIterator[In]) extends (S => ZIO[R, Err, Reader]) {
         // Where the next call starts: only written before an effect, the loop itself uses a local variable
         private[this] var idx = 0

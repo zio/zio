@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 /**
  * `transduce` with sinks that stop inside a chunk, over a single chunk of
  * 10,000 integers cut into groups of 10. Each group runs the sink again on what
- * is left of the chunk.
+ * is left of the chunk. `foreachWhile` reads the whole chunk in one pass.
  */
 @State(JScope.Thread)
 @BenchmarkMode(Array(Mode.Throughput))
@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 @Fork(3)
 class SinkLeftoversBenchmark {
 
-  @Param(Array("array", "concatenated", "updated"))
+  @Param(Array("array", "slice", "concatenated", "updated"))
   var kind: String = _
 
   private var stream: UStream[Int] = _
@@ -30,6 +30,7 @@ class SinkLeftoversBenchmark {
     val chunk =
       kind match {
         case "array"        => array
+        case "slice"        => Chunk.fromArray(Array.range(-1, 10000)).drop(1)
         case "concatenated" => Chunk.fromIterator(array.grouped(7)).foldLeft(Chunk.empty[Int])(_ ++ _)
         case "updated"      => array.updated(5000, 5000)
       }
@@ -43,6 +44,10 @@ class SinkLeftoversBenchmark {
   @Benchmark
   def collectAllUntilZIO(): Long =
     unsafeRun(stream.transduce(ZSink.collectAllUntilZIO((i: Int) => ZIO.succeed(i % 10 == 9))).runCount)
+
+  @Benchmark
+  def foreachWhile(): Unit =
+    unsafeRun(stream.runForeachWhile(i => Exit.succeed(i >= 0)))
 
   @Benchmark
   def foldUntilZIO(): Long =

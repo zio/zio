@@ -70,14 +70,15 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   def chunkIterator: Chunk.ChunkIterator[A]
 
   /**
-   * A `ChunkIterator` that is cheap to create for every chunk. An array chunk
-   * is its own iterator, and the other chunks are read by index, while their
-   * `chunkIterator` can copy the chunk or go through all its parts. Use it in
-   * code that can stop inside a chunk, and then starts again with the rest.
+   * A `ChunkIterator` that is cheap to create for every chunk. It is this chunk
+   * when it is its own iterator, like an array chunk, and the `chunkIterator`
+   * of a part of an array chunk. Any other chunk is read by index, because its
+   * `chunkIterator` can copy it or go through all its parts.
    */
   private[zio] final def cheapChunkIterator: Chunk.ChunkIterator[A] =
     self match {
       case iterator: Chunk.ChunkIterator[A @unchecked] => iterator
+      case Chunk.Slice(_: Chunk.Arr[_], _, _)          => self.chunkIterator
       case _                                           => new Chunk.ChunkIterator.ByIndex(self)
     }
 

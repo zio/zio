@@ -56,6 +56,22 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk: Chunk[Int] = Chunk(1, 2, 3)
         assertTrue(chunk.cheapChunkIterator eq chunk.chunkIterator)
       },
+      test("is the chunkIterator for a part of an array chunk") {
+        val chunk: Chunk[Int] = Chunk(1, 2, 3, 4).drop(1).take(2)
+        val iterator          = chunk.cheapChunkIterator
+        assertTrue(
+          iterator.getClass == chunk.chunkIterator.getClass,
+          iterator.length == 2,
+          iterator.nextAt(0) == 2,
+          iterator.nextAt(1) == 3,
+          !iterator.hasNextAt(2)
+        )
+      },
+      test("gives null for a null in a chunk of primitives") {
+        val chunk: Chunk[Any] = Chunk(1, 2, 3)
+        val iterator          = chunk.updated(1, null).cheapChunkIterator
+        assertTrue(iterator.nextAt(0) == 1, iterator.nextAt(1) == null, iterator.nextAt(2) == 3)
+      },
       test("has no element for an empty chunk") {
         val chunk: Chunk[Int] = Chunk.empty
         assertTrue(!chunk.cheapChunkIterator.hasNextAt(0))
