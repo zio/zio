@@ -3017,28 +3017,20 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         test("combine ends before its sources in an uninterruptible region") {
+          val stream = ZStream.repeat(1).combine[Any, Nothing, Unit, Int, Int](ZStream.repeat(2))(()) {
+            (_, left, right) => left.zipWith(right)((a, b) => (a + b, ())).exit
+          }
           for {
-            fiber <-
-              ZStream
-                .repeat(1)
-                .combine(ZStream.repeat(2))(())((_, left, right) => left.zipWith(right)((a, b) => (a + b, ())).exit)
-                .take(1)
-                .runCollect
-                .uninterruptible
-                .forkDaemon
+            fiber  <- stream.take(1).runCollect.uninterruptible.forkDaemon
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk(3)))
         } @@ TestAspect.withLiveClock,
         test("combineChunks ends before its sources in an uninterruptible region") {
+          val stream = ZStream.repeat(1).combineChunks[Any, Nothing, Unit, Int, Int](ZStream.repeat(2))(()) {
+            (_, left, right) => left.zipWith(right)((a, b) => (a ++ b, ())).exit
+          }
           for {
-            fiber <- ZStream(1).forever
-                       .combineChunks(ZStream(2).forever)(())((_, left, right) =>
-                         left.zipWith(right)((a, b) => (a ++ b, ())).exit
-                       )
-                       .take(2)
-                       .runCollect
-                       .uninterruptible
-                       .forkDaemon
+            fiber  <- stream.take(2).runCollect.uninterruptible.forkDaemon
             result <- fiber.join.timeout(30.seconds)
           } yield assertTrue(result == Some(Chunk(1, 2)))
         } @@ TestAspect.withLiveClock,
