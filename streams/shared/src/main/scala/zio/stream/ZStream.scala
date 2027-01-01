@@ -585,10 +585,10 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     new ZStream(bufferSignal[R, E, A](queue, self.rechunk(1).channel))
   }
 
-  // Forks the producer of a queue in the current scope. When this scope closes, it shuts the queue down before it waits
-  // for the end of the producer: in an uninterruptible region, only this ends a producer that waits for room in the
-  // queue, or that has an endless source. Finalizers run in reverse order, so the producer gets its own child scope:
-  // otherwise, the ones it adds to the current scope after it has started would run before the shutdown.
+  // Forks the producer of a queue in the current scope. In an uninterruptible region, interrupting the fiber of the
+  // producer isn't enough to end it, so two things come before the scope waits for this fiber:
+  // - shutting the queue down, which ends a producer that waits for room in the queue, or that has an endless source;
+  // - closing the scope of the producer, which ends its interruptible waits.
   private def forkProducer[R1](queue: Queue[_])(
     producer: ZIO[R1 with Scope, Nothing, Any]
   )(implicit trace: Trace): ZIO[R1 with Scope, Nothing, Unit] =
@@ -596,7 +596,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       for {
         producerScope <- scope.fork
         _             <- producerScope.extend[R1](producer).forkIn(scope)
-        _             <- scope.addFinalizer(queue.shutdown)
+        _             <- scope.addFinalizerExit(exit => queue.shutdown *> producerScope.close(exit))
       } yield ()
     }
 
