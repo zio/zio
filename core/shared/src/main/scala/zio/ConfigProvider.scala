@@ -526,8 +526,29 @@ object ConfigProvider {
       /**
        * Parses `text` with `primitive`. When `split` is `true`, it first splits
        * `text` with `splitPathString` and parses each trimmed part. Errors get
-       * `path` in front of their path; `name` is not used.
+       * `path` in front of their path.
        */
+      def parsePrimitive[A](
+        text: String,
+        path: Chunk[String],
+        primitive: Config.Primitive[A],
+        escapedDelim: String,
+        split: Boolean
+      ): IO[Config.Error, Chunk[A]] =
+        if (!split)
+          ZIO
+            .fromEither(primitive.parse(text))
+            .map(Chunk(_))
+            .mapError(_.prefixed(path))
+        else
+          ZIO
+            .foreach(splitPathString(text, escapedDelim))(s => ZIO.fromEither(primitive.parse(s.trim)))
+            .mapError(_.prefixed(path))
+
+      /**
+       * The same as the `parsePrimitive` without `name`, which is not used.
+       */
+      @deprecated("Use the parsePrimitive without the unused name parameter", "2.2.1")
       def parsePrimitive[A](
         text: String,
         path: Chunk[String],
@@ -535,26 +556,14 @@ object ConfigProvider {
         primitive: Config.Primitive[A],
         escapedDelim: String,
         split: Boolean
-      ): IO[Config.Error, Chunk[A]] = {
-        val name = path.lastOption.getOrElse("<unnamed>")
-
-        if (!split)
-          ZIO
-            .fromEither(primitive.parse(text))
-            .map(Chunk(_))
-            .mapError(_.prefixed(path))
-        else {
-
-          ZIO
-            .foreach(splitPathString(text, escapedDelim))(s => ZIO.fromEither(primitive.parse(s.trim)))
-            .mapError(_.prefixed(path))
-        }
-      }
+      ): IO[Config.Error, Chunk[A]] =
+        parsePrimitive(text, path, primitive, escapedDelim, split)
 
       /**
-       * The same as the six-argument `parsePrimitive` with `split` set to
-       * `true`.
+       * The same as the `parsePrimitive` without `name`, which is not used,
+       * with `split` set to `true`.
        */
+      @deprecated("Use the parsePrimitive without the unused name parameter", "2.2.1")
       def parsePrimitive[A](
         text: String,
         path: Chunk[String],
@@ -562,7 +571,7 @@ object ConfigProvider {
         primitive: Config.Primitive[A],
         escapedDelim: String
       ): IO[Config.Error, Chunk[A]] =
-        parsePrimitive(text, path, name, primitive, escapedDelim, true)
+        parsePrimitive(text, path, primitive, escapedDelim, split = true)
     }
   }
 
@@ -605,7 +614,7 @@ object ConfigProvider {
         for {
           _       <- Console.printLine(s"Please enter ${description} for property ${name}:").mapError(sourceError)
           line    <- Console.readLine.mapError(sourceError)
-          results <- Flat.util.parsePrimitive(line, path, name, primitive, escapedSeqDelim, split)
+          results <- Flat.util.parsePrimitive(line, path, primitive, escapedSeqDelim, split)
         } yield results
       }
 
@@ -786,7 +795,7 @@ object ConfigProvider {
                       .fromOption(valueOpt)
                       .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in arguments"))
           results <-
-            ZIO.foreach(values)(value => Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split))
+            ZIO.foreach(values)(value => Flat.util.parsePrimitive(value, path, primitive, escapedSeqDelim, split))
         } yield results.flatten
       }
 
@@ -846,7 +855,7 @@ object ConfigProvider {
             ZIO
               .fromOption(valueOpt)
               .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in the environment"))
-          results <- Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split)
+          results <- Flat.util.parsePrimitive(value, path, primitive, escapedSeqDelim, split)
         } yield results
       }
 
@@ -1070,7 +1079,7 @@ object ConfigProvider {
           value <- ZIO
                      .fromOption(valueOpt)
                      .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in properties"))
-          results <- Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split)
+          results <- Flat.util.parsePrimitive(value, path, primitive, escapedSeqDelim, split)
         } yield results
       }
 
@@ -1121,7 +1130,7 @@ object ConfigProvider {
           value <- ZIO
                      .fromOption(valueOpt)
                      .mapError(_ => Config.Error.MissingData(path, s"Expected ${pathString} to be set in properties"))
-          results <- Flat.util.parsePrimitive(value, path, name, primitive, escapedSeqDelim, split)
+          results <- Flat.util.parsePrimitive(value, path, primitive, escapedSeqDelim, split)
         } yield results
       }
 
