@@ -585,11 +585,20 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     new ZStream(bufferSignal[R, E, A](queue, self.rechunk(1).channel))
   }
 
-  // To call after the producer is forked in the scope: the finalizers run in reverse order, so the queue is shut down
-  // before the scope waits for the end of the producer. In an uninterruptible region, only this ends a producer that
-  // waits for room in the queue, or that has an endless source.
-  private def shutdownBeforeProducer(queue: Queue[_])(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
-    ZIO.addFinalizer(queue.shutdown).unit
+  // Forks the producer of a queue in the current scope. When this scope closes, it shuts the queue down before it waits
+  // for the end of the producer: in an uninterruptible region, only this ends a producer that waits for room in the
+  // queue, or that has an endless source. Finalizers run in reverse order, so the producer gets its own child scope:
+  // otherwise, the ones it adds to the current scope after it has started would run before the shutdown.
+  private def forkProducer[R1](queue: Queue[_])(
+    producer: ZIO[R1 with Scope, Nothing, Any]
+  )(implicit trace: Trace): ZIO[R1 with Scope, Nothing, Unit] =
+    ZIO.scopeWith { scope =>
+      for {
+        producerScope <- scope.fork
+        _             <- producerScope.extend[R1](producer).forkIn(scope)
+        _             <- scope.addFinalizer(queue.shutdown)
+      } yield ()
+    }
 
   private def bufferSignal[R1 <: R, E1 >: E, A1 >: A](
     scoped: => ZIO[Scope, Nothing, Queue[(Take[E1, A1], Promise[Nothing, Unit])]],
@@ -650,8 +659,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         start <- Promise.make[Nothing, Unit]
         _     <- start.succeedUnit
         ref   <- Ref.make(start)
-        _     <- (channel >>> producer(queue, ref)).runScoped.forkScoped
-        _     <- shutdownBeforeProducer(queue)
+        _     <- forkProducer[R1](queue)((channel >>> producer(queue, ref)).runScoped)
       } yield consumer(queue)
     }
   }
@@ -4269,8 +4277,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.bounded[Take[E, A]](capacity))(_.shutdown)
-      _     <- self.runIntoQueueScoped(queue).forkScoped
-      _     <- shutdownBeforeProducer(queue)
+      _     <- forkProducer[R](queue)(self.runIntoQueueScoped(queue))
     } yield queue
 
   /**
@@ -4283,8 +4290,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.dropping[Take[E, A]](capacity))(_.shutdown)
-      _     <- self.runIntoQueueScoped(queue).forkScoped
-      _     <- shutdownBeforeProducer(queue)
+      _     <- forkProducer[R](queue)(self.runIntoQueueScoped(queue))
     } yield queue
 
   /**
@@ -4296,8 +4302,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Exit[Option[E], A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.bounded[Exit[Option[E], A]](capacity))(_.shutdown)
-      _     <- self.runIntoQueueElementsScoped(queue).forkScoped
-      _     <- shutdownBeforeProducer(queue)
+      _     <- forkProducer[R](queue)(self.runIntoQueueElementsScoped(queue))
     } yield queue
 
   /**
@@ -4310,8 +4315,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.sliding[Take[E, A]](capacity))(_.shutdown)
-      _     <- self.runIntoQueueScoped(queue).forkScoped
-      _     <- shutdownBeforeProducer(queue)
+      _     <- forkProducer[R](queue)(self.runIntoQueueScoped(queue))
     } yield queue
 
   /**
@@ -4321,8 +4325,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def toQueueUnbounded(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.unbounded[Take[E, A]])(_.shutdown)
-      _     <- self.runIntoQueueScoped(queue).forkScoped
-      _     <- shutdownBeforeProducer(queue)
+      _     <- forkProducer[R](queue)(self.runIntoQueueScoped(queue))
     } yield queue
 
   /**
