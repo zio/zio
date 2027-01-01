@@ -239,9 +239,10 @@ object SemaphoreSpec extends ZIOBaseSpec {
       },
       test("asking for more permits than the semaphore was made with doesn't block the other fibers") {
         for {
-          sem    <- Semaphore.make(2L)
-          _      <- sem.withPermits(3L)(ZIO.unit).fork
-          result <- sem.withPermit(ZIO.succeed(1))
+          sem        <- Semaphore.make(2L)
+          impossible <- sem.withPermits(3L)(ZIO.unit).fork
+          _          <- impossible.status.repeatUntil(status => status.isDone || status.isSuspended)
+          result     <- sem.withPermit(ZIO.succeed(1))
         } yield assertTrue(result == 1)
       },
       test("tryWithPermits returns None when asked for more permits than the semaphore was made with") {
@@ -275,8 +276,8 @@ object SemaphoreSpec extends ZIOBaseSpec {
           plain  <- sem.withPermits(-1L)(ZIO.unit).exit
           scoped <- ZIO.scoped(sem.withPermitsScoped(-1L)).exit
           after  <- sem.available
-        } yield assert(plain)(dies(isSubtype[IllegalArgumentException](anything))) &&
-          assert(scoped)(dies(isSubtype[IllegalArgumentException](anything))) &&
+        } yield assert(plain)(dies(hasMessage(equalTo("Unexpected negative `-1` permits requested.")))) &&
+          assert(scoped)(dies(hasMessage(equalTo("Unexpected negative `-1` permits requested.")))) &&
           assertTrue(after == 3L)
       },
       test("withPermitsScoped waits, can be interrupted, and releases when the scope closes") {

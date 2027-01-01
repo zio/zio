@@ -181,17 +181,14 @@ object Semaphore {
     private[this] var head: Waiter = null
     private[this] var tail: Waiter = null
 
-    // Negative when the semaphore was made with a negative number of permits: then no permit is ever free, and
-    // `available` returns that number.
-    private[this] val shortage: Long = math.min(permits, 0L)
-
     // Written under the lock, read without it by `awaiting`.
     @volatile private[this] var waiters: Long = 0L
 
     def available(implicit trace: Trace): UIO[Long] =
       ZIO.succeed {
         val state = get()
-        if (state < 0L) 0L else state + shortage
+        // A semaphore made with a negative number of permits never has a free one, and returns that number
+        if (state < 0L) 0L else state + math.min(permits, 0L)
       }
 
     override def awaiting(implicit trace: Trace): UIO[Long] =
