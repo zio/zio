@@ -5245,13 +5245,13 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
 
       ZStream.repeatZIOChunkOption {
         ZIO.suspend { // is0.available can throw an IOException, so we need to use `suspend`
-          if (is0.available() >= chunkSize0) {
-            // Non-blocking read since a whole chunk is available
+          if (is0.available() > chunkSize0) {
+            // This read should not wait for input, since more than a whole chunk is available
             Exit.succeed(is0.read(bufArray))
           } else {
-            // The read asks for more bytes than are available, so it can block.
-            // Some streams, such as `InflaterInputStream`, also return 1 from
-            // `available` when a read of that one byte would block.
+            // The read can block. Some streams, such as `InflaterInputStream`,
+            // return 1 from `available` when a read of that one byte would block,
+            // so exactly one chunk is not enough either.
             ZIO.attemptBlockingInterrupt(is0.read(bufArray))
           }
         }

@@ -282,8 +282,8 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
         } @@ nonFlaky
       ),
       suite("fromInputStream")(
-        test("reads on a blocking thread unless a whole chunk is available") {
-          // Returns `available` bytes, then ends. Records the threads that read.
+        test("reads on a blocking thread unless more than a whole chunk is available") {
+          // Returns at most `available` bytes, then ends. Records the threads that read.
           class Recording(override val available: Int) extends java.io.InputStream {
             @volatile var threads: List[String] = Nil
             private var done                    = false
@@ -293,19 +293,22 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
               if (done) -1
               else {
                 done = true
-                available
+                math.min(available, bytes.length)
               }
             }
           }
           val partial = new Recording(1)
-          val full    = new Recording(8)
+          val single  = new Recording(1)
+          val full    = new Recording(9)
           for {
             one   <- ZStream.fromInputStream(partial, 8).runCount
+            _     <- ZStream.fromInputStream(single, 1).runDrain
             eight <- ZStream.fromInputStream(full, 8).runCount
           } yield assertTrue(
             one == 1L,
             eight == 8L,
             partial.threads.forall(_.startsWith("zio-default-blocking")),
+            single.threads.forall(_.startsWith("zio-default-blocking")),
             !full.threads.exists(_.startsWith("zio-default-blocking"))
           )
         },
