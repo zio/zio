@@ -589,7 +589,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   // before the scope waits for the end of the producer. In an uninterruptible region, only this ends a producer that
   // waits for room in the queue, or that has an endless source.
   private def shutdownBeforeProducer(queue: Queue[_])(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
-    ZIO.addFinalizer(queue.shutdown)
+    ZIO.addFinalizer(queue.shutdown).unit
 
   private def bufferSignal[R1 <: R, E1 >: E, A1 >: A](
     scoped: => ZIO[Scope, Nothing, Queue[(Take[E1, A1], Promise[Nothing, Unit])]],
