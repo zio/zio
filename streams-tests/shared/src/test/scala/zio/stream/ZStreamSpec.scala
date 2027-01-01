@@ -3672,6 +3672,15 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("mapZIOPar")(
+          test("dies when the function throws while another element never ends") {
+            val boom = new RuntimeException("boom")
+            for {
+              exit <- ZStream(1, 2)
+                        .mapZIOPar(2)(n => if (n == 1) ZIO.never else throw boom)
+                        .runCollect
+                        .exit
+            } yield assertTrue(exit.causeOption.exists(_.defects == List(boom)))
+          } @@ TestAspect.timeout(10.seconds),
           test("foreachParN equivalence") {
             checkN(10)(Gen.small(Gen.listOfN(_)(Gen.byte)), Gen.function(Gen.successes(Gen.byte))) { (data, f) =>
               val s = ZStream.fromIterable(data)
@@ -3923,6 +3932,15 @@ object ZStreamSpec extends ZIOBaseSpec {
                         .exit
             } yield assertTrue(exit.causeOption.exists(_.defects == List(boom)))
           },
+          test("dies when the function throws while another element never ends") {
+            val boom = new RuntimeException("boom")
+            for {
+              exit <- ZStream(1, 2)
+                        .mapZIOParUnordered(2)(n => if (n == 1) ZIO.never else throw boom)
+                        .runCollect
+                        .exit
+            } yield assertTrue(exit.causeOption.exists(_.defects == List(boom)))
+          } @@ TestAspect.timeout(10.seconds),
           test("dies when the function throws, with a parallelism of 1") {
             val boom = new RuntimeException("boom")
             for {
