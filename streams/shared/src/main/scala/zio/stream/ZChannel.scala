@@ -741,13 +741,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
         val failureRef  = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
-        val setFinalizer: UIO[Unit] =
-          ZIO.uninterruptible {
-            scope.addFinalizer(outgoing.shutdown)
-          }
-
         for {
-          _          <- setFinalizer
           pull       <- (queueReader >>> self).toPullInAlt(scope)
           childScope <- scope.fork
           processElems = pull.flatMap { outElem =>
@@ -784,7 +778,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                            })
                            .ignore
 
-          _ <- (processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)).forkIn(scope)
+          producer = processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)
+          // The finalizers run in reverse order. When the scope closes, the queue must be shut down before the producer is
+          // interrupted: the last message of the producer could otherwise wait forever for space in the queue.
+          _ <- ZIO.uninterruptibleMask { restore =>
+                 restore(producer).forkIn(scope) *> scope.addFinalizer(outgoing.shutdown)
+               }
         } yield {
           lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
             ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
