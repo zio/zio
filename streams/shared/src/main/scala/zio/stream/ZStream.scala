@@ -591,32 +591,33 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZChannel[R1, Any, Any, Any, E1, Chunk[A1], Unit] = {
     def producer(
       queue: Queue[(Take[E1, A1], Promise[Nothing, Unit])],
-      ref: Ref[Promise[Nothing, Unit]]
+      ref: Ref[Promise[Nothing, Unit]],
+      region: InterruptStatus
     ): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] = {
       // What the producer does with the queue is `interruptible`, because the consumer no longer reads the queue once the
       // stream has ended. The producer runs on its own fiber, so the end of the stream can interrupt it there, also in an
       // uninterruptible region.
       def terminate(take: Take[E1, A1]): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] =
         ZChannel.fromZIO {
-          (for {
+          ZStream.interruptibleFrom(region)(for {
             latch <- ref.get
             _     <- latch.await
             p     <- Promise.make[Nothing, Unit]
             _     <- queue.offer((take, p))
             _     <- ref.set(p)
             _     <- p.await
-          } yield ()).interruptible
+          } yield ())
         }
 
       ZChannel.readWithCause[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any](
         in =>
           ZChannel.fromZIO {
-            (for {
+            ZStream.interruptibleFrom(region)(for {
               p     <- Promise.make[Nothing, Unit]
               added <- queue.offer((Take.chunk(in), p))
               _     <- ref.set(p).when(added)
-            } yield ()).interruptible
-          } *> producer(queue, ref),
+            } yield ())
+          } *> producer(queue, ref, region),
         err => terminate(Take.failCause(err)),
         _ => terminate(Take.end)
       )
@@ -640,11 +641,12 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
     ZChannel.unwrapScoped[R1] {
       for {
-        queue <- scoped
-        start <- Promise.make[Nothing, Unit]
-        _     <- start.succeedUnit
-        ref   <- Ref.make(start)
-        _     <- (channel >>> producer(queue, ref)).runScoped.forkScoped
+        queue  <- scoped
+        start  <- Promise.make[Nothing, Unit]
+        _      <- start.succeedUnit
+        ref    <- Ref.make(start)
+        region <- ZIO.checkInterruptible(Exit.succeed(_))
+        _      <- (channel >>> producer(queue, ref, region)).runScoped.forkScoped
       } yield consumer(queue)
     }
   }
@@ -3469,6 +3471,11 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Unit] =
     runWithOfferScoped(queue.offer)
 
+  private def forkIntoQueueScoped(queue: Enqueue[Take[E, A]])(implicit trace: Trace): ZIO[R with Scope, Nothing, Any] =
+    ZIO.checkInterruptible { region =>
+      runWithOfferScoped(take => ZStream.interruptibleFrom(region)(queue.offer(take))).forkScoped
+    }
+
   // The `toQueue` methods run this on a fiber of their own, with an `interruptible` offer: nobody may read the queue
   // while its scope closes, and only the offer can then end this fiber in an uninterruptible region.
   private def runWithOfferScoped(
@@ -4276,7 +4283,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.bounded[Take[E, A]](capacity))(_.shutdown)
-      _     <- self.runWithOfferScoped(queue.offer(_).interruptible).forkScoped
+      _     <- self.forkIntoQueueScoped(queue)
     } yield queue
 
   /**
@@ -4289,7 +4296,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.dropping[Take[E, A]](capacity))(_.shutdown)
-      _     <- self.runWithOfferScoped(queue.offer(_).interruptible).forkScoped
+      _     <- self.forkIntoQueueScoped(queue)
     } yield queue
 
   /**
@@ -4301,7 +4308,14 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Exit[Option[E], A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.bounded[Exit[Option[E], A]](capacity))(_.shutdown)
-      _     <- self.runElementsWithOfferScoped(queue.offer(_).interruptible, queue.offerAll(_).interruptible).forkScoped
+      _ <- ZIO.checkInterruptible { region =>
+             self
+               .runElementsWithOfferScoped(
+                 exit => ZStream.interruptibleFrom(region)(queue.offer(exit)),
+                 exits => ZStream.interruptibleFrom(region)(queue.offerAll(exits))
+               )
+               .forkScoped
+           }
     } yield queue
 
   /**
@@ -4314,7 +4328,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   )(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.sliding[Take[E, A]](capacity))(_.shutdown)
-      _     <- self.runWithOfferScoped(queue.offer(_).interruptible).forkScoped
+      _     <- self.forkIntoQueueScoped(queue)
     } yield queue
 
   /**
@@ -4324,7 +4338,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def toQueueUnbounded(implicit trace: Trace): ZIO[R with Scope, Nothing, Dequeue[Take[E, A]]] =
     for {
       queue <- ZIO.acquireRelease(Queue.unbounded[Take[E, A]])(_.shutdown)
-      _     <- self.runWithOfferScoped(queue.offer(_).interruptible).forkScoped
+      _     <- self.forkIntoQueueScoped(queue)
     } yield queue
 
   /**
@@ -4867,6 +4881,13 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
  *   [[https://zio.dev/reference/stream/zstream/creating-zio-streams/ Creating ZIO Streams]]
  */
 object ZStream extends ZStreamPlatformSpecificConstructors {
+
+  // The same as `zio.interruptible`, for an effect that runs in `region` for each element. An interruptible region needs no
+  // change, and skipping it there keeps its cost out of every element.
+  private def interruptibleFrom[R, E, A](region: InterruptStatus)(zio: ZIO[R, E, A])(implicit
+    trace: Trace
+  ): ZIO[R, E, A] =
+    if (region.isInterruptible) zio else zio.interruptible
 
   /**
    * The default chunk size used by the various combinators and constructors of
