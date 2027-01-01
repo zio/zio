@@ -1,6 +1,7 @@
 package zio
 
 import org.openjdk.jmh.annotations.{Scope => JScope, _}
+import org.openjdk.jmh.infra.Blackhole
 import zio.BenchmarkUtil._
 
 import java.util.concurrent.TimeUnit
@@ -94,6 +95,41 @@ class SemaphoreContentionBenchmark {
         }
       }
     )
+}
+
+/**
+ * As `SemaphoreContentionBenchmark.withPermit`, but each call builds its own
+ * effect, as in `foreachPar(ids)(id => sem.withPermit(fetch(id)))`.
+ */
+@State(JScope.Thread)
+@BenchmarkMode(Array(Mode.Throughput))
+@OutputTimeUnit(TimeUnit.SECONDS)
+@Measurement(iterations = 4, timeUnit = TimeUnit.SECONDS, time = 1)
+@Warmup(iterations = 8, timeUnit = TimeUnit.SECONDS, time = 1)
+@Fork(3)
+class SemaphorePerCallBenchmark {
+  @Param(Array("1", "10", "64"))
+  var fibers: Int = _
+
+  @Param(Array("1", "8"))
+  var permits: Long = _
+
+  /**
+   * CPU work done while holding the permit, in tokens of `consumeCPU`. With
+   * none, several fibers mostly compete for the counter of the semaphore.
+   */
+  @Param(Array("0", "50"))
+  var work: Long = _
+
+  @Benchmark
+  def withPermit(): Unit = {
+    val body = if (work == 0L) ZIO.unit else ZIO.succeed(Blackhole.consumeCPU(work))
+    unsafeRun(Semaphore.make(permits).flatMap(sem => ZIO.foreachParDiscard(1 to fibers)(_ => loop(sem, body, 1000))))
+  }
+
+  private def loop(sem: Semaphore, body: UIO[Unit], n: Int): UIO[Unit] =
+    if (n <= 1) sem.withPermit(body)
+    else sem.withPermit(body) *> loop(sem, body, n - 1)
 }
 
 /**
