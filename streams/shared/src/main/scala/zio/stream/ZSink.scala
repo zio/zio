@@ -1235,7 +1235,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       // Folds one chunk, and returns the reader for the next chunk. It is itself the continuation of each effect, so
       // that no function is allocated per element. An `Exit.Success` is consumed by the `while` loop, without
       // recursing, so a long run of them cannot overflow the stack.
-      final class FoldChunk(it: Chunk.ChunkIterator[In]) extends (S => ZIO[R, Err, Reader]) {
+      final class FoldChunk(chunk: Chunk[In]) extends (S => ZIO[R, Err, Reader]) {
         // Where the next call starts: only written before an effect, the loop itself uses a local variable
         private[this] var idx = 0
 
@@ -1244,8 +1244,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
           var i                         = idx
           var next: ZIO[R, Err, Reader] = null
           while (next eq null) {
-            if (it.hasNextAt(i)) {
-              val effect = f(s, it.nextAt(i))
+            if (i < chunk.length) {
+              val effect = f(s, chunk(i))
               i += 1
               effect match {
                 case Exit.Success(s1) => s = s1
@@ -1261,7 +1261,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
 
       def reader(s: S): Reader =
         ZChannel.readWithCause(
-          (in: Chunk[In]) => ZChannel.unwrap(new FoldChunk(in.chunkIterator)(s)),
+          (in: Chunk[In]) => ZChannel.unwrap(new FoldChunk(in)(s)),
           (err: Cause[ZNothing]) => ZChannel.refailCause(err),
           (_: Any) => ZChannel.succeedNow(s)
         )

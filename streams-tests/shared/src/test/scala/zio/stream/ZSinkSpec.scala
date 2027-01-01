@@ -631,6 +631,15 @@ object ZSinkSpec extends ZIOBaseSpec {
             } yield assert(foldResult.isSuccess)(isTrue) implies assert(foldResult)(succeeds(equalTo(sinkResult)))
           }
         },
+        test("foldLeftZIO gives the function the elements of an updated chunk as they are") {
+          val chunk = Chunk[Any](1, 2, 3).updated(1, null)
+          val sink = ZSink.foldLeftZIO[Any, Nothing, Any, Int](0) { (nulls, element) =>
+            ZIO.succeed(if (element == null) nulls + 1 else nulls)
+          }
+          for {
+            nulls <- ZStream.fromChunk(chunk).run(sink)
+          } yield assertTrue(nulls == 1)
+        },
         test("writes the rest of the chunk as leftover when it stops, even when empty") {
           val sink = ZSink.foldZIO(0)(_ < 3)((s, a: Int) => ZIO.succeed(s + a))
           for {

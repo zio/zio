@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 @Fork(3)
 class SinkLeftoversBenchmark {
 
-  @Param(Array("array", "concatenated"))
+  @Param(Array("array", "concatenated", "updated"))
   var kind: String = _
 
   private var stream: UStream[Int] = _
@@ -30,7 +30,8 @@ class SinkLeftoversBenchmark {
     val chunk =
       kind match {
         case "array"        => array
-        case "concatenated" => Chunk.fromIterator(array.grouped(10)).foldLeft(Chunk.empty[Int])(_ ++ _)
+        case "concatenated" => Chunk.fromIterator(array.grouped(7)).foldLeft(Chunk.empty[Int])(_ ++ _)
+        case "updated"      => array.updated(5000, 5000)
       }
     stream = ZStream.fromChunk(chunk)
   }
@@ -42,4 +43,8 @@ class SinkLeftoversBenchmark {
   @Benchmark
   def collectAllUntilZIO(): Long =
     unsafeRun(stream.transduce(ZSink.collectAllUntilZIO((i: Int) => ZIO.succeed(i % 10 == 9))).runCount)
+
+  @Benchmark
+  def foldUntilZIO(): Long =
+    unsafeRun(stream.transduce(ZSink.foldUntilZIO(0, 10L)((sum: Int, i: Int) => ZIO.succeed(sum + i))).runCount)
 }
