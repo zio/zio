@@ -33,7 +33,7 @@ import scala.concurrent.{BlockContext, CanAwait}
 private final class ZScheduler(autoBlocking: Boolean) extends Executor { parent =>
 
   import Trace.{empty => emptyTrace}
-  import ZScheduler.{poolSize, workerOrNull}
+  import ZScheduler.poolSize
 
   private[this] val globalQueue     = new PartitionedLinkedQueue[Runnable](poolSize * 4)
   private[this] val cache           = new ConcurrentLinkedQueue[ZScheduler.Worker]()
@@ -60,7 +60,7 @@ private final class ZScheduler(autoBlocking: Boolean) extends Executor { parent 
   }
 
   override private[zio] def isCurrentThreadInExecutor: Boolean =
-    Thread.currentThread().isInstanceOf[ZScheduler.Worker]
+    workerOrNull() ne null
 
   def metrics(implicit unsafe: Unsafe): Option[ExecutionMetrics] = {
     val metrics = new ExecutionMetrics {
@@ -278,9 +278,20 @@ private final class ZScheduler(autoBlocking: Boolean) extends Executor { parent 
       }
     }
 
+  /**
+   * If the current thread is a worker of this scheduler then it is returned,
+   * otherwise returns null. A worker of another scheduler doesn't count: a task
+   * put on its local queue would run on that other scheduler.
+   */
+  private[this] def workerOrNull(): ZScheduler.Worker = {
+    val worker = ZScheduler.workerOrNull()
+    if ((worker ne null) && (worker.scheduler eq parent)) worker else null
+  }
+
   private[this] def makeWorker(): ZScheduler.Worker =
     new ZScheduler.Worker {
       self =>
+      override val scheduler: ZScheduler                    = parent
       override val submittedLocations: ZScheduler.Locations = makeLocations()
 
       final override def run(): Unit = {
@@ -474,8 +485,8 @@ private object ZScheduler {
   }
 
   /**
-   * If the current thread is a [[ZScheduler.Worker]] then it is returned,
-   * otherwise returns null
+   * If the current thread is a [[ZScheduler.Worker]] of any scheduler then it
+   * is returned, otherwise returns null
    */
   private def workerOrNull(): ZScheduler.Worker =
     Thread.currentThread() match {
@@ -535,6 +546,11 @@ private object ZScheduler {
    * submitted to the scheduler.
    */
   private sealed abstract class Worker extends Thread with BlockContext {
+
+    /**
+     * The scheduler that this worker belongs to.
+     */
+    val scheduler: ZScheduler
 
     val submittedLocations: Locations
 
