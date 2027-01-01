@@ -12,7 +12,7 @@ import scala.scalanative.sbtplugin.ScalaNativePlugin.autoImport.*
 object BuildHelper {
   val Scala212: String = "2.12.21"
   val Scala213: String = "2.13.18"
-  val Scala3: String   = "3.9.1-RC1"
+  val Scala3: String   = "3.9.0"
 
   val JdkReleaseVersion: String = "17"
 
@@ -74,12 +74,9 @@ object BuildHelper {
       }
       scalaVersion match {
         case ScalaVersion.`3` =>
-          // NOTE: We get some _very_ weird compiler crashes when we try to inline from zio.**.
-          // For now, we leave it disabled and inline just from the scala package.
-          Seq(
-            "-opt",
-            "-opt-inline:scala.**"
-          )
+          // No `-opt-inline`. Scala 3.9.0 can crash or generate wrong code with it. And code inlined from `scala.**` can
+          // refer to internal classes of the standard library, which are different for a user of a newer Scala version.
+          Seq("-opt")
         case _ =>
           val scala213Flags =
             if (scalaVersion == ScalaVersion.`2.13`)
