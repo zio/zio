@@ -2417,15 +2417,16 @@ object ZChannel {
             val latch    = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
 
             // Makes room for the new channel, and returns the canceler of the
-            // channel that has to stop, or null if there is room.
+            // channel that has to stop, or null if there is room. The set can only
+            // be empty at this point for `n` of 0 or less.
             def register(): Promise[Nothing, Unit] =
               cancelers.synchronized {
                 val oldest =
                   if (cancelers.size >= n0 && !cancelers.isEmpty) {
                     val iterator = cancelers.iterator
-                    val canceler = iterator.next()
+                    val first    = iterator.next()
                     iterator.remove()
-                    canceler
+                    first
                   } else null
                 cancelers.add(canceler)
                 oldest
