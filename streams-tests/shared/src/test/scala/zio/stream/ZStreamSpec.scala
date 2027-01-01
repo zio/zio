@@ -584,6 +584,15 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- fiber.join.timeout(30.seconds)
             } yield assertTrue(result == Some(Chunk(1)))
           } @@ TestAspect.withLiveClock,
+          test("waits for the finalizer of its source in an uninterruptible region") {
+            for {
+              finalized <- Ref.make(false)
+              source     = ZStream.repeat(1).ensuring(ZIO.sleep(100.millis) *> finalized.set(true))
+              fiber     <- source.buffer(2).take(1).runDrain.uninterruptible.forkDaemon
+              _         <- fiber.join.timeout(30.seconds)
+              result    <- finalized.get
+            } yield assertTrue(result)
+          } @@ TestAspect.withLiveClock,
           test("maintains elements and ordering")(check(tinyChunkOf(tinyChunkOf(Gen.int))) { chunk =>
             assertZIO(
               ZStream

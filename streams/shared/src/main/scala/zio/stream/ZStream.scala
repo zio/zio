@@ -588,9 +588,8 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   // Forks the producer of a queue in the current scope.
   //
   // In an uninterruptible region, interrupting the fiber of the producer isn't enough to end it. So when the scope
-  // closes, two things come before it waits for this fiber:
-  // - shutting the queue down, which ends a producer that waits for room in the queue, or that has an endless source;
-  // - closing the scope of the producer, which ends its interruptible waits.
+  // closes, it first shuts the queue down: this ends a producer that waits for room in the queue, or that has an endless
+  // source. Then it closes the scope of the producer: this ends its interruptible waits, and waits for its fiber.
   //
   // Elsewhere, the interruption ends the producer, and the queue still gives its elements while the finalizers of the
   // source run.
