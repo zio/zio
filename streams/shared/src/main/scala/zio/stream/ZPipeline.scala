@@ -1218,7 +1218,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * characters using the given charset. A character whose bytes are split
    * across chunks is decoded once all its bytes arrive. Malformed input,
    * including a stream that ends in the middle of a character, fails with a
-   * `java.nio.charset.MalformedInputException`.
+   * `java.nio.charset.MalformedInputException`. A `bufSize` below 16 counts as
+   * 16.
    */
   def decodeCharsWith(
     charset: => Charset,
@@ -1231,7 +1232,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * characters using the given charset decoder. The decoder's actions for
    * malformed input and unmappable characters apply, so a decoder configured
    * with `CodingErrorAction.REPLACE` emits replacement characters instead of
-   * failing.
+   * failing. A `bufSize` below 16 counts as 16.
    */
   def decodeCharsWithDecoder(
     charsetDecoder: => CharsetDecoder,
@@ -1450,7 +1451,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   /**
    * Creates a pipeline that converts a stream of characters into a stream of
-   * bytes using the given charset
+   * bytes using the given charset. A `bufferSize` below 16 counts as 16.
    */
   def encodeCharsWith(
     charset: => Charset,
