@@ -41,7 +41,7 @@ import scala.annotation.tailrec
  * earliest one. Schedules combine in three main ways:
  *
  *   - Intersection (`&&`): continues while both schedules continue, and waits
- *     for the longer of the two delays.
+ *     until the first time that both allow.
  *   - Union (`||`): continues while either schedule continues, and waits for
  *     the shorter of the two delays.
  *   - Sequence (`andThen`): runs this schedule until it is done, then the other
