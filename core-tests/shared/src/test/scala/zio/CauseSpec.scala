@@ -241,7 +241,10 @@ object CauseSpec extends ZIOBaseSpec {
           traced(a ++ b) == expected,
           traced(b ++ a) == expected,
           traced(a && b) == expected,
-          traced(Cause.stackless(b ++ b)) == Map("b" -> false)
+          traced(Cause.stackless(b ++ b)) == Map("b" -> false),
+          traced(Cause.stackless(b && b)) == Map("b" -> false),
+          traced(Cause.stackless(Cause.stack(b))) == Map("b" -> true),
+          traced(Cause.stackless(Cause.fail(boom("c")))) == Map("c" -> false)
         )
       }
     ),
