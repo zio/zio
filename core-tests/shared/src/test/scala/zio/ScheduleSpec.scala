@@ -6,7 +6,7 @@ import zio.test.TestAspect.timeout
 import zio.test._
 
 import java.time.temporal.{ChronoField, ChronoUnit}
-import java.time.{Instant, OffsetDateTime, ZoneId, ZoneOffset}
+import java.time.{Instant, LocalDateTime, OffsetDateTime, ZoneId, ZoneOffset}
 import java.util.concurrent.TimeUnit
 import scala.concurrent.Future
 
@@ -560,6 +560,12 @@ object ScheduleSpec extends ZIOBaseSpec {
           result <- runManually(Schedule.hourOfDay(9), List((beforeMonday, ()), (insideWindow, ())))
         } yield assertTrue(result._1.map(_._1) == List(mondayAtNine, nextWindow))
       },
+      suite("recur once, at the right time, when the clock changes before the next window")(
+        // Summer time ends on 2026-10-25 and starts on 2026-03-29
+        test("dayOfMonth")(runsInBerlin(Schedule.dayOfMonth(1), "2026-10-24T10:00", 9, "2026-11-01T00:00+01:00")),
+        test("dayOfWeek")(runsInBerlin(Schedule.dayOfWeek(1), "2026-03-28T10:00", 3, "2026-03-30T00:00+02:00")),
+        test("hourOfDay")(runsInBerlin(Schedule.hourOfDay(9), "2026-10-24T10:00", 1, "2026-10-25T09:00+01:00"))
+      ) @@ TestAspect.jvmOnly,
       test("recur in a new window that starts exactly at the step, but only once") {
         // Monday, the first day of the month
         val midnight = OffsetDateTime.parse("2026-06-01T00:00:00Z")
@@ -952,5 +958,18 @@ object ScheduleSpec extends ZIOBaseSpec {
   object Logging {
     trait Service
     val live: ZLayer[Any, Nothing, Logging] = ZLayer.succeed(new Logging.Service {})
+  }
+
+  private def runsInBerlin(schedule: Schedule[Any, Any, Any], start: String, days: Int, expected: String*) = {
+    val zone = ZoneId.of("Europe/Berlin")
+    for {
+      _      <- TestClock.setTimeZone(zone)
+      _      <- TestClock.setTime(LocalDateTime.parse(start).atZone(zone).toInstant)
+      runs   <- Ref.make(Chunk.empty[OffsetDateTime])
+      fiber  <- Clock.currentDateTime.flatMap(time => runs.update(_ :+ time)).schedule(schedule).fork
+      _      <- TestClock.adjust(1.hour).repeatN(24 * days)
+      _      <- fiber.interrupt
+      result <- runs.get
+    } yield assertTrue(result == Chunk.fromIterable(expected.map(OffsetDateTime.parse(_))))
   }
 }

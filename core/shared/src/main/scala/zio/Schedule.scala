@@ -18,10 +18,9 @@ package zio
 
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
-import java.time.{Instant, OffsetDateTime}
 import java.time.temporal.ChronoField._
-import java.time.temporal.TemporalAdjusters
-import java.time.{Instant, OffsetDateTime}
+import java.time.temporal.{ChronoUnit, TemporalAdjusters}
+import java.time.{Instant, LocalDateTime, OffsetDateTime, ZoneId, ZonedDateTime}
 import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 
@@ -1699,13 +1698,16 @@ object Schedule {
         if (hour < 0 || 23 < hour) {
           ZIO.die(new IllegalArgumentException(s"Invalid argument in `hourOfDay($hour)`. Must be in range 0...23"))
         } else {
-          val (end0, n) = state
-          val initial  = n == 0 || startsNewWindow(now, beginningOfHour(now), end0)
-          val hour0    = nextHour(now, hour, initial)
-          val start    = beginningOfHour(hour0)
-          val end      = endOfHour(hour0)
-          val interval = Interval(start, end)
-          ZIO.succeed(((end, n + 1), n, Decision.Continue(interval)))
+          Clock.javaClock.map { clock =>
+            val zone      = clock.getZone
+            val (end0, n) = state
+            val initial   = n == 0 || startsNewWindow(now, beginningOfHour(now, zone, now), end0)
+            val hour0     = nextHour(now, hour, initial)
+            val start     = beginningOfHour(hour0, zone, now)
+            val end       = endOfHour(hour0, zone, now)
+            val interval  = Interval(start, end)
+            ((end, n + 1), n, Decision.Continue(interval))
+          }
         }
     }
 
@@ -1733,13 +1735,16 @@ object Schedule {
             )
           )
         } else {
-          val (end0, n) = state
-          val initial  = n == 0 || startsNewWindow(now, beginningOfDay(now), end0)
-          val day0     = nextDay(now, day, initial)
-          val start    = beginningOfDay(day0)
-          val end      = endOfDay(day0)
-          val interval = Interval(start, end)
-          ZIO.succeed(((end, n + 1), n, Decision.Continue(interval)))
+          Clock.javaClock.map { clock =>
+            val zone      = clock.getZone
+            val (end0, n) = state
+            val initial   = n == 0 || startsNewWindow(now, beginningOfDay(now, zone, now), end0)
+            val day0      = nextDay(now, day, initial)
+            val start     = beginningOfDay(day0, zone, now)
+            val end       = endOfDay(day0, zone, now)
+            val interval  = Interval(start, end)
+            ((end, n + 1), n, Decision.Continue(interval))
+          }
         }
     }
 
@@ -1765,13 +1770,16 @@ object Schedule {
         if (day < 1 || 31 < day) {
           ZIO.die(new IllegalArgumentException(s"Invalid argument in `dayOfMonth($day)`. Must be in range 1...31"))
         } else {
-          val (end0, n) = state
-          val initial  = n == 0 || startsNewWindow(now, beginningOfDay(now), end0)
-          val day0     = nextDayOfMonth(now, day, initial)
-          val start    = beginningOfDay(day0)
-          val end      = endOfDay(day0)
-          val interval = Interval(start, end)
-          ZIO.succeed(((end, n + 1), n, Decision.Continue(interval)))
+          Clock.javaClock.map { clock =>
+            val zone      = clock.getZone
+            val (end0, n) = state
+            val initial   = n == 0 || startsNewWindow(now, beginningOfDay(now, zone, now), end0)
+            val day0      = nextDayOfMonth(now, day, initial)
+            val start     = beginningOfDay(day0, zone, now)
+            val end       = endOfDay(day0, zone, now)
+            val interval  = Interval(start, end)
+            ((end, n + 1), n, Decision.Continue(interval))
+          }
         }
     }
 
@@ -2127,17 +2135,27 @@ object Schedule {
     else if (now.getSecond < second) now.`with`(SECOND_OF_MINUTE, second.toLong)
     else now.`with`(SECOND_OF_MINUTE, second.toLong).plusMinutes(1L)
 
-  private def beginningOfDay(now: OffsetDateTime): OffsetDateTime =
-    OffsetDateTime.of(now.getYear, now.getMonth.getValue, now.getDayOfMonth, 0, 0, 0, 0, now.getOffset)
+  /**
+   * Returns `dateTime` with the offset that `zone` has at that time. It can
+   * differ from the offset of `now` when the clock changes in between. If `now`
+   * is not in `zone`, all times keep the offset of `now`.
+   */
+  private def atZone(dateTime: LocalDateTime, zone: ZoneId, now: OffsetDateTime): OffsetDateTime =
+    if (zone.getRules.getOffset(now.toInstant) == now.getOffset)
+      ZonedDateTime.ofLocal(dateTime, zone, now.getOffset).toOffsetDateTime
+    else dateTime.atOffset(now.getOffset)
 
-  private def endOfDay(now: OffsetDateTime): OffsetDateTime =
-    beginningOfDay(now).plusDays(1L)
+  private def beginningOfDay(day: OffsetDateTime, zone: ZoneId, now: OffsetDateTime): OffsetDateTime =
+    atZone(day.toLocalDate.atStartOfDay, zone, now)
 
-  private def beginningOfHour(now: OffsetDateTime): OffsetDateTime =
-    OffsetDateTime.of(now.getYear, now.getMonth.getValue, now.getDayOfMonth, now.getHour, 0, 0, 0, now.getOffset)
+  private def endOfDay(day: OffsetDateTime, zone: ZoneId, now: OffsetDateTime): OffsetDateTime =
+    atZone(day.toLocalDate.plusDays(1L).atStartOfDay, zone, now)
 
-  private def endOfHour(now: OffsetDateTime): OffsetDateTime =
-    beginningOfHour(now).plusHours(1L)
+  private def beginningOfHour(hour: OffsetDateTime, zone: ZoneId, now: OffsetDateTime): OffsetDateTime =
+    atZone(hour.toLocalDateTime.truncatedTo(ChronoUnit.HOURS), zone, now)
+
+  private def endOfHour(hour: OffsetDateTime, zone: ZoneId, now: OffsetDateTime): OffsetDateTime =
+    beginningOfHour(hour, zone, now).plusHours(1L)
 
   private def beginningOfMinute(now: OffsetDateTime): OffsetDateTime =
     OffsetDateTime.of(
