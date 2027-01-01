@@ -803,6 +803,18 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- fiber.join.timeout(30.seconds)
             } yield assertTrue(result == Some(Chunk(1)))
           } @@ TestAspect.withLiveClock,
+          test("ends before it reads the end of its source, in an uninterruptible region") {
+            for {
+              fiber <- ZStream(1)
+                         .bufferDropping(4)
+                         .tap(_ => ZIO.sleep(100.millis))
+                         .take(1)
+                         .runCollect
+                         .uninterruptible
+                         .forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("buffer the Stream with Error") {
             val e = new RuntimeException("boom")
             assertZIO(
