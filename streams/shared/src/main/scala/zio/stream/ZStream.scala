@@ -1329,7 +1329,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     other: => ZStream[R1, E1, Any]
   )(implicit trace: Trace): ZStream[R1, E1, A] =
     ZStream.suspend {
-      // `Promise.make` would record the fiber that runs the stream, which is also the fiber that waits on `bgDied`.
+      // `Promise.make` would record the fiber that runs the stream. The id would only show in a fiber dump.
       val bgDied = Promise.unsafe.make[E1, Nothing](FiberId.None)(Unsafe.unsafe)
       ZStream
         .scopedWith(scope => other.channel.drain.runIn(scope).catchAllCause(bgDied.failCause(_)).forkIn(scope)) *>
@@ -5455,7 +5455,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     iterator: => ZIO[R, Throwable, Iterator[A]],
     chunkSize: Int
   )(implicit trace: Trace): ZStream[R, Throwable, A] =
-    unwrap(iterator.map(fromIterator(_, chunkSize)))
+    // Not `unwrap`: the layer of `flatMap` closes the resources opened downstream before `iterator` runs.
+    fromZIO(iterator).flatMap(fromIterator(_, chunkSize))
 
   /**
    * Creates a stream from a Java iterator that may throw exceptions
@@ -5539,7 +5540,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     iterator: => ZIO[R, Throwable, java.util.Iterator[A]],
     chunkSize: Int
   )(implicit trace: Trace): ZStream[R, Throwable, A] =
-    unwrap(iterator.map(fromJavaIterator(_, chunkSize)))
+    // Not `unwrap`: the layer of `flatMap` closes the resources opened downstream before `iterator` runs.
+    fromZIO(iterator).flatMap(fromJavaIterator(_, chunkSize))
 
   /**
    * Creates a stream from a ZIO effect that pulls elements from another stream.
@@ -6971,7 +6973,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
      * elements when it is `false`. The stream fails when the condition fails.
      */
     def apply[R1 <: R, E1 >: E, O](zStream: ZStream[R1, E1, O])(implicit trace: Trace): ZStream[R1, E1, O] =
-      unwrap[R1, E1, O](b().map(if (_) zStream else ZStream.empty))
+      // Not `unwrap`: the layer of `flatMap` closes the resources opened downstream before `b` runs.
+      fromZIO(b()).flatMap(if (_) zStream else ZStream.empty)
   }
 
   /**
@@ -6987,7 +6990,8 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
     def apply[R1 <: R, E1 >: E, O](pf: PartialFunction[A, ZStream[R1, E1, O]])(implicit
       trace: Trace
     ): ZStream[R1, E1, O] =
-      unwrap[R1, E1, O](a().map(a => ZStream.suspend(pf.applyOrElse(a, ZStream.emptyStreamFn))))
+      // Not `unwrap`: the layer of `flatMap` closes the resources opened downstream before `a` runs.
+      fromZIO(a()).flatMap(pf.applyOrElse(_, ZStream.emptyStreamFn))
   }
 
   /**
