@@ -57,6 +57,36 @@ object SmartAssertMacros {
     }
   }
 
+  /**
+   * Matches a call of an extension method whose receiver uses `is`, and returns
+   * the receiver and a function that makes the same call on another receiver.
+   * The compiler writes `a.method(b)` as `method(a)(b)`, so the receiver is an
+   * argument.
+   */
+  object ExtensionCallOnIs {
+    def unapply(using Quotes)(
+      tree: quotes.reflect.Term
+    ): Option[(quotes.reflect.Term, quotes.reflect.Term => quotes.reflect.Term)] = {
+      import quotes.reflect._
+      val isMethod = TypeRepr.of[SmartAssertionOps[Any]].typeSymbol.methodMember("is")
+      def usesIs(term: Term): Boolean =
+        new TreeAccumulator[Boolean] {
+          def foldTree(found: Boolean, tree: Tree)(owner: Symbol): Boolean =
+            found || isMethod.contains(tree.symbol) || foldOverTree(found, tree)(owner)
+        }.foldTree(false, term)(Symbol.spliceOwner)
+      def isExtension(method: Term): Boolean =
+        (method.symbol.flags & Flags.ExtensionMethod) != Flags.EmptyFlags
+      tree match {
+        case Apply(method, List(receiver)) if isExtension(method) && usesIs(receiver) =>
+          Some((receiver, other => Apply(method, List(other))))
+        case Apply(ExtensionCallOnIs(receiver, call), args) => Some((receiver, other => Apply(call(other), args)))
+        case TypeApply(ExtensionCallOnIs(receiver, call), types) =>
+          Some((receiver, other => TypeApply(call(other), types)))
+        case _ => None
+      }
+    }
+  }
+
   // Overloads like `SizeCompareOps.==(Int)` behind `sizeIs` aren't universal equality, keep them as method calls.
   def isBuiltinEquals(using Quotes)(tree: quotes.reflect.Term): Boolean = {
     import quotes.reflect._
@@ -368,6 +398,16 @@ object SmartAssertMacros {
           case '[l] =>
             '{ ${ transform(lhs.asExprOf[Boolean]) } || { ${ transform(rhs.asExprOf[Boolean]) } } }
               .asExprOf[TestArrow[Any, A]]
+        }
+
+      case Unseal(method @ ExtensionCallOnIs(receiver, call)) =>
+        receiver.tpe.widen.asType match {
+          case '[r] =>
+            val receiverArrow = transform(receiver.asExprOf[r])
+            val callOn        = '{ (from: r) => ${ call('{ from }.asTerm).asExprOf[A] } }
+            val start         = summon[PositionContext].start
+            val span          = Expr((receiver.pos.end - start, method.pos.end - start))
+            '{ $receiverArrow >>> TestArrow.fromFunction[r, A]($callOn).span($span) }
         }
 
       case Unseal(method @ MethodCall(lhs, name, tpeArgs, args)) =>
