@@ -25,6 +25,7 @@ object MavenJunitSpec extends ZIOSpecDefault {
         mvnResult    <- mvn.cleanTest()
         report       <- mvn.parseSurefireReport("zio.test.junit.maven.FailingSpec")
         reportDefect <- mvn.parseSurefireReport("zio.test.junit.maven.DefectSpec")
+        reportSuite  <- mvn.parseSurefireReport("zio.test.junit.maven.FailingSuiteSpec")
       } yield {
         assert(mvnResult)(not(equalTo(0))) &&
         assert(report)(
@@ -38,7 +39,9 @@ object MavenJunitSpec extends ZIOSpecDefault {
             ) &&
             containsSuccess("should succeed")
         ) &&
-        assertTrue(reportDefect.length == 1) // spec with defect is reported
+        assertTrue(reportDefect.length == 1) && // spec with defect is reported
+        assert(reportSuite)(containsSuccess("should succeed")) &&
+        assertTrue(reportSuite.flatMap(_.errorAndFailure).exists(_.message.contains("no database")))
       }
     },
     test("Spec tags are exposed to junit") {

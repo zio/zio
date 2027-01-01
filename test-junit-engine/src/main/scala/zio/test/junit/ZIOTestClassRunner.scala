@@ -47,7 +47,18 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
    * in `descriptor` (because a filter removed them) don't run and count as
    * ignored in the summary, and suites that aren't in it are left out.
    */
-  def run(notifier: EngineExecutionListener): IO[Any, Summary] = {
+  def run(notifier: EngineExecutionListener): IO[Any, Summary] =
+    runAndCollectFailures(notifier).map(_._1)
+
+  /**
+   * Like `run`, and also returns the failures that belong to no test of
+   * `descriptor`, for example that of a suite whose effect fails: its tests
+   * don't exist, so the failure can't be reported on one of them.
+   */
+  private[junit] def runAndCollectFailures(notifier: EngineExecutionListener): IO[Any, (Summary, Chunk[Throwable])] =
+    Ref.make(Chunk.empty[Throwable]).flatMap(failures => run(notifier, failures) <*> failures.get)
+
+  private def run(notifier: EngineExecutionListener, otherFailures: Ref[Chunk[Throwable]]): IO[Any, Summary] = {
     def instrumentedSpec[R, E](zspec: Spec[R, E]) = {
       def loop(
         spec: Spec[R, E],
@@ -104,14 +115,14 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
           )
         )
       case TestFailure.Runtime(cause, _) =>
-        notifier.executionFinished(
-          testDescriptor,
-          TestExecutionResult.failed(cause.squashWith {
-            case t: Throwable => t
-            case _            => new TestFailed(renderToString(ConsoleRenderer.renderCause(cause, 0)))
-          })
-        )
+        notifier.executionFinished(testDescriptor, TestExecutionResult.failed(toThrowable(cause)))
     }
+
+    def toThrowable(cause: Cause[Any]): Throwable =
+      cause.squashWith {
+        case t: Throwable => t
+        case _            => new TestFailed(renderToString(ConsoleRenderer.renderCause(cause, 0)))
+      }
 
     val instrumented: Spec[spec.Environment with TestEnvironment with Scope, Any] = instrumentedSpec(spec.spec)
 
@@ -130,7 +141,13 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
           }
         })
       case ExecutionEvent.RuntimeFailure(_, labelsReversed, failure, _) =>
-        ZIO.succeed(testDescriptorFromReversedLabel(labelsReversed).foreach(notifyTestFailure(_, failure)))
+        (testDescriptorFromReversedLabel(labelsReversed), failure) match {
+          case (Some(testDescriptor), _) => ZIO.succeed(notifyTestFailure(testDescriptor, failure))
+          case (None, TestFailure.Runtime(cause, _)) =>
+            val message = s"Suite failed: ${labelsReversed.reverse.mkString(" - ")}"
+            otherFailures.update(_ :+ new TestFailed(message, toThrowable(cause)))
+          case _ => ZIO.unit
+        }
       case _ => ZIO.unit // unhandled events linked to the suite level
     }
 
