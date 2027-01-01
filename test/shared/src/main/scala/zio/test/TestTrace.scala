@@ -193,28 +193,33 @@ sealed trait TestTrace[+A] { self =>
 
   /**
    * Sets `genFailureDetails` on every node of the tree, nested children
-   * included, that has none yet.
+   * included, that has none yet. A `None` argument leaves the trace unchanged.
    */
   final def withGenFailureDetails(genFailureDetails: Option[GenFailureDetails]): TestTrace[A] =
-    self match {
-      case node: TestTrace.Node[_] =>
-        node.copy(
-          genFailureDetails = node.genFailureDetails.orElse(genFailureDetails),
-          children = node.children.map(_.withGenFailureDetails(genFailureDetails))
-        )
-      case TestTrace.AndThen(left, right) =>
-        TestTrace.AndThen(left.withGenFailureDetails(genFailureDetails), right.withGenFailureDetails(genFailureDetails))
-      case and: TestTrace.And =>
-        TestTrace
-          .And(and.left.withGenFailureDetails(genFailureDetails), and.right.withGenFailureDetails(genFailureDetails))
-          .asInstanceOf[TestTrace[A]]
-      case or: TestTrace.Or =>
-        TestTrace
-          .Or(or.left.withGenFailureDetails(genFailureDetails), or.right.withGenFailureDetails(genFailureDetails))
-          .asInstanceOf[TestTrace[A]]
-      case not: TestTrace.Not =>
-        TestTrace.Not(not.trace.withGenFailureDetails(genFailureDetails)).asInstanceOf[TestTrace[A]]
-    }
+    if (genFailureDetails.isEmpty) self
+    else
+      self match {
+        case node: TestTrace.Node[_] =>
+          node.copy(
+            genFailureDetails = node.genFailureDetails.orElse(genFailureDetails),
+            children = node.children.map(_.withGenFailureDetails(genFailureDetails))
+          )
+        case TestTrace.AndThen(left, right) =>
+          TestTrace.AndThen(
+            left.withGenFailureDetails(genFailureDetails),
+            right.withGenFailureDetails(genFailureDetails)
+          )
+        case and: TestTrace.And =>
+          TestTrace
+            .And(and.left.withGenFailureDetails(genFailureDetails), and.right.withGenFailureDetails(genFailureDetails))
+            .asInstanceOf[TestTrace[A]]
+        case or: TestTrace.Or =>
+          TestTrace
+            .Or(or.left.withGenFailureDetails(genFailureDetails), or.right.withGenFailureDetails(genFailureDetails))
+            .asInstanceOf[TestTrace[A]]
+        case not: TestTrace.Not =>
+          TestTrace.Not(not.trace.withGenFailureDetails(genFailureDetails)).asInstanceOf[TestTrace[A]]
+      }
 
   /**
    * Returns the first generator failure details set on a node, from left to
@@ -350,6 +355,11 @@ object TestTrace {
     }
 
   /**
+   * The message of a node built without one.
+   */
+  private val defaultMessage: ErrorMessage = ErrorMessage.choice("Result was true", "Result was false")
+
+  /**
    * A marker on a node of a trace.
    */
   sealed trait Annotation
@@ -374,7 +384,7 @@ object TestTrace {
 
   private[test] case class Node[+A](
     result: Result[A],
-    message: ErrorMessage = ErrorMessage.choice("Result was true", "Result was false"),
+    message: ErrorMessage = TestTrace.defaultMessage,
     children: Option[TestTrace[Boolean]] = None,
     span: Option[Span] = None,
     parentSpan: Option[Span] = None,

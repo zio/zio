@@ -24,6 +24,11 @@ object TestArrowSpec extends ZIOBaseSpec {
       genFailureDetails
     )
 
+  private val leaf: TestTrace[Boolean] = TestTrace.boolean(false)(ErrorMessage.text("leaf"))
+
+  private def parentOf(child: TestTrace[Boolean]): TestTrace[Boolean] =
+    TestTrace.Node(Result.succeed(true), children = Some(child))
+
   def spec =
     suite("TestArrowSpec")(
       suite(".meta")(
@@ -191,6 +196,70 @@ object TestArrowSpec extends ZIOBaseSpec {
 
           val testTrace = TestArrow.run(arrow, Right(()))
           assertTrue(testTrace.result == Result.Die(ex))
+        }
+      ),
+      suite("TestTrace")(
+        test("withCompleteCode(None) returns a leaf itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns `&&` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf && leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns `||` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf || leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns `!` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = !leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns `>>>` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = TestTrace.succeed(1) >>> leaf
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withCompleteCode(None) returns a node with a child itself when nothing is set") {
+          val trace: TestTrace[Boolean] = parentOf(leaf)
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns a leaf itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `&&` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf && leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `||` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = leaf || leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `!` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = !leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns `>>>` itself when nothing is set") {
+          val trace: TestTrace[Boolean] = TestTrace.succeed(1) >>> leaf
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withGenFailureDetails(None) returns a node with a child itself when nothing is set") {
+          val trace: TestTrace[Boolean] = parentOf(leaf)
+          assertTrue(trace.withGenFailureDetails(None) eq trace)
+        },
+        test("withCompleteCode(None) keeps the code that is set") {
+          val trace: TestTrace[Boolean] = leaf.withCompleteCode(Some("code"))
+          assertTrue(trace.withCompleteCode(None) eq trace)
+        },
+        test("withGenFailureDetails sets the details of a node") {
+          val details = GenFailureDetails(1, 1, 1L)
+          val trace   = leaf.withGenFailureDetails(Some(details))
+          assertTrue(trace.getGenFailureDetails == Some(details))
+        },
+        test("withGenFailureDetails sets the details of a child") {
+          val details = GenFailureDetails(1, 1, 1L)
+          val trace   = parentOf(leaf).withGenFailureDetails(Some(details)).asInstanceOf[TestTrace.Node[Boolean]]
+          assertTrue(trace.children.flatMap(_.getGenFailureDetails) == Some(details))
         }
       )
     )
