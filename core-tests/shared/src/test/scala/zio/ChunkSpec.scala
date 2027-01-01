@@ -60,7 +60,7 @@ object ChunkSpec extends ZIOBaseSpec {
         val chunk: Chunk[Int] = Chunk(1, 2, 3, 4).drop(1).take(2)
         val iterator          = chunk.cheapChunkIterator
         assertTrue(
-          iterator.getClass == chunk.chunkIterator.getClass,
+          iterator == chunk.chunkIterator,
           iterator.length == 2,
           iterator.nextAt(0) == 2,
           iterator.nextAt(1) == 3,
