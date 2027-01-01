@@ -4,7 +4,7 @@ import zio.test._
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
-import scala.concurrent.Await
+import scala.concurrent.{Await, ExecutionContext}
 import scala.concurrent.duration.SECONDS
 
 object RuntimeSpecJVM extends ZIOBaseSpec {
@@ -148,6 +148,41 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
                        }
           _ <- ZIO.sleep(100.millis)
         } yield assertTrue(completed, runs.get == 1)
+      } @@ TestAspect.withLiveClock,
+      test(
+        "Fiber#interrupt runs a finalizer to its end when the interrupting fiber is interrupted and blocks its thread"
+      ) {
+        val done = new CountDownLatch(1)
+        for {
+          interrupter <- Promise.make[Nothing, Fiber[Nothing, Any]]
+          completed   <- Promise.make[Nothing, Boolean]
+          finalizer =
+            interrupter.await.flatMap(_.interruptFork) *> ZIO.unit.timeout(1.hour) *> ZIO.succeed(done.countDown())
+          fiber        <- ZIO.never.onInterrupt(finalizer).fork
+          _            <- fiber.status.repeatUntil(_.isSuspended)
+          block         = ZIO.succeed(done.await(30, TimeUnit.SECONDS)).flatMap(completed.succeed(_))
+          interrupting <- (interrupter.await *> fiber.interrupt).onInterrupt(block).fork
+          _            <- interrupter.succeed(interrupting)
+          result       <- completed.await
+        } yield assertTrue(result)
+      } @@ TestAspect.withLiveClock,
+      test(
+        "Fiber#interrupt resumes the caller of a timeout whose effect runs on an executor that uses the calling thread"
+      ) {
+        val done = new CountDownLatch(1)
+        val sameThread = Executor.fromExecutionContext(new ExecutionContext {
+          def execute(task: Runnable): Unit             = task.run()
+          def reportFailure(throwable: Throwable): Unit = throw throwable
+        })
+        for {
+          fiber     <- ZIO.never.onExecutor(sameThread).timeout(1.hour).onExit(_ => ZIO.succeed(done.countDown())).fork
+          children  <- fiber.children.repeatUntil(_.nonEmpty)
+          child      = children.head
+          _         <- child.status.repeatUntil(_.isSuspended)
+          _         <- fiber.status.repeatUntil(_.isSuspended)
+          _         <- child.interrupt
+          completed <- ZIO.succeed(done.await(30, TimeUnit.SECONDS))
+        } yield assertTrue(completed)
       } @@ TestAspect.withLiveClock,
       test("Fiber#interrupt resumes the caller of a timeout when the interrupting fiber then blocks its thread") {
         val done = new CountDownLatch(1)
