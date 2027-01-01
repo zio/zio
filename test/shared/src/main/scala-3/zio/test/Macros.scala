@@ -57,6 +57,28 @@ object SmartAssertMacros {
     }
   }
 
+  /**
+   * Matches an implicit conversion that the compiler has inserted, and returns
+   * the conversion and the term it converts. Both have the same position, and a
+   * conversion that is written in the source code doesn't.
+   */
+  object InsertedConversion {
+    def unapply(using Quotes)(tree: quotes.reflect.Term): Option[(quotes.reflect.Term, quotes.reflect.Term)] = {
+      import quotes.reflect._
+      def isConversion(convert: Term): Boolean =
+        (convert.symbol.flags & Flags.Implicit) != Flags.EmptyFlags || (convert match {
+          case Select(conversion, "apply") => conversion.tpe <:< TypeRepr.of[Conversion[Nothing, Any]]
+          case _                           => false
+        })
+      tree match {
+        case Apply(convert, List(original))
+            if original.pos.start == tree.pos.start && original.pos.end == tree.pos.end && isConversion(convert) =>
+          Some((convert, original))
+        case _ => None
+      }
+    }
+  }
+
   // Overloads like `SizeCompareOps.==(Int)` behind `sizeIs` aren't universal equality, keep them as method calls.
   def isBuiltinEquals(using Quotes)(tree: quotes.reflect.Term): Boolean = {
     import quotes.reflect._
@@ -424,16 +446,33 @@ object SmartAssertMacros {
         if (tpe.typeSymbol.isPackageDef || isStaticJavaQualifier)
           '{ TestArrow.succeed($expr).span(${ getSpan(method) }) }
         else
-          tpe.asType match {
-            case '[l] =>
-              val selectBody = '{ (from: l) =>
-                ${ body('{ from }.asTerm).asExprOf[A] }
+          lhs match {
+            // `s.nonEmpty` is `augmentString(s).nonEmpty`. The source code doesn't
+            // show the conversion, so neither does the rendered assertion.
+            case InsertedConversion(convert, original) =>
+              original.tpe.widen.asType match {
+                case '[o] =>
+                  val selectBody = '{ (from: o) =>
+                    ${ body(Apply(convert, List('{ from }.asTerm))).asExprOf[A] }
+                  }
+                  val originalExpr = transform(original.asExprOf[o]).asExprOf[TestArrow[Any, o]]
+                  val assertExpr   = '{ TestArrow.fromFunction[o, A](${ selectBody }) }
+                  val pos          = summon[PositionContext]
+                  val span         = Expr((lhs.pos.end - pos.start, method.pos.end - pos.start))
+                  '{ $originalExpr >>> $assertExpr.span($span) }
               }
-              val lhsExpr    = transform(lhs.asExprOf[l]).asExprOf[TestArrow[Any, l]]
-              val assertExpr = '{ TestArrow.fromFunction[l, A](${ selectBody }) }
-              val pos        = summon[PositionContext]
-              val span       = Expr((lhs.pos.end - pos.start, method.pos.end - pos.start))
-              '{ $lhsExpr >>> $assertExpr.span($span) }
+            case _ =>
+              tpe.asType match {
+                case '[l] =>
+                  val selectBody = '{ (from: l) =>
+                    ${ body('{ from }.asTerm).asExprOf[A] }
+                  }
+                  val lhsExpr    = transform(lhs.asExprOf[l]).asExprOf[TestArrow[Any, l]]
+                  val assertExpr = '{ TestArrow.fromFunction[l, A](${ selectBody }) }
+                  val pos        = summon[PositionContext]
+                  val span       = Expr((lhs.pos.end - pos.start, method.pos.end - pos.start))
+                  '{ $lhsExpr >>> $assertExpr.span($span) }
+              }
           }
 
       case Unseal(tree) =>

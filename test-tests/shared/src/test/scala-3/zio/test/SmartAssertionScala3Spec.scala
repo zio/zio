@@ -1,5 +1,7 @@
 package zio.test
 
+import zio.Chunk
+
 object SmartAssertionScala3Spec extends ZIOBaseSpec {
 
   override def spec =
@@ -109,6 +111,20 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
           assertTrue(List(1, 2).lengthIs == 2)
         }
       ),
+      suite("implicit conversions")(
+        test("show the value that is converted") {
+          val string = "text"
+          assertTrue(string.isEmpty || string.reverse.sizeIs == 1)
+        } @@ shows("string = \"text\"", "StringOps"),
+        test("given Conversion") {
+          final case class Meters(value: Int) {
+            def isFar: Boolean = value > 100
+          }
+          given Conversion[Int, Meters] = Meters(_)
+          val distance                  = 42
+          assertTrue(distance.isFar)
+        } @@ shows("distance = 42", "Meters(")
+      ),
       suite("comparison overloads")(
         test("sizeIs") {
           assertTrue(List(1, 2).sizeIs > 1, List(1, 2).sizeIs >= 2, List(1).sizeIs < 2, List(1).sizeIs <= 1)
@@ -119,4 +135,17 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
       )
     )
 
+  /**
+   * Expects a failure whose intermediate results contain `expected` and not
+   * `unexpected`.
+   */
+  private def shows(expected: String, unexpected: String) =
+    TestAspect.failing[Nothing] {
+      case TestFailure.Assertion(result, _) =>
+        val path = FailureCase.fromTrace(result.result, Chunk.empty).flatMap(_.path).map { case (code, value) =>
+          s"$code = $value"
+        }
+        path.contains(expected) && !path.exists(_.contains(unexpected))
+      case _ => false
+    }
 }
