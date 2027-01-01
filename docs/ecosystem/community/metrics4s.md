@@ -22,8 +22,8 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "metrics4s-zio"        % "2.1.2",
-  "now.sendline" %% "metrics4s-prometheus" % "2.1.2"
+  "now.sendline" %% "metrics4s-zio"        % "3.1.0",
+  "now.sendline" %% "metrics4s-prometheus" % "3.1.0"
 )
 ```
 

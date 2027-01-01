@@ -22,9 +22,9 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "errand4s-zio"     % "0.4.0",
-  "now.sendline" %% "errand4s-mongo4s" % "0.4.0",
-  "now.sendline" %% "mongo4s-zio"      % "7.2.1"
+  "now.sendline" %% "errand4s-zio"     % "1.1.0",
+  "now.sendline" %% "errand4s-mongo4s" % "1.1.0",
+  "now.sendline" %% "mongo4s-zio"      % "8.0.1"
 )
 ```
 
