@@ -290,8 +290,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
                 result = ChannelState.Effect(
                   ZIO.checkInterruptible { region =>
                     // In an uninterruptible region, the end of the stream can't interrupt a reader that waits for an
-                    // element, and this fiber no longer answers it. So `close` does. Elsewhere the reader is interrupted,
-                    // without running its error handlers.
+                    // element, and the source, which has stopped, no longer answers it. So `close` does. Elsewhere the
+                    // reader is interrupted, without running its error handlers.
                     val closeInput = if (region.isInterruptible) Exit.unit else bridgeInput.close
                     drainer.forkDaemon.map { fiber =>
                       addFinalizer(exit => fiber.interrupt *> closeInput *> restorePipe(exit, inputExecutor))
