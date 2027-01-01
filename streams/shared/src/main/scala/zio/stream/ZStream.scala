@@ -585,6 +585,12 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     new ZStream(bufferSignal[R, E, A](queue, self.rechunk(1).channel))
   }
 
+  // To call after the producer is forked in the scope: the finalizers run in reverse order, so the queue is shut down
+  // before the scope waits for the end of the producer. In an uninterruptible region, only this ends a producer that
+  // waits for room in the queue, or that has an endless source.
+  private def shutdownBeforeProducer(queue: Queue[_])(implicit trace: Trace): ZIO[Scope, Nothing, Unit] =
+    ZIO.addFinalizer(queue.shutdown)
+
   private def bufferSignal[R1 <: R, E1 >: E, A1 >: A](
     scoped: => ZIO[Scope, Nothing, Queue[(Take[E1, A1], Promise[Nothing, Unit])]],
     channel: => ZChannel[R1, Any, Any, Any, E1, Chunk[A1], Any]
@@ -593,15 +599,18 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
       queue: Queue[(Take[E1, A1], Promise[Nothing, Unit])],
       ref: Ref[Promise[Nothing, Unit]]
     ): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] = {
+      // `interruptible` because the consumer completes these promises, and never does when it ends before the source.
+      // The producer runs on its own fiber, so the end of the stream can interrupt these waits, also in an
+      // uninterruptible region.
       def terminate(take: Take[E1, A1]): ZChannel[R1, E1, Chunk[A1], Any, Nothing, Nothing, Any] =
         ZChannel.fromZIO {
           for {
             latch <- ref.get
-            _     <- latch.await
+            _     <- latch.await.interruptible
             p     <- Promise.make[Nothing, Unit]
             _     <- queue.offer((take, p))
             _     <- ref.set(p)
-            _     <- p.await
+            _     <- p.await.interruptible
           } yield ()
         }
 
@@ -642,6 +651,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
         _     <- start.succeedUnit
         ref   <- Ref.make(start)
         _     <- (channel >>> producer(queue, ref)).runScoped.forkScoped
+        _     <- shutdownBeforeProducer(queue)
       } yield consumer(queue)
     }
   }
@@ -4260,6 +4270,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     for {
       queue <- ZIO.acquireRelease(Queue.bounded[Take[E, A]](capacity))(_.shutdown)
       _     <- self.runIntoQueueScoped(queue).forkScoped
+      _     <- shutdownBeforeProducer(queue)
     } yield queue
 
   /**
@@ -4273,6 +4284,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     for {
       queue <- ZIO.acquireRelease(Queue.dropping[Take[E, A]](capacity))(_.shutdown)
       _     <- self.runIntoQueueScoped(queue).forkScoped
+      _     <- shutdownBeforeProducer(queue)
     } yield queue
 
   /**
@@ -4285,6 +4297,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     for {
       queue <- ZIO.acquireRelease(Queue.bounded[Exit[Option[E], A]](capacity))(_.shutdown)
       _     <- self.runIntoQueueElementsScoped(queue).forkScoped
+      _     <- shutdownBeforeProducer(queue)
     } yield queue
 
   /**
@@ -4298,6 +4311,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     for {
       queue <- ZIO.acquireRelease(Queue.sliding[Take[E, A]](capacity))(_.shutdown)
       _     <- self.runIntoQueueScoped(queue).forkScoped
+      _     <- shutdownBeforeProducer(queue)
     } yield queue
 
   /**
@@ -4308,6 +4322,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
     for {
       queue <- ZIO.acquireRelease(Queue.unbounded[Take[E, A]])(_.shutdown)
       _     <- self.runIntoQueueScoped(queue).forkScoped
+      _     <- shutdownBeforeProducer(queue)
     } yield queue
 
   /**

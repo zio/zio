@@ -578,6 +578,12 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ) @@ TestAspect.timeout(5.seconds) @@ nonFlaky,
         suite("buffer")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber  <- ZStream.repeat(1).buffer(2).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("maintains elements and ordering")(check(tinyChunkOf(tinyChunkOf(Gen.int))) { chunk =>
             assertZIO(
               ZStream
@@ -610,6 +616,12 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("bufferChunks")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber  <- ZStream.repeat(1).bufferChunks(2).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("maintains elements and ordering")(check(tinyChunkOf(tinyChunkOf(Gen.int))) { chunk =>
             assertZIO(
               ZStream
@@ -650,6 +662,18 @@ object ZStreamSpec extends ZIOBaseSpec {
           } @@ exceptJS(nonFlaky(1000))
         ),
         suite("bufferChunksDropping")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber <- ZStream
+                         .repeatZIO(ZIO.sleep(1.millis).as(1))
+                         .bufferChunksDropping(2)
+                         .take(1)
+                         .runCollect
+                         .uninterruptible
+                         .forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("buffer the Stream with Error") {
             val e = new RuntimeException("boom")
             assertZIO(
@@ -698,6 +722,18 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("bufferChunksSliding")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber <- ZStream
+                         .repeatZIO(ZIO.sleep(1.millis).as(1))
+                         .bufferChunksSliding(2)
+                         .take(1)
+                         .runCollect
+                         .uninterruptible
+                         .forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("buffer the Stream with Error") {
             val e = new RuntimeException("boom")
             assertZIO(
@@ -749,6 +785,24 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("bufferDropping")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber <- ZStream
+                         .repeatZIO(ZIO.sleep(1.millis).as(1))
+                         .bufferDropping(2)
+                         .take(1)
+                         .runCollect
+                         .uninterruptible
+                         .forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
+          test("ends before the end of a finite source is read, in an uninterruptible region") {
+            for {
+              fiber  <- ZStream(1, 2, 3).bufferDropping(4).take(1).runCollect.uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("buffer the Stream with Error") {
             val e = new RuntimeException("boom")
             assertZIO(
@@ -838,6 +892,18 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("bufferSliding")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber <- ZStream
+                         .repeatZIO(ZIO.sleep(1.millis).as(1))
+                         .bufferSliding(2)
+                         .take(1)
+                         .runCollect
+                         .uninterruptible
+                         .forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("buffer the Stream with Error") {
             val e = new RuntimeException("boom")
             assertZIO(
@@ -898,6 +964,18 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("bufferUnbounded")(
+          test("ends before its source in an uninterruptible region") {
+            for {
+              fiber <- ZStream
+                         .repeatZIO(ZIO.sleep(1.millis).as(1))
+                         .bufferUnbounded
+                         .take(1)
+                         .runCollect
+                         .uninterruptible
+                         .forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Chunk(1)))
+          } @@ TestAspect.withLiveClock,
           test("buffer the Stream")(check(Gen.chunkOf(Gen.int)) { chunk =>
             assertZIO(
               ZStream
@@ -6188,6 +6266,12 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         } @@ TestAspect.jvmOnly, // Until #3360 is solved
         suite("toQueue")(
+          test("closes its scope before its source ends in an uninterruptible region") {
+            for {
+              fiber  <- ZIO.scoped(ZStream.repeat(1).toQueue(2).flatMap(_.take)).uninterruptible.forkDaemon
+              result <- fiber.join.timeout(30.seconds)
+            } yield assertTrue(result == Some(Take.single(1)))
+          } @@ TestAspect.withLiveClock,
           test("toQueue")(check(Gen.chunkOfBounded(0, 3)(Gen.int)) { (c: Chunk[Int]) =>
             val s = ZStream.fromChunk(c).flatMap(ZStream.succeed(_))
             assertZIO(
