@@ -130,7 +130,7 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
     }
 
   override def interruptAs(fiberId: FiberId)(implicit trace: Trace): UIO[Exit[E, A]] =
-    ZIO.suspendSucceed {
+    ZIO.withFiberRuntime[Any, Nothing, Exit[E, A]] { (interruptor, _) =>
       val exit = _exitValue
       if (exit ne null) Exit.succeed(exit)
       else {
@@ -138,10 +138,13 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
         inbox.add(FiberMessage.InterruptSignal(cause))
 
         // If the fiber is not running (which means it's suspended), and the current thread is in the same executor as the fiber,
-        // then execute the runloop on the current thread, avoiding context switching and suspension
+        // then execute the runloop on the current thread, avoiding context switching and suspension.
+        // Until the interrupting fiber has gone through its executor, it runs on the thread of the code that started it.
+        // That code may block this thread as soon as this method returns, so nothing may be left waiting for it.
         if (running.compareAndSet(false, true)) {
-          val executor = getCurrentExecutor()
-          if (executor.isCurrentThreadInExecutor) drainQueueOnCurrentThread(0)
+          val interruptorWentThroughItsExecutor = interruptor.getRunningExecutor().isDefined
+          val executor                          = getCurrentExecutor()
+          if (interruptorWentThroughItsExecutor && executor.isCurrentThreadInExecutor) drainQueueOnCurrentThread(0)
           else drainQueueLaterOnExecutor(false)
         }
 

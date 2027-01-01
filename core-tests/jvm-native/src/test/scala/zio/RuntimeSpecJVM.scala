@@ -79,6 +79,34 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
                        }
         } yield assertTrue(completed)
       },
+      test(
+        "Runtime.unsafe.runOrFork interrupts a fiber whose finalizer uses timeout when the calling code blocks its thread"
+      ) {
+        val done = new CountDownLatch(1)
+        for {
+          fiber <- ZIO.never.onInterrupt(ZIO.unit.timeout(1.hour)).fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          effect = fiber.interrupt *> ZIO.succeed(done.countDown())
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(30, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
+      } @@ TestAspect.withLiveClock,
+      test(
+        "Runtime.unsafe.runOrFork interrupts a fiber whose finalizer yields when the calling code blocks its thread"
+      ) {
+        val done = new CountDownLatch(1)
+        for {
+          fiber <- ZIO.never.onInterrupt(ZIO.yieldNow).fork
+          _     <- fiber.status.repeatUntil(_.isSuspended)
+          effect = fiber.interrupt *> ZIO.succeed(done.countDown())
+          completed <- ZIO.succeed {
+                         Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
+                         done.await(30, TimeUnit.SECONDS)
+                       }
+        } yield assertTrue(completed)
+      } @@ TestAspect.withLiveClock,
       test("Runtime.unsafe.run passes host thread's interruption to fork and waits for fork interruption to finish") {
         val rtm                     = Runtime.default.unsafe
         implicit val unsafe: Unsafe = Unsafe.unsafe
