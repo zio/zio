@@ -81,12 +81,11 @@ test("a whole Double renders as text") {
 
 ## Version-specific Tests
 
-Various test aspects can be used to run tests for specific versions of Scala: Scala 2 (any version), 2.12, 2.13 and 3. They have the same shapes as the platform aspects, with these names:
+Various test aspects can be used to run tests for specific versions of Scala: Scala 2, 2.13 and 3. They have the same shapes as the platform aspects, with these names:
 
 | Version    | Runs the test only there | Ignores the test there | Applies an aspect only there |
 |------------|--------------------------|------------------------|------------------------------|
 | Scala 2    | `scala2Only`             | `exceptScala2`         | `scala2(aspect)`             |
-| Scala 2.12 | `scala212Only`           | `exceptScala212`       | `scala212(aspect)`           |
 | Scala 2.13 | `scala213Only`           | `exceptScala213`       | `scala213(aspect)`           |
 | Scala 3    | `scala3Only`             | `exceptScala3`         | `scala3(aspect)`             |
 
