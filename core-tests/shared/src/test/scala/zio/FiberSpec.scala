@@ -145,6 +145,20 @@ object FiberSpec extends ZIOBaseSpec {
           _        <- fiber2.await
         } yield assertCompletes
       } @@ exceptJS(nonFlaky),
+      test("interruptAll goes through the fibers only once") {
+        for {
+          fiber <- ZIO.never.forkDaemon
+          calls <- Ref.make(0)
+          // Like a view that filters by `isAlive`, this one is empty after the fiber has ended.
+          fibers = List(fiber).view.filter { _ =>
+                     Unsafe.unsafe(implicit unsafe =>
+                       calls.asInstanceOf[Ref.Atomic[Int]].unsafe.updateAndGet(_ + 1)
+                     ) == 1
+                   }
+          result <- Fiber.interruptAll(fibers).exit
+          exit   <- fiber.interrupt
+        } yield assertTrue(result.isSuccess, exit.isInterrupted)
+      },
       test("await does not return until all fibers have completed execution") {
         for {
           ref   <- Ref.make(0)

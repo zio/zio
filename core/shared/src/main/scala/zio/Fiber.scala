@@ -1295,7 +1295,12 @@ object Fiber extends FiberPlatformSpecific {
    *   `UIO[Unit]`
    */
   def interruptAllAs(fiberId: FiberId)(fs: Iterable[Fiber[Any, Any]])(implicit trace: Trace): UIO[Unit] =
-    ZIO.foreachDiscard(fs)(_.interruptAsFork(fiberId)) *> ZIO.foreachDiscard(fs)(_.await)
+    ZIO.suspendSucceed {
+      // Goes through `fs` only once. It can be a view that filters by the state
+      // of the fibers, which would then give other fibers the second time.
+      val fibers = Chunk.fromIterable(fs)
+      ZIO.foreachDiscard(fibers)(_.interruptAsFork(fiberId)) *> ZIO.foreachDiscard(fibers)(_.await)
+    }
 
   /**
    * A fiber that is already interrupted, with an interruption that names the
