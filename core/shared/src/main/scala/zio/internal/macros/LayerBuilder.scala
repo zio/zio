@@ -185,7 +185,10 @@ final case class LayerBuilder[Type, Expr](
       reportWarn(message)
     }
 
-    val unusedRemainderLayers = remainderNodes.filterNot(node => usedLayers(showExpr(node.value)))
+    // Compares the expressions and not their printed code: on Scala 2 the code is
+    // printed without type parameters, so all remainder layers look the same.
+    val usedExprs             = tree.toList
+    val unusedRemainderLayers = remainderNodes.filterNot(node => usedExprs.contains(node.value))
 
     method match {
       case ProvideMethod.Provide => ()
