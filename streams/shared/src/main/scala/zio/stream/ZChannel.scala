@@ -2361,10 +2361,12 @@ object ZChannel {
         val bufferSize0    = bufferSize
         val mergeStrategy0 = mergeStrategy
         val outgoing       = Queue.unsafe.bounded[Result](bufferSize0, fiberId)(Unsafe)
-        val cancelers      = Queue.unsafe.unbounded[Promise[Nothing, Unit]](fiberId)(Unsafe)
-        val lastDone       = new AtomicReference[OutDone](NoValue.asInstanceOf[OutDone])
-        val errorSignal    = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
-        val permits        = Semaphore.unsafe.make(n0)(Unsafe)
+        // The cancelers of the running inner channels, oldest first. Only used by
+        // `BufferSliding`, and guarded by its own lock.
+        val cancelers   = new java.util.LinkedHashSet[Promise[Nothing, Unit]]()
+        val lastDone    = new AtomicReference[OutDone](NoValue.asInstanceOf[OutDone])
+        val errorSignal = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+        val permits     = Semaphore.unsafe.make(n0)(Unsafe)
 
         type Pull[A] = ZIO[Env, Either[OutErr, OutDone], A]
 
@@ -2414,32 +2416,44 @@ object ZChannel {
             val canceler = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
             val latch    = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
 
+            // Makes room for the new channel, and returns the canceler of the
+            // channel that has to stop, or null if there is room.
+            def register(): Promise[Nothing, Unit] =
+              cancelers.synchronized {
+                val oldest =
+                  if (cancelers.size >= n0 && !cancelers.isEmpty) {
+                    val iterator = cancelers.iterator
+                    val canceler = iterator.next()
+                    iterator.remove()
+                    canceler
+                  } else null
+                cancelers.add(canceler)
+                oldest
+              }
+
+            val unregister = ZIO.succeed(cancelers.synchronized(cancelers.remove(canceler)))
+
             for {
-              size <- cancelers.size
-              _    <- ZIO.when(size >= n0)(cancelers.take.flatMap(_.succeedUnit))
-              _    <- cancelers.offer(canceler)
+              oldest <- ZIO.succeed(register())
+              _      <- if (oldest eq null) ZIO.unit else oldest.succeedUnit
               raceIOs =
                 ZIO.scopedWith { scope =>
                   (incoming >>> channel)
                     .toPullInAlt(scope)
                     .flatMap(evaluatePull(_).race(canceler.await.interruptible))
                 }
+              // A channel that ends gives up its place before its permit, so that
+              // the next channel doesn't stop another one to get in.
               _ <- permits
-                     .withPermit(latch.succeedUnit *> raceIOs)
+                     .withPermit((latch.succeedUnit *> raceIOs).ensuring(unregister))
                      .interruptible
                      .forkIn(childScope)
               _ <- latch.await
             } yield ()
           }
 
-        val setFinalizers: UIO[Unit] =
-          ZIO.uninterruptible {
-            scope.addFinalizer(outgoing.shutdown) *>
-              scope.addFinalizer(cancelers.shutdown)
-          }
-
         for {
-          _          <- setFinalizers
+          _          <- scope.addFinalizer(outgoing.shutdown)
           pull       <- (incoming >>> channels).toPullInAlt(scope)
           childScope <- scope.fork
           _ <- (
