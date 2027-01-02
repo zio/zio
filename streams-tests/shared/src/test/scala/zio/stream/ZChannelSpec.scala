@@ -684,7 +684,7 @@ object ZChannelSpec extends ZIOBaseSpec {
           } yield assert(left)(fails(equalTo("boom"))) && assert(right)(fails(equalTo("boom"))) && assertTrue(
             count == 2
           )
-        }
+        } @@ TestAspect.timeout(10.seconds)
       ),
       suite("ZChannel#mergeAll")(
         test("simple merge all") {
