@@ -376,7 +376,8 @@ object ZPool {
         if (down)
           items.awaitShutdown -> true
         else
-          getAndShutdown.ensuring(items.awaitShutdown) -> true
+          // Waits also after a defect. Not `ensuring`: the wait must stay interruptible.
+          getAndShutdown.exit.flatMap(exit => items.awaitShutdown *> exit) -> true
       }.flatten
   }
 
