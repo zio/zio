@@ -218,6 +218,10 @@ const config = {
               href: '/faq',
             },
             {
+              label: 'Best Practices',
+              href: '/best-practices',
+            },
+            {
               label: 'Adopters',
               href: '/adopters',
             },
@@ -590,6 +594,7 @@ const config = {
           'resources/**',
           'events/**',
           'faq.md',
+          'best-practices.md',
         ],
         excludeImports: true,
         removeDuplicateHeadings: true,

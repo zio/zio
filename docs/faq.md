@@ -232,6 +232,8 @@ To run both effects, combine them with `ZIO#*>` or write them in a `for` compreh
 scalacOptions += "-Wnonunit-statement"
 ```
 
+Pair it with `-Xfatal-warnings` on Scala 2.13 or `-Werror` on Scala 3 to make the warning an error. [Best Practices](best-practices.md#suggested-compiler-options) lists the options by Scala version, covers discarded `TestResult` values in tests, and explains what `-Ywarn-value-discard` does and does not catch.
+
 ## See Also
 
 - [state management](reference/state-management/index.md) — Overview of state management approaches in ZIO, covering recursion, global shared state with Ref, and fiber-local state with FiberRef and ZState.
