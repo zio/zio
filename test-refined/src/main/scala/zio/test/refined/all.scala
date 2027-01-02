@@ -27,9 +27,10 @@ import zio.test.refined.types.AllTypesInstances
  * and `MD5`). The `*Gen` members (for example `intGreaterThanGen`) return plain
  * `Gen` values, and the implicit members wrap them as `DeriveGen`.
  *
- * For `String Refined StartsWith[S]` and `String Refined EndsWith[S]` this
- * import makes the implicit search ambiguous on Scala 2 and finds no instance
- * on Scala 3; call a `*Gen` member such as `startsWithStringGen` instead.
+ * For `String Refined StartsWith[S]` and `String Refined EndsWith[S]` the
+ * implicit search uses the plain instance on Scala 2, so a generated string can
+ * be only `S`. It finds no instance on Scala 3; call a `*Gen` member such as
+ * `startsWithStringGen` there.
  *
  * On Scala 3, implicit search does not find the instances whose bound is a
  * literal type, such as `Int Refined Greater[5]`, `Refined[Int, Equal[3]]` and
