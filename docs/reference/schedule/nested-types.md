@@ -109,7 +109,7 @@ object Schedule {
 }
 ```
 
-`Interval.after(start)` creates an interval with no upper bound — used by schedules that always continue. `Interval.before(end)` creates an interval with no lower bound. `Interval.empty` has `start == end`. The `Interval.apply` constructor canonicalises: if `start > end`, the result is `Interval.empty`. A zero-width interval (`start == end`) is constructed as a distinct object from `Interval.empty`, but `Interval#isEmpty` still reports `true` for it (`isEmpty` is defined as `start.compareTo(end) >= 0`), so it behaves identically to `Interval.empty` in practice.
+`Interval.after(start)` creates an interval with no upper bound — used by schedules that always continue. `Interval.before(end)` creates an interval with no lower bound. `Interval.empty` has `start == end`. The `Interval.apply` constructor canonicalises: if `start > end`, the result is `Interval.empty`. A zero-width interval (`start == end`) is a distinct object from `Interval.empty`. `Interval#isEmpty` is `true` for both (it is defined as `start.compareTo(end) >= 0`), but only the zero-width interval has a useful start: a set of intervals keeps it, and a schedule that continues with it runs at that moment. `Interval.empty` is never added to a set.
 
 | Method                 | Description                                                                  |
 |------------------------|-------------------------------------------------------------------------------|
