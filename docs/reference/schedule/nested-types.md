@@ -109,11 +109,11 @@ object Schedule {
 }
 ```
 
-`Interval.after(start)` creates an interval with no upper bound — used by schedules that always continue. `Interval.before(end)` creates an interval with no lower bound. `Interval.empty` has `start == end`. The `Interval.apply` constructor canonicalises: if `start > end`, the result is `Interval.empty`. A zero-width interval (`start == end`) is constructed as a distinct object from `Interval.empty`, but `Interval#isEmpty` still reports `true` for it (`isEmpty` is defined as `start.compareTo(end) >= 0`), so it behaves identically to `Interval.empty` in practice.
+`Interval.after(start)` creates an interval with no upper bound — used by schedules that always continue. `Interval.before(end)` creates an interval with no lower bound. `Interval.empty` has `start == end`. The `Interval.apply` constructor canonicalises: if `start > end`, the result is `Interval.empty`. A zero-width interval (`start == end`) is a distinct object from `Interval.empty`. `Interval#isEmpty` is `true` for both (it is defined as `start.compareTo(end) >= 0`), but only the zero-width interval has a useful start: a set of intervals keeps it, and a schedule that continues with it runs at that moment. `Interval.empty` is never added to a set.
 
 | Method                 | Description                                                                  |
 |------------------------|-------------------------------------------------------------------------------|
-| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`; throws `java.lang.ArithmeticException` for intervals over about 292 years, such as `Interval.after(t)` |
+| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`; `Duration.Infinity` for intervals over about 292 years, such as `Interval.after(t)` |
 | `intersect(that)`      | Overlapping sub-interval; an empty interval (`Interval#isEmpty` is `true`) if the two intervals do not overlap |
 | `min(that)`            | The interval `min` selects — see the note below for the exact rule           |
 | `max(that)`            | The other interval — whichever one `min` did not select                      |
@@ -153,7 +153,7 @@ object Schedule {
 }
 ```
 
-`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `nonEmpty` is `true` when the set holds at least one interval, even an empty one such as `Interval.empty`. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
+`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `nonEmpty` is `true` when the set holds at least one interval; `Interval.empty` is never added to a set. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
 
 `Intervals#union` (alias `||`) keeps the time that is in either set, and merges overlapping and touching intervals into one. `Intervals#intersect` (alias `&&`) keeps the time that is in both sets. One interval can overlap several intervals of the other set, and the result holds each of these overlaps. To see this, we define one hour and three one-minute windows inside it:
 

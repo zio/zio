@@ -1835,12 +1835,14 @@ object Schedule {
       !isEmpty
 
     /**
-     * Returns the time from `start` to `end`. Throws a
-     * `java.lang.ArithmeticException` when the interval is too long to count
-     * in nanoseconds as a `Long` (about 292 years), for example an interval
-     * created with `Interval.after`, which ends at `OffsetDateTime.MAX`.
+     * Returns the time from `start` to `end`, or `Duration.Infinity` when the
+     * interval is too long to count in nanoseconds as a `Long` (about 292
+     * years), for example an interval created with `Interval.after`, which ends
+     * at `OffsetDateTime.MAX`.
      */
-    final def size: Duration = Duration.fromNanos(java.time.Duration.between(start, end).toNanos)
+    final def size: Duration =
+      // `OffsetDateTime.MAX` cannot change its offset on Scala.js and Scala Native, so this compares instants
+      Duration.fromJava(Duration.fromInterval(start.toInstant, end.toInstant))
   }
 
   /**
@@ -1986,8 +1988,7 @@ object Schedule {
       self.start.isBefore(that.start)
 
     /**
-      * Whether this set holds at least one interval. A set that holds only an
-      * empty interval, such as `Intervals(Interval.empty)`, is non-empty.
+      * Whether this set holds at least one interval.
       */
     def nonEmpty: Boolean =
       !intervals.isEmpty
@@ -2006,11 +2007,12 @@ object Schedule {
 
     /**
      * Constructs a set of intervals from the specified intervals, merging them
-     * with `union`.
+     * with `union`. `Interval.empty` adds nothing to the set.
      */
     def apply(intervals: Interval*): Intervals =
       intervals.foldLeft(Intervals.empty) { (intervals, interval) =>
-        intervals.union(Intervals(List(interval)))
+        if (interval eq Interval.empty) intervals
+        else intervals.union(Intervals(List(interval)))
       }
 
     /**
