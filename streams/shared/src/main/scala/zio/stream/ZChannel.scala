@@ -741,13 +741,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
         val failureRef  = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
-        val setFinalizer: UIO[Unit] =
-          ZIO.uninterruptible {
-            scope.addFinalizer(outgoing.shutdown)
-          }
-
         for {
-          _          <- setFinalizer
           pull       <- (queueReader >>> self).toPullInAlt(scope)
           childScope <- scope.fork
           processElems = pull.flatMap { outElem =>
@@ -784,7 +778,12 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                            })
                            .ignore
 
-          _ <- (processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)).forkIn(scope)
+          producer = processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)
+          // The finalizers run in reverse order. When the scope closes, the queue must be shut down before the producer is
+          // interrupted: the last message of the producer could otherwise wait forever for space in the queue.
+          _ <- ZIO.uninterruptibleMask { restore =>
+                 restore(producer).forkIn(scope) *> scope.addFinalizer(outgoing.shutdown)
+               }
         } yield {
           lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
             ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
@@ -836,13 +835,14 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
         val failure     = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
-        val setFinalizer: UIO[Unit] =
-          ZIO.uninterruptible {
-            scope.addFinalizer(outgoing.shutdown)
-          }
+        def offerFailure(cause: Cause[Nothing]): UIO[Any] = {
+          val offer = outgoing.offer(UnorderedResult.Failure)
+
+          if (cause.isInterruptedOnly) offer
+          else failure.update(_ && cause) *> offer
+        }
 
         for {
-          _          <- setFinalizer
           pull       <- (queueReader >>> self).toPullInAlt(scope)
           childScope <- scope.fork
           processElems = pull.flatMap { outElem =>
@@ -871,17 +871,27 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                                failure.update(_ && Cause.fail(x.value)) *>
                                  outgoing.offer(UnorderedResult.Failure)
                              case Left(x: Right[OutErr, OutDone]) =>
-                               permits.withPermits(n0)(ZIO.unit).interruptible *>
-                                 outgoing.offer(UnorderedResult.Done(x.value))
-                             case Right(cause) =>
-                               val continue = outgoing.offer(UnorderedResult.Failure)
-
-                               if (cause.isInterruptedOnly) continue
-                               else failure.update(_ && cause) *> continue
+                               // `errorSignal` interrupts this wait, and also the element that failed, maybe before
+                               // this element offers its `Failure`. The writer needs one, so offer it here too.
+                               permits
+                                 .withPermits(n0)(ZIO.unit)
+                                 .interruptible
+                                 .foldCauseZIO(
+                                   offerFailure,
+                                   _ =>
+                                     if (errorSignal.unsafe.isDone(Unsafe)) outgoing.offer(UnorderedResult.Failure)
+                                     else outgoing.offer(UnorderedResult.Done(x.value))
+                                 )
+                             case Right(cause) => offerFailure(cause)
                            })
                            .ignore
 
-          _ <- (processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)).forkIn(scope)
+          producer = processElems raceFirst ZChannel.awaitErrorSignal(childScope, fiberId)(errorSignal)
+          // The finalizers run in reverse order. When the scope closes, the queue must be shut down before the producer is
+          // interrupted: the last message of the producer could otherwise wait forever for space in the queue.
+          _ <- ZIO.uninterruptibleMask { restore =>
+                 restore(producer).forkIn(scope) *> scope.addFinalizer(outgoing.shutdown)
+               }
         } yield {
           lazy val writer: ZChannel[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] =
             ZChannel.unwrap[Env1, Any, Any, Any, OutErr1, OutElem2, OutDone] {
@@ -2056,11 +2066,41 @@ object ZChannel {
   def writeChunk[Out](
     outs: Chunk[Out]
   )(implicit trace: Trace): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] = {
-    def writer(idx: Int, len: Int): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
-      if (idx == len) ZChannel.unit
-      else ZChannel.write(outs(idx)) *> writer(idx + 1, len)
+    val len = outs.length
 
-    writer(0, outs.size)
+    if (len == 0) ZChannel.unit
+    else if (len == 1) ZChannel.write(outs(0))
+    else
+      // Suspended, so that each run of the channel has its own `ChunkWriter`, and so its own index
+      ZChannel.suspend(new ChunkWriter(outs).writeNext())
+  }
+
+  /**
+   * Writes the elements of `outs`, which has at least one, for one run of
+   * `writeChunk`. It is itself the function that continues after each element,
+   * so all the elements share one continuation. `flatMap` would build one for
+   * each.
+   */
+  private final class ChunkWriter[Out](outs: Chunk[Out])(implicit trace: Trace)
+      extends (Unit => ZChannel[Any, Any, Any, Any, Nothing, Out, Unit]) {
+    private[this] val lastIdx = outs.length - 1
+    private[this] var idx     = 0
+
+    private[this] val thenWriteNext =
+      new Fold.K[Any, Any, Any, Any, Nothing, Nothing, Out, Unit, Unit](this, Fold.failCauseIdentity)
+
+    def apply(unit: Unit): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] =
+      writeNext()
+
+    def writeNext(): ZChannel[Any, Any, Any, Any, Nothing, Out, Unit] = {
+      val emit   = ZChannel.write(outs(idx))
+      val isLast = idx == lastIdx
+      idx += 1
+
+      // The last element needs no continuation: writing it ends with `Unit`, as the channel does
+      if (isLast) emit
+      else Fold[Any, Any, Any, Any, Nothing, Nothing, Out, Unit, Unit](emit, thenWriteNext)
+    }
   }
 
   /**

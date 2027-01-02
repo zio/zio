@@ -91,6 +91,16 @@ object TQueueSpec extends ZIOBaseSpec {
         } yield (ans, size)
         assertZIO(tx.commit)(equalTo((Chunk(1, 2, 3), 2)))
       },
+      test("offerAll to a sliding queue keeps the newest values") {
+        val tx = for {
+          tq     <- TQueue.sliding[Int](3)
+          r1     <- tq.offerAll(List(1, 2, 3, 4, 5))
+          first  <- tq.peekAll
+          r2     <- tq.offerAll(List(6, 7))
+          second <- tq.takeAll
+        } yield (r1, first, r2, second)
+        assertZIO(tx.commit)(equalTo((true, Chunk(3, 4, 5), true, Chunk(5, 6, 7))))
+      },
       test("offerAll & takeAll") {
         val tx = for {
           tq  <- TQueue.bounded[Int](5)

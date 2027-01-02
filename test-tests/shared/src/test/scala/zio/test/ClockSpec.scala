@@ -64,6 +64,14 @@ object ClockSpec extends ZIOBaseSpec {
           time2 <- currentTime(TimeUnit.NANOSECONDS)
         } yield assert(time2 - time1)(equalTo(1.millis.toNanos))
       },
+      test("currentTime is not truncated to milliseconds") {
+        for {
+          _      <- adjust(1234567.nanos)
+          nanos  <- currentTime(TimeUnit.NANOSECONDS)
+          micros <- currentTime(TimeUnit.MICROSECONDS)
+          millis <- currentTime(TimeUnit.MILLISECONDS)
+        } yield assertTrue(nanos == 1234567L, micros == 1234L, millis == 1L)
+      },
       test("adjust correctly advances currentTime using ChronoUnit") {
         for {
           time1 <- currentTime(ChronoUnit.NANOS)

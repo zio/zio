@@ -97,8 +97,8 @@ object MyersDiff {
 
   def diff(original: String, modified: String): DiffResult[String] =
     diff(
-      Chunk.fromIterable(original.split("\n")),
-      Chunk.fromIterable(modified.split("\n"))
+      Chunk.fromIterable(original.split("\n", -1)),
+      Chunk.fromIterable(modified.split("\n", -1))
     )
 
   def diff[A](original: Chunk[A], modified: Chunk[A]): DiffResult[A] = {

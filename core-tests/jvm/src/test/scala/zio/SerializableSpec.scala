@@ -173,6 +173,17 @@ object SerializableSpec extends ZIOBaseSpec {
         deserialized <- serializeAndBack(chunk)
       } yield assert(deserialized)(equalTo(chunk))
     },
+    test("Chunk.toPackedByte, toPackedInt and toPackedLong are serializable") {
+      val bits      = Chunk(true, false, true, true)
+      val bigEndian = Chunk.BitChunk.Endianness.BigEndian
+      for {
+        bytes <- serializeAndBack(bits.toPackedByte)
+        ints  <- serializeAndBack(bits.toPackedInt(bigEndian))
+        longs <- serializeAndBack(bits.toPackedLong(bigEndian))
+      } yield assert(bytes)(equalTo(bits.toPackedByte)) &&
+        assert(ints)(equalTo(bits.toPackedInt(bigEndian))) &&
+        assert(longs)(equalTo(bits.toPackedLong(bigEndian)))
+    },
     test("Chunk.++ is serializable") {
       val chunk = Chunk.single(1) ++ Chunk.single(2)
       for {

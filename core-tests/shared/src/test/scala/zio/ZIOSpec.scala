@@ -988,6 +988,39 @@ object ZIOSpec extends ZIOBaseSpec {
         } yield assert(rs)(hasSize(equalTo(as.length))) &&
           assert(rs.toSet)(equalTo(as.toList.toSet))
       },
+      test("passes null elements to the function when the parallelism is limited") {
+        val as = List(null, "a", null, "b")
+        for {
+          ref <- Ref.make(List.empty[String])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.count(_ eq null) == 2, rs.filter(_ ne null).toSet == Set("a", "b"))
+      },
+      test("passes null elements after a boxed primitive when the parallelism is limited") {
+        val as = List[Any](1, null, 2)
+        for {
+          ref <- Ref.make(List.empty[Any])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.toSet == Set[Any](1, null, 2))
+      },
+      test("runs exactly the elements of a collection whose size changes when the parallelism is limited") {
+        def collection(reported: Int, actual: Int): Iterable[Int] =
+          new Iterable[Int] {
+            override def size: Int      = reported
+            def iterator: Iterator[Int] = Iterator.range(0, actual)
+          }
+        def run(as: Iterable[Any]): UIO[List[Any]] =
+          for {
+            ref <- Ref.make(List.empty[Any])
+            _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+            rs  <- ref.get
+          } yield rs
+        for {
+          shrunk <- run(collection(reported = 5, actual = 3))
+          grown  <- run(collection(reported = 3, actual = 5))
+        } yield assertTrue(shrunk.toSet == Set[Any](0, 1, 2), grown.toSet == Set[Any](0, 1, 2, 3, 4))
+      },
       test("completes on empty input") {
         ZIO.foreachParDiscard(Nil)(_ => ZIO.unit).as(assertCompletes)
       }
@@ -1980,6 +2013,12 @@ object ZIOSpec extends ZIOBaseSpec {
           res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
         } yield assert(res._1)(equalTo(List(0, 2, 4, 6, 8))) && assert(res._2)(equalTo(List(1, 3, 5, 7, 9)))
       } @@ zioTag(errors),
+      test("keeps the order of the elements of a chunk") {
+        val in = Chunk.range(0, 10)
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
+        } yield assertTrue(res._1 == List(0, 2, 4, 6, 8), res._2 == List(1, 3, 5, 7, 9))
+      } @@ zioTag(errors),
       test("evaluates effects in correct order") {
         implicit val canFail = CanFail
         val as               = List(2, 4, 6, 3, 5, 6)
@@ -1988,7 +2027,19 @@ object ZIOSpec extends ZIOBaseSpec {
           _       <- ZIO.partition(as)(a => ref.update(a :: _))
           effects <- ref.get.map(_.reverse)
         } yield assert(effects)(equalTo(List(2, 4, 6, 3, 5, 6)))
-      }
+      },
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partition(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
+      } @@ zioTag(errors)
     ),
     suite("partitionPar")(
       test("collects a lot of successes") {
@@ -2009,6 +2060,18 @@ object ZIOSpec extends ZIOBaseSpec {
         for {
           res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
         } yield assert(res._1)(equalTo(List(0, 2, 4, 6, 8))) && assert(res._2)(equalTo(List(1, 3, 5, 7, 9)))
+      } @@ zioTag(errors),
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
       } @@ zioTag(errors)
     ),
     suite("partitionParN")(

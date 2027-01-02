@@ -43,7 +43,7 @@ object MavenJunitSpec extends ZIOSpecDefault {
     },
     test("Spec tags are exposed to junit") {
       ZIO
-        .foreach(Seq(Set("a") -> 2, Set("b") -> 2, Set("tagged") -> 4, Set("a", "b") -> 3)) {
+        .foreach(Seq(Set("a") -> 2, Set("b") -> 2, Set("tagged") -> 5, Set("a", "b") -> 3)) {
           case (tags, expectedTests) =>
             for {
               mvn       <- makeMaven

@@ -37,9 +37,10 @@ sealed case class Summary(
 
   /**
    * Returns this summary updated with one execution event. A `Test` event adds
-   * one to `success`, `fail` or `ignore`; a failed `Test` event and a
-   * `RuntimeFailure` event also add their failure to `failureDetails`; other
-   * events leave the counts and failure details unchanged.
+   * one to `success`, `fail` or `ignore`, and a `RuntimeFailure` event adds one
+   * to `fail`; a failed `Test` event and a `RuntimeFailure` event also add
+   * their failure to `failureDetails`; other events leave the counts and
+   * failure details unchanged.
    */
   final def add(executionEvent: ExecutionEvent)(implicit trace: Trace): Summary =
     SummaryBuilder.buildSummary(executionEvent, self)

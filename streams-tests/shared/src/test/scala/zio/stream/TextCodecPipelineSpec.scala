@@ -736,6 +736,40 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             )
         }
       ),
+      suite("Small buffers")(
+        test("encodeCharsWith encodes characters that are larger than its buffer") {
+          val text = "a\u4e2d\ud83d\ude00b"
+          check(Gen.int(1, 4)) { bufferSize =>
+            ZStream
+              .fromChunk(Chunk.fromArray(text.toCharArray))
+              .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, bufferSize))
+              .runCollect
+              .map(out => assertTrue(out == Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8))))
+          }
+        },
+        test("decodeCharsWith decodes characters that are larger than its buffer") {
+          val text = "a\u4e2d\ud83d\ude00b"
+          check(Gen.int(1, 4)) { bufferSize =>
+            ZStream
+              .fromChunk(Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8)))
+              .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, bufferSize))
+              .runCollect
+              .map(out => assertTrue(out.mkString == text))
+          }
+        },
+        test("encodeCharsWith and decodeCharsWith finish with small buffers in charsets with long characters") {
+          val text     = "a\u4e2db"
+          val charsets = Chunk("UTF-16", "UTF-32", "ISO-2022-KR").map(Charset.forName(_))
+          check(Gen.fromIterable(charsets), Gen.int(0, 4)) { (charset, bufferSize) =>
+            val chars = Chunk.fromArray(text.toCharArray)
+            val bytes = Chunk.fromArray(text.getBytes(charset))
+            for {
+              encoded <- ZStream.fromChunk(chars).via(ZPipeline.encodeCharsWith(charset, bufferSize)).runCollect
+              decoded <- ZStream.fromChunk(bytes).via(ZPipeline.decodeCharsWith(charset, bufferSize)).runCollect
+            } yield assertTrue(encoded == bytes, decoded.mkString == text)
+          }
+        } @@ jvmOnly
+      ),
       suite("Coding errors")(
         test("decodeCharsWithDecoder replaces malformed input when the decoder is set to REPLACE") {
           ZStream
@@ -791,12 +825,14 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
           } yield assertTrue(first == Chunk('a', 'b'), second == Chunk('a', 'b'))
         },
         test("decodeCharsWith decodes a chunk longer than its buffer") {
+          // 35 bytes, and the 16th one is in the middle of a character
+          val text = "a\u00e9\u20acb" * 5
           for {
             result <- ZStream
-                        .fromChunk(bytes(0x61, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0x62))
-                        .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, 4))
+                        .fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text))
+                        .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, 16))
                         .runCollect
-          } yield assertTrue(result == Chunk('a', '\u00e9', '\u20ac', 'b'))
+          } yield assertTrue(result.mkString == text)
         },
         test("decodeCharsWith decodes a character cut between two chunks") {
           for {
@@ -807,12 +843,13 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
           } yield assertTrue(result == Chunk('a', '\u20ac', 'b'))
         },
         test("encodeCharsWith encodes a chunk longer than its buffer") {
+          val text = "a\u00e9\u20acb" * 5
           for {
             result <- ZStream
-                        .fromChunk(Chunk('a', '\u00e9', '\u20ac', 'b', 'c'))
-                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, 4))
+                        .fromChunk(Chunk.fromArray(text.toCharArray))
+                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, 16))
                         .runCollect
-          } yield assertTrue(result == bytes(0x61, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0x62, 0x63))
+          } yield assertTrue(result == stringToByteChunkOf(StandardCharsets.UTF_8, text))
         },
         test("encodeCharsWith encodes a surrogate pair cut between two chunks") {
           for {

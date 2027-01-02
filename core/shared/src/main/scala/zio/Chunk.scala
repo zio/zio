@@ -16,7 +16,7 @@
 
 package zio
 
-import zio.internal.NoValue
+import zio.internal.{NoValue, Platform}
 
 import java.nio._
 import java.nio.charset.Charset
@@ -384,10 +384,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Drops the first `n` elements of the chunk. Returns the chunk unchanged when
-   * `n <= 0`, and an empty chunk when `n` is at least the length. On the chunks
-   * of booleans that `asBitsByte`, `asBitsInt`, `asBitsLong`, `&`, `|`, `^`,
-   * `negate` and `ChunkBuilder.Boolean` return, a negative `n` gives a chunk
-   * with more elements than the original instead.
+   * `n <= 0`, and an empty chunk when `n` is at least the length.
    */
   override def drop(n: Int): Chunk[A] = {
     val len = self.length
@@ -535,16 +532,34 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
   override def filter(f: A => Boolean): Chunk[A] = {
     val iterator = self.chunkIterator
     var index    = 0
-    val builder  = ChunkBuilder.make[A]()
-    builder.sizeHint(length)
-    while (iterator.hasNextAt(index)) {
-      val a = iterator.nextAt(index)
+    while (iterator.hasNextAt(index) && f(iterator.nextAt(index))) {
       index += 1
-      if (f(a)) {
-        builder += a
-      }
     }
-    builder.result()
+
+    // Not `hasNextAt`: a chunk backed by a `scala.Iterator` has already consumed the rejected element
+    val keepsAll = index == length
+    if (keepsAll) self
+    else {
+      val builder = ChunkBuilder.make[A]()
+      builder.sizeHint(length - 1) // `f` rejected the element at `index`
+
+      val prefix = self.chunkIterator
+      var i      = 0
+      while (i < index) {
+        builder += prefix.nextAt(i)
+        i += 1
+      }
+
+      index += 1
+      while (iterator.hasNextAt(index)) {
+        val a = iterator.nextAt(index)
+        index += 1
+        if (f(a)) {
+          builder += a
+        }
+      }
+      builder.result()
+    }
   }
 
   /**
@@ -998,10 +1013,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
 
   /**
    * Takes the first `n` elements of the chunk. Returns an empty chunk when `n
-   * <= 0`, and the chunk unchanged when `n` is at least the length. On the
-   * chunks of booleans that `asBitsByte`, `asBitsInt`, `asBitsLong`, `&`, `|`,
-   * `^`, `negate` and `ChunkBuilder.Boolean` return, a negative `n` gives a
-   * chunk with a negative length instead.
+   * <= 0`, and the chunk unchanged when `n` is at least the length.
    */
   override def take(n: Int): Chunk[A] =
     if (n <= 0) Chunk.Empty
@@ -1083,7 +1095,7 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
       self.toArray(0, dest)
       dest
     } catch {
-      case _: ClassCastException =>
+      case _: ClassCastException | _: ArrayStoreException =>
         val dest = Array.ofDim[AnyRef](self.length).asInstanceOf[Array[A1]]
         self.toArray(0, dest)
         dest
@@ -1673,6 +1685,36 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
   /**
+   * Returns the class tag of an array for elements of `classTag`, followed by
+   * the ones of the chunk. An array of primitives is kept when it can, because
+   * boxing its elements is slow. An element of another class then throws when
+   * it's copied into the array.
+   */
+  private[zio] def commonClassTag[A](classTag: ClassTag[A], chunk: Chunk[A]): ClassTag[A] = {
+    val chunkClassTag = classTagOf(chunk)
+
+    if (classTag == chunkClassTag) classTag
+    // A `null` copied into an `Array[Int]` becomes `0` without any exception. On Scala.js, an element of another class
+    // doesn't throw either.
+    else if (
+      classTag.runtimeClass.isPrimitive && !Platform.isJS &&
+      (chunkClassTag.runtimeClass.isPrimitive || !holdsNull(chunk))
+    ) classTag
+    else ClassTag.AnyRef.asInstanceOf[ClassTag[A]]
+  }
+
+  private def holdsNull(chunk: Chunk[Any]): Boolean = {
+    val iterator = chunk.chunkIterator
+    var index    = 0
+    var found    = false
+    while (!found && iterator.hasNextAt(index)) {
+      found = iterator.nextAt(index) == null
+      index += 1
+    }
+    found
+  }
+
+  /**
    * Evidence that a chunk of `T` can be converted to text, used by
    * `Chunk#asString` and `Chunk#asBase64String`. Instances exist for `Byte`,
    * `Char` and `String`.
@@ -1984,22 +2026,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override def filter(f: A => Boolean): Chunk[A] = {
-      val len     = self.length
-      val builder = ChunkBuilder.make[A]()
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder += elem
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = ChunkBuilder.make[A]()
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder += self(j)
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder += elem
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     override def foldLeft[S](s0: S)(f: (S, A) => S): S = {
@@ -2234,7 +2292,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
    * Bit operations on a primitive type `T` (`Byte`, `Int` or `Long`), used to
    * pack chunks of booleans.
    */
-  private[zio] trait BitOps[T] {
+  private[zio] trait BitOps[T] extends Serializable {
 
     /** The value with no bit set. */
     def zero: T
@@ -2329,8 +2387,15 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
 
     protected def newBitChunk(chunk: Chunk[T], min: Int, max: Int): BitChunk[T]
 
+    // The elements that hold the bits, when both indexes are on an element
+    // boundary. An unsliced chunk is returned as it is, without using
+    // maxBitIndex as a position: it overflows when there are 2^31 bits or more.
+    protected def wholeElements: Chunk[T] =
+      if (minBitIndex == 0 && maxBitIndex == chunk.length << bitsLog2) chunk
+      else chunk.take(maxBitIndex >> bitsLog2).drop(minBitIndex >> bitsLog2)
+
     override def drop(n: Int): Chunk[Boolean] = {
-      val index  = (minBitIndex + n) min maxBitIndex
+      val index  = minBitIndex + ((n max 0) min length)
       val toDrop = index >> bitsLog2
       val min    = index & bits - 1
       val max    = maxBitIndex - index + min
@@ -2338,7 +2403,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     }
 
     override def take(n: Int): Chunk[Boolean] = {
-      val index  = (minBitIndex + n) min maxBitIndex
+      val index  = minBitIndex + ((n max 0) min length)
       val toTake = (index + bits - 1) >> bitsLog2
       newBitChunk(chunk.take(toTake), minBitIndex, index)
     }
@@ -2405,14 +2470,14 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       val lo = from max 0
       if (lo <= 0 && until >= self.length) self
       else if (lo >= self.length || until <= lo) newBitChunk(Chunk.empty, 0, 0)
-      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + until min self.maxBitIndex)
+      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + (until min self.length))
     }
 
     def sliceIterator(offset: Int, length: Int): ChunkIterator[Boolean] = {
       val lo = offset max 0
       if (lo <= 0 && length >= self.length) self
       else if (lo >= self.length || length <= 0) ChunkIterator.empty
-      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + lo + length min self.maxBitIndex)
+      else newBitChunk(chunk, self.minBitIndex + lo, self.minBitIndex + lo + (length min (self.length - lo)))
     }
 
   }
@@ -2484,7 +2549,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         val maxByte      = bytes(maxByteIndex)
         val maxByteValue = (maxByte & 0xff) >> bits - (maxBitIndex & bits - 1)
         bytes.slice(minByteIndex, maxByteIndex) :+ maxByteValue.toByte
-      } else bytes
+      } else wholeElements
 
     private def nthByte(n: Int): Byte = {
       val offset    = minBitIndex & 7
@@ -2653,8 +2718,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         if (self.endianness == endianness) fullInts :+ respectEndian(endianness, maxIntValue)
         else fullInts.map(Integer.reverse) :+ respectEndian(endianness, maxIntValue)
 
-      } else if (self.endianness == endianness) ints
-      else ints.map(Integer.reverse)
+      } else if (self.endianness == endianness) wholeElements
+      else wholeElements.map(Integer.reverse)
 
     private def respectEndian(endianness: BitChunk.Endianness, bigEndianValue: Int) =
       if (endianness == BitChunk.Endianness.BigEndian) bigEndianValue
@@ -2761,8 +2826,8 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
         if (self.endianness == endianness) fullLongs :+ respectEndian(endianness, maxLongValue)
         else fullLongs.map(java.lang.Long.reverse) :+ respectEndian(endianness, maxLongValue)
 
-      } else if (self.endianness == endianness) longs
-      else longs.map(java.lang.Long.reverse)
+      } else if (self.endianness == endianness) wholeElements
+      else wholeElements.map(java.lang.Long.reverse)
 
     private def respectEndian(endianness: BitChunk.Endianness, bigEndianValue: Long) =
       if (endianness == BitChunk.Endianness.BigEndian) bigEndianValue
@@ -2823,8 +2888,13 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       self(index)
 
     def sliceIterator(offset: Int, length: Int): ChunkIterator[T] =
-      if (offset < 0 && offset >= this.length) self
-      else ChunkPackedBoolean(unpacked.slice(offset * bits, length * bits), bits, endianness)
+      if (offset <= 0 && length >= this.length) self
+      else if (offset >= this.length || length <= 0) ChunkIterator.empty
+      else {
+        val from  = offset max 0
+        val until = from + (length min (this.length - from))
+        ChunkPackedBoolean(unpacked.slice(from * bits, until * bits), bits, endianness)
+      }
   }
 
   private case object Empty extends Chunk[Nothing] { self =>
@@ -2940,22 +3010,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       ClassTag.Byte
 
     override def filter(f: Byte => Boolean): Chunk[Byte] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Byte
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Byte
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     /**
@@ -3054,22 +3140,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       ClassTag.Char
 
     override def filter(f: Char => Boolean): Chunk[Char] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Char
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Char
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     /**
@@ -3166,22 +3268,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       ClassTag.Int
 
     override def filter(f: Int => Boolean): Chunk[Int] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Int
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Int
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     /**
@@ -3280,22 +3398,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       ClassTag.Long
 
     override def filter(f: Long => Boolean): Chunk[Long] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Long
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Long
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     /**
@@ -3396,22 +3530,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     override def double(index: Int)(implicit ev: Double <:< Double): Double =
       array(index + offset)
     override def filter(f: Double => Boolean): Chunk[Double] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Double
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Double
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     /**
@@ -3508,22 +3658,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       ClassTag.Float
 
     override def filter(f: Float => Boolean): Chunk[Float] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Float
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Float
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
     override def float(index: Int)(implicit ev: Float <:< Float): Float =
       array(index + offset)
@@ -3622,22 +3788,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       ClassTag.Short
 
     override def filter(f: Short => Boolean): Chunk[Short] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Short
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Short
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     /**
@@ -3738,22 +3920,38 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
       ClassTag.Boolean
 
     override def filter(f: Boolean => Boolean): Chunk[Boolean] = {
-      val len     = self.length
-      val builder = new ChunkBuilder.Boolean
-      builder.sizeHint(len)
+      val len = self.length
 
       var i = 0
-      while (i < len) {
-        val elem = self(i)
-
-        if (f(elem)) {
-          builder.addOne(elem)
-        }
-
+      while (i < len && f(self(i))) {
         i += 1
       }
 
-      builder.result()
+      val keepsAll = i == len
+      if (keepsAll) self
+      else {
+        val builder = new ChunkBuilder.Boolean
+        builder.sizeHint(len - 1) // `f` rejected the element at `i`
+
+        var j = 0
+        while (j < i) {
+          builder.addOne(self(j))
+          j += 1
+        }
+
+        i += 1
+        while (i < len) {
+          val elem = self(i)
+
+          if (f(elem)) {
+            builder.addOne(elem)
+          }
+
+          i += 1
+        }
+
+        builder.result()
+      }
     }
 
     /**

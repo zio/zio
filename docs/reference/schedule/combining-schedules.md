@@ -14,7 +14,7 @@ These operators merge two schedules into one, combining their timing and their o
 
 ## Intersection (AND)
 
-`&&`, `zip`, and `<*>` are equivalent operators that continue only while *both* schedules want to continue, sleeping until the *later* of the two intervals (geometric intersection). `zipLeft` (alias `<*`) keeps only the left output; `zipRight` (alias `*>`) keeps only the right output. `zipWith` combines outputs with a custom function. `intersectWith` is the low-level primitive underlying `&&`:
+`&&`, `zip`, and `<*>` are equivalent operators that continue only while *both* schedules want to continue, sleeping until the start of the first window that both schedules allow (geometric intersection). For delay schedules such as `spaced` and `exponential`, whose windows never end, that is the *later* of the two delays. `zipLeft` (alias `<*`) keeps only the left output; `zipRight` (alias `*>`) keeps only the right output. `zipWith` combines outputs with a custom function. `intersectWith` is the low-level primitive underlying `&&`:
 
 ```scala
 trait Schedule[-Env, -In, +Out] { self =>
@@ -74,6 +74,27 @@ val countOnly: Schedule[Any, Any, Long] =
 val labeled: Schedule[Any, Any, String] =
   Schedule.recurs(5).zipWith(Schedule.spaced(1.second))((count, _) => s"attempt $count")
 ```
+
+A step can also allow several windows at once, for example when `||` combines two calendar schedules. `&&` keeps every overlap, so a later window still counts when the first one is too early for another schedule. To run at minute 15 or 45 of the hour from 09:00 to 10:00, but at least 40 minutes from now:
+
+```scala mdoc:compile-only
+import zio._
+
+val quarters   = Schedule.minuteOfHour(15) || Schedule.minuteOfHour(45)
+val duringNine = Schedule.hourOfDay(9) && quarters
+
+val schedule = duringNine && Schedule.spaced(40.minutes)
+```
+
+When this schedule is first stepped at 09:00, it recurs at 09:45. That is later than both 09:15 and 09:40, where the windows of its two sides start:
+
+| Schedule                           | Windows it allows at 09:00     |
+|------------------------------------|--------------------------------|
+| `quarters`                         | 09:15 to 09:16, 09:45 to 09:46 |
+| `Schedule.hourOfDay(9)`            | 09:00 to 10:00                 |
+| `duringNine`, the overlap of both  | 09:15 to 09:16, 09:45 to 09:46 |
+| `Schedule.spaced(40.minutes)`      | 09:40 onwards                  |
+| `schedule`, the overlap of the two | 09:45 to 09:46                 |
 
 ## Union (OR)
 

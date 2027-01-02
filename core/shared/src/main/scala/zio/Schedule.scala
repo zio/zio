@@ -41,7 +41,7 @@ import scala.annotation.tailrec
  * earliest one. Schedules combine in three main ways:
  *
  *   - Intersection (`&&`): continues while both schedules continue, and waits
- *     for the longer of the two delays.
+ *     until the first time that both allow.
  *   - Union (`||`): continues while either schedule continues, and waits for
  *     the shorter of the two delays.
  *   - Sequence (`andThen`): runs this schedule until it is done, then the other
@@ -107,7 +107,7 @@ trait Schedule[-Env, -In, +Out] extends Serializable { self =>
   /**
    * Returns a new schedule that continues only while both schedules continue,
    * and outputs both outputs together. Each step uses the intersection of the
-   * two schedules' intervals, so it waits for the longer of the two delays:
+   * two schedules' intervals, so it waits until the first time that both allow:
    * `Schedule.spaced(1.second) && Schedule.spaced(3.seconds)` waits 3 seconds
    * each time. When the intervals do not overlap, the schedule whose interval
    * comes first is stepped again until they overlap or one of them is done.
@@ -1933,7 +1933,10 @@ object Schedule {
 
     /**
       * The intersection of this set of intervals and the specified set of
-      * intervals.
+      * intervals: the time that is in both sets. When one interval overlaps
+      * several intervals of the other set, the result holds each overlap: the
+      * intersection of the 0 to 50 second interval with the 10 to 15 and the 20
+      * to 25 second intervals is the 10 to 15 and the 20 to 25 second intervals.
       */
     def intersect(that: Intervals): Intervals = {
 
@@ -1947,7 +1950,7 @@ object Schedule {
           case (left :: lefts, right :: rights) =>
             val interval = left.intersect(right)
             val intervals = if (interval.isEmpty) acc else interval :: acc
-            if (left < right) loop(lefts, right :: rights, intervals)
+            if (left.end.isBefore(right.end)) loop(lefts, right :: rights, intervals)
             else loop(left :: lefts, rights, intervals)
         }
 

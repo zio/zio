@@ -22,8 +22,7 @@ import zio.metrics.Metrics
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.io.IOException
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import java.util.function.IntFunction
 import scala.annotation.implicitNotFound
 import scala.collection.mutable.ListBuffer
@@ -5187,7 +5186,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   def partition[R, E, A, B](
     in: => Iterable[A]
   )(f: A => ZIO[R, E, B])(implicit ev: CanFail[E], trace: Trace): ZIO[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZIO.suspendSucceed(ZIO.foreach(in)(f(_).either).map(partitionMap(_)(ZIO.identityFn)))
+    ZIO.suspendSucceed(ZIO.foreach(in.toList)(f(_).either).map(partitionMap(_)(ZIO.identityFn)))
 
   /**
    * Feeds elements of type `A` to a function `f` that returns an effect.
@@ -5197,7 +5196,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   def partitionPar[R, E, A, B](
     in: => Iterable[A]
   )(f: A => ZIO[R, E, B])(implicit ev: CanFail[E], trace: Trace): ZIO[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZIO.suspendSucceed(ZIO.foreachPar(in)(f(_).either).map(ZIO.partitionMap(_)(ZIO.identityFn)))
+    ZIO.suspendSucceed(ZIO.foreachPar(in.toList)(f(_).either).map(ZIO.partitionMap(_)(ZIO.identityFn)))
 
   /**
    * Given an environment `R`, returns a function that can supply the
@@ -6188,13 +6187,18 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
 
   private[zio] def partitionMap[A, A1, A2](
     iterable: Iterable[A]
-  )(f: A => Either[A1, A2]): (Iterable[A1], Iterable[A2]) =
-    iterable.foldRight((List.empty[A1], List.empty[A2])) { case (a, (es, bs)) =>
-      f(a).fold(
-        e => (e :: es, bs),
-        b => (es, b :: bs)
-      )
+  )(f: A => Either[A1, A2]): (Iterable[A1], Iterable[A2]) = {
+    val lefts    = new ListBuffer[A1]
+    val rights   = new ListBuffer[A2]
+    val iterator = iterable.iterator
+    while (iterator.hasNext) {
+      f(iterator.next()) match {
+        case Left(a1)  => lefts += a1
+        case Right(a2) => rights += a2
+      }
     }
+    (lefts.result(), rights.result())
+  }
 
   private[zio] val unitFn: Any => Unit         = (_: Any) => ()
   private[zio] val unitZIOFn: Any => UIO[Unit] = (_: Any) => Exit.unit
@@ -7578,15 +7582,21 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       foreachParUnboundedDiscard(as, size)(f)
     else
       ZIO.suspendSucceed {
-        import scala.jdk.CollectionConverters._
-
-        val queue = new ConcurrentLinkedQueue[A](as.asJavaCollection)
+        val builder = Array.newBuilder[Any]
+        builder.sizeHint(size)
+        builder ++= as
+        val elements = builder.result()
+        val next     = new AtomicInteger(0)
 
         lazy val worker: ZIO[R, E, Unit] =
-          ZIO.suspendSucceed(queue.poll() match {
-            case null => Exit.unit
-            case a    => f(a) *> worker
-          })
+          ZIO.suspendSucceed {
+            val i = next.getAndIncrement()
+            if (i < elements.length) {
+              val a = elements(i).asInstanceOf[A]
+              elements(i) = null // let a finished element be collected
+              f(a) *> worker
+            } else Exit.unit
+          }
 
         val workers = ZIO.replicate(parallelism)(worker)
         ZIO.collectAllParUnboundedDiscard(workers, parallelism)
