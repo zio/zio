@@ -6,7 +6,7 @@ import zio.test.TestAspect.timeout
 import zio.test._
 
 import java.time.temporal.{ChronoField, ChronoUnit}
-import java.time.{Instant, OffsetDateTime, ZoneId, ZoneOffset}
+import java.time.{Instant, LocalDateTime, OffsetDateTime, ZoneId, ZoneOffset}
 import java.util.concurrent.TimeUnit
 import scala.concurrent.Future
 
@@ -560,6 +560,31 @@ object ScheduleSpec extends ZIOBaseSpec {
           result <- runManually(Schedule.hourOfDay(9), List((beforeMonday, ()), (insideWindow, ())))
         } yield assertTrue(result._1.map(_._1) == List(mondayAtNine, nextWindow))
       },
+      suite("recur once, at the right time, when the clock changes before the next window")(
+        // Summer time ends on 2026-10-25 and starts on 2026-03-29
+        test("dayOfMonth")(runsInBerlin(Schedule.dayOfMonth(1), "2026-10-24T10:00", 9, "2026-11-01T00:00+01:00")),
+        test("dayOfWeek")(runsInBerlin(Schedule.dayOfWeek(1), "2026-03-28T10:00", 3, "2026-03-30T00:00+02:00")),
+        test("hourOfDay")(runsInBerlin(Schedule.hourOfDay(9), "2026-10-24T10:00", 1, "2026-10-25T09:00+01:00")),
+        test("&& when a window ends at the end of summer time")(
+          runsInBerlin(Schedule.hourOfDay(2) && Schedule.dayOfWeek(1), "2026-10-24T10:00", 3, "2026-10-26T02:00+01:00")
+        ),
+        test("&& when a window ends at the start of summer time")(
+          runsInBerlin(Schedule.hourOfDay(1) && Schedule.dayOfWeek(1), "2026-03-28T10:00", 3, "2026-03-30T01:00+02:00")
+        ),
+        test("a day of 25 hours")(
+          runsInBerlin(Schedule.dayOfWeek(7) && Schedule.hourOfDay(23), "2026-10-24T10:00", 3, "2026-10-25T23:00+01:00")
+        ),
+        test("&& when the clock changes in the middle of a window")(
+          // Summer time starts at 02:45 on 2026-09-27
+          runsIn(
+            ZoneId.of("Pacific/Chatham"),
+            Schedule.hourOfDay(2) && Schedule.dayOfWeek(1),
+            "2026-09-26T10:00",
+            3,
+            "2026-09-28T02:00+13:45"
+          )
+        )
+      ) @@ TestAspect.jvmOnly,
       test("recur in a new window that starts exactly at the step, but only once") {
         // Monday, the first day of the month
         val midnight = OffsetDateTime.parse("2026-06-01T00:00:00Z")
@@ -969,4 +994,18 @@ object ScheduleSpec extends ZIOBaseSpec {
     trait Service
     val live: ZLayer[Any, Nothing, Logging] = ZLayer.succeed(new Logging.Service {})
   }
+
+  private def runsInBerlin(schedule: Schedule[Any, Any, Any], start: String, days: Int, expected: String*) =
+    runsIn(ZoneId.of("Europe/Berlin"), schedule, start, days, expected: _*)
+
+  private def runsIn(zone: ZoneId, schedule: Schedule[Any, Any, Any], start: String, days: Int, expected: String*) =
+    for {
+      _      <- TestClock.setTimeZone(zone)
+      _      <- TestClock.setTime(LocalDateTime.parse(start).atZone(zone).toInstant)
+      runs   <- Ref.make(Chunk.empty[OffsetDateTime])
+      fiber  <- Clock.currentDateTime.flatMap(time => runs.update(_ :+ time)).schedule(schedule).fork
+      _      <- TestClock.adjust(1.hour).repeatN(24 * days)
+      _      <- fiber.interrupt
+      result <- runs.get
+    } yield assertTrue(result == Chunk.fromIterable(expected.map(OffsetDateTime.parse(_))))
 }
