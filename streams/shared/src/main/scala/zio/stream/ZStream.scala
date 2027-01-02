@@ -5258,7 +5258,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
             // when a read of that one byte would block. `attemptBlockingInterrupt` is too slow here.
             ZIO.attemptBlocking(is0.read(bufArray))
           } else {
-            // No bytes are available, so the read will block
+            // No bytes are available, so the read can block
             ZIO.attemptBlockingInterrupt(is0.read(bufArray))
           }
         }

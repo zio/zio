@@ -312,6 +312,15 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
             !full.threads.exists(_.startsWith("zio-default-blocking"))
           )
         },
+        test("reads a ByteArrayInputStream without the blocking executor") {
+          for {
+            blockingExecutor <- ZIO.blockingExecutor
+            countingExecutor  = new CountingExecutor(blockingExecutor)
+            count <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
+                       ZStream.fromInputStream(new ByteArrayInputStream(Array[Byte](1, 2, 3)), 8).runCount
+                     }
+          } yield assertTrue(count == 3L, countingExecutor.submitted.get == 0)
+        },
         test("should be interruptible") {
           for {
             latch1      <- Promise.make[Nothing, Unit]
