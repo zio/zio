@@ -879,13 +879,20 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       lazy val channel: ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Chunk[In]] =
         ZChannel.readWithCause(
           in => {
-            val last = in.indexWhere(p)
-            if (last < 0) {
-              in.foreach(builder += _)
-              channel
-            } else {
-              val (collected, leftovers) = in.splitAt(last + 1)
-              collected.foreach(builder += _)
+            // Read by index: this sink can run many times on the same chunk, and the iterator of some chunks is expensive
+            // to create
+            val length = in.length
+            var index  = 0
+            var found  = false
+            while (!found && index < length) {
+              val a = in(index)
+              builder += a
+              found = p(a)
+              index += 1
+            }
+            if (!found) channel
+            else {
+              val leftovers = in.drop(index)
               if (leftovers.isEmpty) ZChannel.succeed(builder.result())
               else ZChannel.write(leftovers) *> ZChannel.succeed(builder.result())
             }
@@ -1228,6 +1235,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       // Folds one chunk, and returns the reader for the next chunk. It is itself the continuation of each effect, so
       // that no function is allocated per element. An `Exit.Success` is consumed by the `while` loop, without
       // recursing, so a long run of them cannot overflow the stack.
+      // `it` is a `cheapChunkIterator`, because the `chunkIterator` of some chunks gives other elements than the chunk:
+      // `0` for a `null` in a chunk of primitives.
       final class FoldChunk(it: Chunk.ChunkIterator[In]) extends (S => ZIO[R, Err, Reader]) {
         // Where the next call starts: only written before an effect, the loop itself uses a local variable
         private[this] var idx = 0
@@ -1254,7 +1263,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
 
       def reader(s: S): Reader =
         ZChannel.readWithCause(
-          (in: Chunk[In]) => ZChannel.unwrap(new FoldChunk(in.chunkIterator)(s)),
+          (in: Chunk[In]) => ZChannel.unwrap(new FoldChunk(in.cheapChunkIterator)(s)),
           (err: Cause[ZNothing]) => ZChannel.refailCause(err),
           (_: Any) => ZChannel.succeedNow(s)
         )
@@ -1496,7 +1505,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
       // function is allocated per element. An `Exit.Success` is consumed by the `while` loop, without recursing, so a
       // long run of them cannot overflow the stack.
       final class FoldChunk(chunk: Chunk[In]) extends (S => ZIO[Env, Err, Reader]) {
-        private[this] val it = chunk.chunkIterator
+        // This sink can run many times on the same chunk, and the `chunkIterator` of some chunks is expensive to create
+        private[this] val it = chunk.cheapChunkIterator
         // Where the next call starts: only written before an effect, the loop itself uses a local variable
         private[this] var idx = 0
 
@@ -1594,6 +1604,8 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
     // consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
     // stack. Any other effect ends the `while` loop: the rest of the chunk runs in its `flatMap`,
     // which the fiber runs without growing the stack.
+    // It gets a `cheapChunkIterator`: this sink can run many times on the same chunk, and the `chunkIterator` of some
+    // chunks is expensive to create.
     def loop(chunk: Chunk[In], it: Chunk.ChunkIterator[In], start: Int): ZIO[R, Nothing, Process] = {
       var idx                            = start
       var next: ZIO[R, Nothing, Process] = null
@@ -1618,7 +1630,7 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
 
     lazy val process: Process =
       ZChannel.readWithCause(
-        in => ZChannel.unwrap(loop(in, in.chunkIterator, 0)),
+        in => ZChannel.unwrap(loop(in, in.cheapChunkIterator, 0)),
         halt => ZChannel.refailCause(halt),
         ZChannel.unitChannelFn
       )
