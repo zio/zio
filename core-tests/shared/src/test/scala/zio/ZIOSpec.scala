@@ -3372,6 +3372,20 @@ object ZIOSpec extends ZIOBaseSpec {
           nested <- interrupted(_.ensuring(ZIO.unit).onInterrupt(ZIO.unit))
         } yield plain && mask && onExit && nested
       },
+      test("a defect next to the interruption is kept") {
+        val defect = new RuntimeException("cancel")
+        for {
+          id      <- ZIO.fiberId
+          started <- Promise.make[Nothing, Unit]
+          wait = ZIO.asyncInterrupt[Any, Nothing, Unit] { _ =>
+                   started.unsafe.done(Exit.unit)(Unsafe)
+                   Left(ZIO.succeed(throw defect))
+                 }
+          fiber <- ZIO.uninterruptibleMask(restore => restore(wait).exit *> Exit.failCause(Cause.interrupt(id))).fork
+          _     <- started.await
+          exit  <- fiber.interrupt
+        } yield assertTrue(exit.causeOption.map(_.defects) == Some(List(defect)))
+      },
       test("an interruption is kept next to a failure") {
         for {
           started <- Promise.make[Nothing, Unit]

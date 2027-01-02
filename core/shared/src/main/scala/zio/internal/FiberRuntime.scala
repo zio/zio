@@ -950,8 +950,12 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
     if (changed && interruptEnabled && shouldInterrupt()) {
       val interruptedCause = getInterruptedCause()
       if (cause eq null) interruptedCause
-      // The failure that is on its way through the stack can be this interruption already
-      else if (interruptedCause.interruptors.subsetOf(cause.interruptors)) cause
+      // The failure that is on its way through the stack can be this interruption already,
+      // and then it must also have the defects of a canceller that died
+      else if (
+        interruptedCause.interruptors.subsetOf(cause.interruptors) &&
+        interruptedCause.defects.forall(cause.defects.contains)
+      ) cause
       else cause ++ interruptedCause
     } else cause
   }
