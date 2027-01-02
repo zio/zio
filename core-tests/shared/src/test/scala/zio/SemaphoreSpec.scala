@@ -679,7 +679,7 @@ object SemaphoreSpec extends ZIOBaseSpec {
     stressTest(1L, 32)
   ) @@ exceptJS(nonFlaky) + memorySuite
 
-  // Not in the suite above, which runs each test 100 times: this one calls the garbage collector.
+  // Not in the suite above, which runs each test 100 times: the second test calls the garbage collector.
   def memorySuite = suite("SemaphoreSpec memory")(
     test("a fiber interrupted in withPermitScoped as it gets its permit gives it back while its scope is open") {
       for {
