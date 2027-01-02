@@ -534,7 +534,7 @@ object ConfigProvider {
         primitive: Config.Primitive[A],
         escapedDelim: String,
         split: Boolean
-      ): IO[Config.Error, Chunk[A]] =
+      )(implicit trace: Trace): IO[Config.Error, Chunk[A]] =
         if (!split)
           ZIO
             .fromEither(primitive.parse(text))
@@ -548,7 +548,7 @@ object ConfigProvider {
       /**
        * The same as the `parsePrimitive` without `name`, which is not used.
        */
-      @deprecated("Use the parsePrimitive without the unused name parameter", "2.2.1")
+      @deprecated("Use the parsePrimitive without the unused name parameter", "2.3.0")
       def parsePrimitive[A](
         text: String,
         path: Chunk[String],
@@ -563,7 +563,7 @@ object ConfigProvider {
        * The same as the `parsePrimitive` without `name`, which is not used,
        * with `split` set to `true`.
        */
-      @deprecated("Use the parsePrimitive without the unused name parameter", "2.2.1")
+      @deprecated("Use the parsePrimitive without the unused name parameter", "2.3.0")
       def parsePrimitive[A](
         text: String,
         path: Chunk[String],
@@ -787,7 +787,6 @@ object ConfigProvider {
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
         val valueOpt   = mapWithIndexSplit.get(pathString)
 
         for {
@@ -847,7 +846,6 @@ object ConfigProvider {
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
 
         for {
           valueOpt <- zio.System.env(pathString).mapError(sourceUnavailable(path))
@@ -1072,7 +1070,6 @@ object ConfigProvider {
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
         val valueOpt   = mapWithIndexSplit.get(pathString)
 
         for {
@@ -1123,7 +1120,6 @@ object ConfigProvider {
         trace: Trace
       ): IO[Config.Error, Chunk[A]] = {
         val pathString = makePathString(path)
-        val name       = path.lastOption.getOrElse("<unnamed>")
 
         for {
           valueOpt <- zio.System.property(pathString).mapError(sourceUnavailable(path))
