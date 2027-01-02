@@ -59,6 +59,11 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
     Ref.make(Chunk.empty[Throwable]).flatMap(failures => run(notifier, failures) <*> failures.get)
 
   private def run(notifier: EngineExecutionListener, otherFailures: Ref[Chunk[Throwable]]): IO[Any, Summary] = {
+    def testDescriptor(parent: TestDescriptor, path: Vector[String]): Option[TestDescriptor] =
+      descriptor
+        .findByUniqueId(parent.getUniqueId.append(ZIOTestDescriptor.segmentType, path.lastOption.getOrElse("")))
+        .toScala
+
     def instrumentedSpec[R, E](zspec: Spec[R, E]) = {
       def loop(
         spec: Spec[R, E],
@@ -70,7 +75,12 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
           case Spec.LabeledCase(label, spec) =>
             Spec.LabeledCase(label, Spec(loop(spec, description, path :+ label)))
           case Spec.ScopedCase(scoped) =>
-            Spec.ScopedCase[R, E, Spec[R, E]](scoped.map(spec => Spec(loop(spec, description, path))))
+            // `RuntimeFailure` reports the end of a suite whose effect fails, and no event reports its start
+            Spec.ScopedCase[R, E, Spec[R, E]](
+              scoped
+                .tapErrorCause(_ => ZIO.succeed(testDescriptor(description, path).foreach(notifier.executionStarted)))
+                .map(spec => Spec(loop(spec, description, path)))
+            )
           case Spec.MultipleCase(specs) =>
             val uniqueId =
               description.getUniqueId.append(ZIOSuiteTestDescriptor.segmentType, path.lastOption.getOrElse(""))

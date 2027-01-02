@@ -16,7 +16,7 @@
 
 package zio.test.junit
 
-import org.junit.platform.engine.support.descriptor.AbstractTestDescriptor
+import org.junit.platform.engine.support.descriptor.{AbstractTestDescriptor, MethodSource}
 import org.junit.platform.engine.{TestDescriptor, UniqueId}
 import zio._
 import zio.test._
@@ -30,9 +30,9 @@ import zio.test.junit.ReflectionUtils._
  * [[ZIOSuiteTestDescriptor]] for each suite and a [[ZIOTestDescriptor]] for
  * each test. Building them runs the effects that build suites, with the live
  * environment, the test environment and the `bootstrap` layer of the spec. The
- * constructor throws when the `bootstrap` layer fails, when an effect that
- * builds a suite dies, or when one that isn't inside another suite fails; a
- * suite whose effect fails inside another suite is left out, with its tests.
+ * constructor throws when the `bootstrap` layer fails. A suite whose effect
+ * fails is described as one test with the label of the suite, because its tests
+ * don't exist.
  *
  * The spec is the Scala object of `testClass` when there is one (`testClass` is
  * the class of an object, or has a companion object), and a new instance
@@ -82,7 +82,13 @@ class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val tes
       case Spec.ExecCase(_, spec: Spec[R, E]) => traverse(spec, description, path)
       case Spec.LabeledCase(label, spec: Spec[R, E]) =>
         traverse(spec, description, path :+ label)
-      case Spec.ScopedCase(scoped) => scoped.flatMap((s: Spec[R, E]) => traverse(s, description, path))
+      // The tests of a suite whose effect fails don't exist, so the suite itself is
+      // described as a test: the runner needs a descriptor to report the failure on.
+      case Spec.ScopedCase(scoped) =>
+        scoped.foldCauseZIO(
+          _ => ZIO.succeed(description.addChild(failedSuite(description, path.lastOption.getOrElse("")))),
+          (s: Spec[R, E]) => traverse(s, description, path)
+        )
       case Spec.MultipleCase(specs) =>
         val suiteDesc = new ZIOSuiteTestDescriptor(
           description,
@@ -104,6 +110,15 @@ class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val tes
             )
           )
         )
+    }
+
+  private def failedSuite(parent: TestDescriptor, label: String): TestDescriptor =
+    new AbstractTestDescriptor(
+      parent.getUniqueId.append(ZIOTestDescriptor.segmentType, label),
+      label,
+      MethodSource.from(testClass.getName.stripSuffix("$"), label)
+    ) {
+      override def getType: TestDescriptor.Type = TestDescriptor.Type.TEST
     }
 
   /**
