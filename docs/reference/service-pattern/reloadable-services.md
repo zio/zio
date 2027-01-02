@@ -389,7 +389,7 @@ object ServiceReloaderParallelWorkflowExample extends ZIOAppDefault {
 - `ZLayer#reloadable` exists only on a layer without inputs, of type `ZLayer[Any, E, Service]`. We provide the inputs of the layer first, for example `(configLayer >>> serviceLayer).reloadable`.
 - `ServiceReloader.reload[Service]` fails with `ServiceReloader.ServiceNotRegistered` when no layer for that type was registered, and with `ServiceReloader.ServiceInitializationError` when the new service cannot be built.
 - Registered services, and their resources, live until the `ServiceReloader.live` layer is released, because `ServiceReloader` builds them in its own scope.
-- Each service type is registered once per `ServiceReloader`. Registering a second layer for a type that is already registered releases the current service and then ends the fiber with a defect.
+- Registering a second layer for a type that is already registered replaces the service: the resources of the current service are released, the implementations returned earlier use the new service, and a later `reload` builds the service from the new layer. When the new layer fails, `register` fails with `ServiceReloader.ServiceInitializationError`, the resources of the current service have already been released, and the next `reload` builds it again from the earlier layer.
 
 :::note
 On Scala 3, the `IsReloadable` instance that `ZLayer#reloadable` needs is marked `@experimental`, so the code that calls `reloadable` must be inside a definition annotated with `@scala.annotation.experimental`.
