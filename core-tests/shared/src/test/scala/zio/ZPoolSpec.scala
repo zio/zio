@@ -246,6 +246,25 @@ object ZPoolSpec extends ZIOBaseSpec {
             ZIO.scoped(pool.get) *> TestClock.adjust(1.hour)
           }
         } +
+        test("items in use count towards the minimum size when idle items expire") {
+          ZIO.scoped {
+            for {
+              open     <- Ref.make(0)
+              item      = ZIO.acquireRelease(open.update(_ + 1))(_ => open.update(_ - 1))
+              pool     <- ZPool.make(item, 2 to 10, 1.second)
+              _        <- open.get.repeatUntil(_ == 2)
+              using    <- Scope.make
+              _        <- using.extend[Any](pool.get.repeatN(2)) // 3 items stay in use
+              _        <- ZIO.scoped(pool.get.repeatN(1))        // 2 more items are used and returned
+              before   <- open.get
+              _        <- TestClock.adjust(1.second).repeatN(4)
+              inUse    <- open.get
+              _        <- using.close(Exit.unit)
+              _        <- TestClock.adjust(1.second).repeatN(4)
+              noneUsed <- open.get
+            } yield assertTrue(before == 5, inUse == 3, noneUsed == 2)
+          }
+        } +
         test("idle items keep expiring after the finalizer of an expired item fails") {
           checkAll(Gen.fromIterable(List(ZIO.dieMessage("finalizer defect"), ZIO.interrupt))) { failure =>
             for {
