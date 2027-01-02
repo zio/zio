@@ -452,11 +452,22 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
     ZIO.suspendSucceed {
       val iterator = self.chunkIterator
 
-      def loop(index: Int): ZIO[R, E, Chunk[A]] =
-        if (iterator.hasNextAt(index))
-          p(iterator.nextAt(index)).flatMap(b => if (b) ZIO.succeed(drop(index + 1)) else loop(index + 1))
-        else
-          Exit.emptyChunk
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(start: Int): ZIO[R, E, Chunk[A]] = {
+        var index                       = start
+        var result: ZIO[R, E, Chunk[A]] = null
+        while (result eq null)
+          if (!iterator.hasNextAt(index)) result = Exit.emptyChunk
+          else
+            p(iterator.nextAt(index)) match {
+              case Exit.Success(false) => index += 1
+              case effect =>
+                val i = index
+                result = effect.flatMap(b => if (b) Exit.succeed(drop(i + 1)) else loop(i + 1))
+            }
+        result
+      }
 
       loop(0)
     }
@@ -490,11 +501,22 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
     ZIO.suspendSucceed {
       val iterator = self.chunkIterator
 
-      def loop(index: Int): ZIO[R, E, Chunk[A]] =
-        if (iterator.hasNextAt(index))
-          p(iterator.nextAt(index)).flatMap(b => if (b) loop(index + 1) else ZIO.succeed(drop(index)))
-        else
-          Exit.emptyChunk
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(start: Int): ZIO[R, E, Chunk[A]] = {
+        var index                       = start
+        var result: ZIO[R, E, Chunk[A]] = null
+        while (result eq null)
+          if (!iterator.hasNextAt(index)) result = Exit.emptyChunk
+          else
+            p(iterator.nextAt(index)) match {
+              case Exit.Success(true) => index += 1
+              case effect =>
+                val i = index
+                result = effect.flatMap(b => if (b) loop(i + 1) else Exit.succeed(drop(i)))
+            }
+        result
+      }
 
       loop(0)
     }
@@ -599,20 +621,28 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
     else
       ZIO.suspendSucceed {
         val iterator = self.chunkIterator
-        var index    = 0
 
-        def loop(iterator: Chunk.ChunkIterator[A]): ZIO[R, E, Option[A]] =
-          if (iterator.hasNextAt(index)) {
-            val a = iterator.nextAt(index)
-            index += 1
-
-            f(a).flatMap {
-              if (_) Exit.succeed(Some(a))
-              else loop(iterator)
+        // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow
+        // the stack
+        def loop(start: Int): ZIO[R, E, Option[A]] = {
+          var index                        = start
+          var result: ZIO[R, E, Option[A]] = null
+          while (result eq null)
+            if (!iterator.hasNextAt(index)) result = Exit.none
+            else {
+              val a = iterator.nextAt(index)
+              index += 1
+              f(a) match {
+                case Exit.Success(false) => ()
+                case effect =>
+                  val next = index
+                  result = effect.flatMap(if (_) Exit.succeed(Some(a)) else loop(next))
+              }
             }
-          } else Exit.none
+          result
+        }
 
-        loop(iterator)
+        loop(0)
       }
 
   /**
@@ -692,19 +722,32 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   final def foldWhileZIO[R, E, S](
     z: S
-  )(pred: S => Boolean)(f: (S, A) => ZIO[R, E, S])(implicit trace: Trace): ZIO[R, E, S] = {
-    val iterator = self.chunkIterator
+  )(pred: S => Boolean)(f: (S, A) => ZIO[R, E, S])(implicit trace: Trace): ZIO[R, E, S] =
+    ZIO.suspendSucceed {
+      val iterator = self.chunkIterator
 
-    def loop(s: S, iterator: Chunk.ChunkIterator[A], index: Int): ZIO[R, E, S] =
-      if (iterator.hasNextAt(index)) {
-        if (pred(s)) f(s, iterator.nextAt(index)).flatMap(loop(_, iterator, index + 1))
-        else ZIO.succeed(s)
-      } else {
-        ZIO.succeed(s)
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(s0: S, start: Int): ZIO[R, E, S] = {
+        var s                    = s0
+        var index                = start
+        var result: ZIO[R, E, S] = null
+        while (result eq null)
+          if (iterator.hasNextAt(index) && pred(s)) {
+            val effect = f(s, iterator.nextAt(index))
+            index += 1
+            effect match {
+              case Exit.Success(s1) => s = s1
+              case _ =>
+                val next = index
+                result = effect.flatMap(loop(_, next))
+            }
+          } else result = Exit.succeed(s)
+        result
       }
 
-    loop(z, iterator, 0)
-  }
+      loop(z, 0)
+    }
 
   /**
    * Determines whether a predicate is satisfied for all elements of this chunk.
@@ -826,16 +869,30 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
       val builder  = ChunkBuilder.make[B]()
       builder.sizeHint(length)
 
-      def loop(s1: S1, index: Int): ZIO[R, E, (S1, Chunk[B])] =
-        if (iterator.hasNextAt(index)) {
-          val a = iterator.nextAt(index)
-          f1(s1, a).flatMap { case (s1, b) =>
-            builder += b
-            loop(s1, index + 1)
-          }
-        } else {
-          ZIO.succeed((s1, builder.result()))
-        }
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(s0: S1, start: Int): ZIO[R, E, (S1, Chunk[B])] = {
+        var s                                 = s0
+        var index                             = start
+        var result: ZIO[R, E, (S1, Chunk[B])] = null
+        while (result eq null)
+          if (iterator.hasNextAt(index)) {
+            val effect = f1(s, iterator.nextAt(index))
+            index += 1
+            effect match {
+              case Exit.Success((s1, b)) =>
+                builder += b
+                s = s1
+              case _ =>
+                val next = index
+                result = effect.flatMap { case (s1, b) =>
+                  builder += b
+                  loop(s1, next)
+                }
+            }
+          } else result = Exit.succeed((s, builder.result()))
+        result
+      }
 
       loop(s1, 0)
     }
@@ -1075,11 +1132,22 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
     ZIO.suspendSucceed {
       val iterator = self.chunkIterator
 
-      def loop(index: Int): ZIO[R, E, Chunk[A]] =
-        if (iterator.hasNextAt(index))
-          p(iterator.nextAt(index)).flatMap(b => if (b) loop(index + 1) else ZIO.succeed(take(index)))
-        else
-          ZIO.succeed(take(index))
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(start: Int): ZIO[R, E, Chunk[A]] = {
+        var index                       = start
+        var result: ZIO[R, E, Chunk[A]] = null
+        while (result eq null)
+          if (!iterator.hasNextAt(index)) result = Exit.succeed(take(index))
+          else
+            p(iterator.nextAt(index)) match {
+              case Exit.Success(true) => index += 1
+              case effect =>
+                val i = index
+                result = effect.flatMap(b => if (b) loop(i + 1) else Exit.succeed(take(i)))
+            }
+        result
+      }
 
       loop(0)
     }
@@ -1651,14 +1719,30 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     s: S
   )(f: S => ZIO[R, E, Option[(A, S)]])(implicit trace: Trace): ZIO[R, E, Chunk[A]] =
     ZIO.suspendSucceed {
+      val builder = ChunkBuilder.make[A]()
 
-      def go(s: S, builder: ChunkBuilder[A]): ZIO[R, E, Chunk[A]] =
-        f(s).flatMap {
-          case Some((a, s)) => go(s, builder += a)
-          case None         => ZIO.succeed(builder.result())
-        }
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(s0: S): ZIO[R, E, Chunk[A]] = {
+        var s                           = s0
+        var result: ZIO[R, E, Chunk[A]] = null
+        while (result eq null)
+          f(s) match {
+            case Exit.Success(Some((a, s1))) =>
+              builder += a
+              s = s1
+            case effect =>
+              result = effect.flatMap {
+                case Some((a, s1)) =>
+                  builder += a
+                  loop(s1)
+                case None => Exit.succeed(builder.result())
+              }
+          }
+        result
+      }
 
-      go(s, ChunkBuilder.make[A]())
+      loop(s)
     }
 
   /**
