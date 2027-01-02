@@ -430,6 +430,30 @@ test("TestLens#subtype") {
 
 The `TestLens#anything` operator also works on a value of any type. It returns `true` as long as the steps before it succeeded, so `value.is(_.right.some.anything)` asserts that the value is a `Right` that holds a `Some`.
 
+## Pattern Matching
+
+A `match` on an ordinary value works inside `assertTrue`, and the assertion passes when the matching case returns `true`. The macro does not look inside a `match`, so `is` cannot be used anywhere in it: not on the value that we match on, not in a guard, and not in the body of a case. There, it throws a `SmartAssertionExtensionError`, which says that the method can only be called inside of `assertTrue`. Compare the value, or use `TestLens#subtype` or a [custom assertion](#custom-assertions):
+
+```scala mdoc:compile-only
+import zio.test._
+
+sealed trait Failure
+case object NotFound extends Failure
+case object Timeout  extends Failure
+
+test("pattern matching") {
+  val result: Either[Failure, String] = Left(NotFound)
+  assertTrue(
+    // Not supported: result.is(_.left) match { case NotFound => true; case Timeout => false }
+    result.is(_.left) == NotFound,
+    result match {
+      case Left(NotFound) => true
+      case _              => false
+    }
+  )
+}
+```
+
 ## Deeply Nested Values
 
 Sometimes we need to test values with more than one level of nesting. There is no difference in the way we test nested values:
