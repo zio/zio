@@ -118,6 +118,21 @@ trait SuiteConstructorLowPriority3 extends SuiteConstructorLowPriority4 {
 trait SuiteConstructorLowPriority4 {
 
   /**
+   * The instance for a `ZIO` effect that produces one spec, such as a suite.
+   * The effect runs when the suite runs. When the effect fails, the suite fails
+   * with its error and the spec does not run.
+   */
+  implicit def ZIOSpecConstructor[R, R1, E <: E2, E1 <: E2, E2]
+    : SuiteConstructor.WithOut[ZIO[R, E, Spec[R1, E1]], R with R1, E2] =
+    new SuiteConstructor[ZIO[R, E, Spec[R1, E1]]] {
+      type OutEnvironment = R with R1
+      type OutError       = E2
+      def apply(spec: ZIO[R, E, Spec[R1, E1]])(implicit trace: Trace): Spec[R with R1, E2] =
+        // `multiple`, because the executor prints the label of a suite only when it reaches one
+        Spec.scoped[R with R1](spec.mapBoth(TestFailure.fail, spec => Spec.multiple(Chunk.single(spec))))
+    }
+
+  /**
    * The instance for a `ZSTM` transaction that produces a collection of specs.
    * The transaction is committed when the suite runs, and its specs become one
    * group.

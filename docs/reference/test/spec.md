@@ -173,7 +173,7 @@ To write our own runner or report, `Spec#foldScoped` folds a spec bottom-up with
 
 ## What a Test Body Can Be
 
-`test` accepts a body that is a `TestResult`, a `ZIO` or `ZSTM` effect that produces one, or an `Either` whose `Right` holds one. The implicit `TestConstructor` instances decide this, and also the environment and error type of the resulting spec. In the same way, `SuiteConstructor` lets `suite` take specs, collections of specs, or effects that produce collections of specs, and `CheckConstructor` lets the function passed to `check` and its variants return a `TestResult`, an effect or an `Either`. We do not use these type classes directly; they appear in compiler messages when a body has a type that none of them accepts:
+`test` accepts a body that is a `TestResult`, a `ZIO` or `ZSTM` effect that produces one, or an `Either` whose `Right` holds one. The implicit `TestConstructor` instances decide this, and also the environment and error type of the resulting spec. In the same way, `SuiteConstructor` lets `suite` take specs, collections of specs, or effects that produce one spec or a collection of specs, and `CheckConstructor` lets the function passed to `check` and its variants return a `TestResult`, an effect or an `Either`. We do not use these type classes directly; they appear in compiler messages when a body has a type that none of them accepts:
 
 ```scala mdoc:compile-only
 import zio._
