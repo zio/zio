@@ -873,11 +873,29 @@ object ZSink extends ZSinkPlatformSpecificConstructors {
   def collectAllUntil[In](p: In => Boolean)(implicit
     trace: Trace
   ): ZSink[Any, Nothing, In, In, Chunk[In]] =
-    fold[In, (List[In], Boolean)]((Nil, true))(_._2) { case ((as, _), a) =>
-      (a :: as, !p(a))
-    }.map { case (is, _) =>
-      Chunk.fromIterable(is.reverse)
-    }
+    ZSink.fromChannel(ZChannel.suspend {
+      val builder = ChunkBuilder.make[In]()
+
+      lazy val channel: ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Chunk[In]] =
+        ZChannel.readWithCause(
+          in => {
+            val last = in.indexWhere(p)
+            if (last < 0) {
+              in.foreach(builder += _)
+              channel
+            } else {
+              val (collected, leftovers) = in.splitAt(last + 1)
+              collected.foreach(builder += _)
+              if (leftovers.isEmpty) ZChannel.succeed(builder.result())
+              else ZChannel.write(leftovers) *> ZChannel.succeed(builder.result())
+            }
+          },
+          ZChannel.refailCause,
+          _ => ZChannel.succeed(builder.result())
+        )
+
+      channel
+    })
 
   /**
    * Accumulates incoming elements into a chunk until an element satisfies the

@@ -258,16 +258,16 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
    */
   def fromFile(file: => String, chunkSize: => Int = ZStream.DefaultChunkSize)(implicit
     trace: Trace
-  ): ZStream[Any, Throwable, Byte] = {
-    import scalajs.js.Dynamic.{global => g}
-    val fs = g.require("fs")
-    val reader = fs.createReadStream(
-      file,
-      new js.Object {
-        val highWaterMark = chunkSize
-      }
-    )
+  ): ZStream[Any, Throwable, Byte] =
     ZStream.async[Any, Throwable, Byte] { cb =>
+      import scalajs.js.Dynamic.{global => g}
+      val fs = g.require("fs")
+      val reader = fs.createReadStream(
+        file,
+        new js.Object {
+          val highWaterMark = chunkSize
+        }
+      )
       reader
         .on(
           "data",
@@ -281,7 +281,6 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
         .on("end", () => cb(Exit.failNone))
         .on("error", (err: js.Dynamic) => cb(ZIO.fail(Some(new Throwable(err.toString)))))
     }
-  }
 }
 
 private[stream] trait ZSinkPlatformSpecificConstructors

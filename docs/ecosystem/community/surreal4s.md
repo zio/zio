@@ -20,7 +20,7 @@ Key features of surreal4s:
 In order to use this library, we need to add the following line to our `build.sbt` file:
 
 ```scala
-libraryDependencies += "now.sendline" %% "surreal4s-zio" % "0.2.2"
+libraryDependencies += "now.sendline" %% "surreal4s-zio" % "1.1.0"
 ```
 
 ## Example

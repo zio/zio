@@ -736,6 +736,40 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             )
         }
       ),
+      suite("Small buffers")(
+        test("encodeCharsWith encodes characters that are larger than its buffer") {
+          val text = "a\u4e2d\ud83d\ude00b"
+          check(Gen.int(1, 4)) { bufferSize =>
+            ZStream
+              .fromChunk(Chunk.fromArray(text.toCharArray))
+              .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, bufferSize))
+              .runCollect
+              .map(out => assertTrue(out == Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8))))
+          }
+        },
+        test("decodeCharsWith decodes characters that are larger than its buffer") {
+          val text = "a\u4e2d\ud83d\ude00b"
+          check(Gen.int(1, 4)) { bufferSize =>
+            ZStream
+              .fromChunk(Chunk.fromArray(text.getBytes(StandardCharsets.UTF_8)))
+              .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, bufferSize))
+              .runCollect
+              .map(out => assertTrue(out.mkString == text))
+          }
+        },
+        test("encodeCharsWith and decodeCharsWith finish with small buffers in charsets with long characters") {
+          val text     = "a\u4e2db"
+          val charsets = Chunk("UTF-16", "UTF-32", "ISO-2022-KR").map(Charset.forName(_))
+          check(Gen.fromIterable(charsets), Gen.int(0, 4)) { (charset, bufferSize) =>
+            val chars = Chunk.fromArray(text.toCharArray)
+            val bytes = Chunk.fromArray(text.getBytes(charset))
+            for {
+              encoded <- ZStream.fromChunk(chars).via(ZPipeline.encodeCharsWith(charset, bufferSize)).runCollect
+              decoded <- ZStream.fromChunk(bytes).via(ZPipeline.decodeCharsWith(charset, bufferSize)).runCollect
+            } yield assertTrue(encoded == bytes, decoded.mkString == text)
+          }
+        } @@ jvmOnly
+      ),
       suite("Coding errors")(
         test("decodeCharsWithDecoder replaces malformed input when the decoder is set to REPLACE") {
           ZStream

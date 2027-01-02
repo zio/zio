@@ -173,28 +173,32 @@ final class ConcurrentMap[K, V] private (private val underlying: ConcurrentHashM
     ZIO.succeed(underlying.remove(key, value))
 
   /**
-   * Removes all elements which satisfy the given predicate.
+   * Removes all elements which satisfy the given predicate. If another fiber
+   * changes the value of an entry after the predicate checks it, the new value
+   * stays in the map.
    */
   def removeIf(p: (K, V) => Boolean): UIO[Unit] =
     ZIO.succeed(
       underlying.forEach {
         makeBiConsumer { (k: K, v: V) =>
           if (p(k, v)) {
-            val _ = underlying.remove(k)
+            val _ = underlying.remove(k, v)
           }
         }
       }
     )
 
   /**
-   * Removes all elements which do not satisfy the given predicate.
+   * Removes all elements which do not satisfy the given predicate. If another
+   * fiber changes the value of an entry after the predicate checks it, the new
+   * value stays in the map.
    */
   def retainIf(p: (K, V) => Boolean): UIO[Unit] =
     ZIO.succeed(
       underlying.forEach {
         makeBiConsumer { (k: K, v: V) =>
           if (!p(k, v)) {
-            val _ = underlying.remove(k)
+            val _ = underlying.remove(k, v)
           }
         }
       }

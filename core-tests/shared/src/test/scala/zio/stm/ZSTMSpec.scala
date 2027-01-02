@@ -382,7 +382,27 @@ object ZSTMSpec extends ZIOBaseSpec {
             } yield effects
 
           assertZIO(tx.commit)(equalTo(List(2, 4, 6, 3, 5, 6)))
-        }
+        },
+        test("keeps equal results of the elements of a set") {
+          val in = Set(1, 2, 3, 4)
+          for {
+            res <- STM.partition(in)(a => if (a % 2 == 0) STM.fail("even") else STM.succeed("odd")).commit
+          } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+        } @@ zioTag(errors),
+        test("passes null elements on") {
+          val in = List[Integer](1, null)
+          for {
+            res <- STM.partition(in)(a => if (a == null) STM.fail("missing") else STM.succeed(s"got $a")).commit
+          } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
+        } @@ zioTag(errors),
+        test("reads the elements when the transaction runs") {
+          val in = scala.collection.mutable.ListBuffer(1, 2)
+          val tx = STM.partition(in)(a => if (a % 2 == 0) STM.fail(a) else STM.succeed(a))
+          for {
+            _   <- ZIO.succeed(in += 3)
+            res <- tx.commit
+          } yield assertTrue(res._1 == List(2), res._2 == List(1, 3))
+        } @@ zioTag(errors)
       ),
       suite("reject")(
         test("returns failure ignoring value") {

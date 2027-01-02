@@ -217,22 +217,25 @@ object ZPool {
 
     /**
      * Finalizes an item that was taken out of the pool, then replaces it if a
-     * `get` is waiting or the minimum size needs to be maintained. The state is
-     * updated even if the finalizer dies, as the item is gone either way.
+     * `get` is waiting or the minimum size needs to be maintained, unless the
+     * pool is closing. The state is updated even if the finalizer dies, as the
+     * item is gone either way.
      */
     private def finalizeRemoved(
       attempted: Attempted[E, A],
       maintainMinimum: Boolean = true
     )(implicit restore: InterruptibilityRestorer, trace: Trace): UIO[Any] =
       attempted.finalizer.ensuring {
-        state.modify { case State(size, free) =>
-          if (free < 0 || (maintainMinimum && size <= range.start))
-            allocate -> State(size, free + 1)
-          else
-            // Must run after the size update: `shutdown` sets the flag before it
-            // reads the state, so one of the two always sees the other.
-            getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
-        }.flatten
+        isShuttingDown.get.flatMap { down =>
+          state.modify { case State(size, free) =>
+            if (!down && (free < 0 || (maintainMinimum && size <= range.start)))
+              allocate -> State(size, free + 1)
+            else
+              // Must run after the size update: `shutdown` sets the flag before it
+              // reads the state, so one of the two always sees the other.
+              getAndShutdown.whenZIO(isShuttingDown.get) -> State(size - 1, free)
+          }.flatten
+        }
       }
 
     /**

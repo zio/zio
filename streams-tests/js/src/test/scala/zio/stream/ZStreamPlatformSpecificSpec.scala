@@ -1,7 +1,7 @@
 package zio.stream
 
 import zio.test.Assertion.{containsCause, equalTo, failsCause, isFalse, isTrue}
-import zio.test.{Gen, assert, assertZIO, check}
+import zio.test.{Gen, assert, assertTrue, assertZIO, check}
 import zio.{Cause, Chunk, Promise, Ref, Schedule, ZIO, ZIOBaseSpec}
 
 import scala.concurrent.ExecutionContext.Implicits.global
@@ -234,6 +234,17 @@ object ZStreamPlatformSpecificSpec extends ZIOBaseSpec {
         _   <- ZIO.writeFile(path, content)
         res <- s.runCollect.map(chunk => new String(chunk.toArray, StandardCharsets.UTF_8))
       } yield assert(res)(equalTo(content))
+    },
+    test("FromFile should read the file again when the stream runs again") {
+      val content = "Hello World"
+      val path    = getTempDir + "/zio-streams-test-twice.txt"
+
+      val s = ZStream.fromFile(path)
+      for {
+        _      <- ZIO.writeFile(path, content)
+        first  <- s.runCount
+        second <- s.runCount
+      } yield assertTrue(first == content.length.toLong, second == content.length.toLong)
     },
     test("FromFile should fail on non existing file") {
       val path = getTempDir + "/zio-streams-test-2.txt"
