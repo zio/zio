@@ -1781,6 +1781,12 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   /**
    * Constructs a pipeline from a stream transformation function.
+   *
+   * The environment of the stream that `f` receives is already provided, with
+   * the one from the place where the pipeline is used. So `provideEnvironment`,
+   * `provideSomeEnvironment` and `provideLayer` inside `f` change the
+   * environment of the effects that `f` adds, but not the environment of the
+   * upstream.
    */
   def fromFunction[Env, Err, In, Out](
     f: ZStream[Any, Nothing, In] => ZStream[Env, Err, Out]
