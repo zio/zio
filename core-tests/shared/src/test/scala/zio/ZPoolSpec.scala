@@ -374,6 +374,64 @@ object ZPoolSpec extends ZIOBaseSpec {
             _         <- latch.await
           } yield assertCompletes
         } @@ exceptJS(nonFlaky(1000)) +
+        test("shutdown releases every item when the finalizer of one of them dies") {
+          def close(inUse: Boolean) =
+            for {
+              alive  <- Ref.make(0)
+              first  <- Ref.make(true)
+              release = alive.update(_ - 1) *> ZIO.dieMessage("finalizer defect").whenZIO(first.getAndSet(false))
+              owner  <- Scope.make
+              user   <- Scope.make
+              pool   <- owner.extend[Any](ZPool.make(ZIO.acquireRelease(alive.update(_ + 1))(_ => release), 4))
+              _      <- user.extend[Any](pool.get.repeatN(3))
+              _      <- user.close(Exit.unit).unless(inUse)
+              close  <- owner.close(Exit.unit).forkDaemon
+              _      <- (close.status.repeatUntil(_.isSuspended) *> user.close(Exit.unit).exit).when(inUse)
+              closed <- Live.live(close.await.timeout(5.seconds))
+              left   <- alive.get
+            } yield (closed.isDefined, left)
+          for {
+            idle  <- close(inUse = false)
+            inUse <- close(inUse = true)
+          } yield assertTrue(idle == ((true, 0)), inUse == ((true, 0)))
+        } +
+        test("shutdown waits for the items in use when the finalizer of an idle item dies") {
+          for {
+            first  <- Ref.make(true)
+            release = ZIO.dieMessage("finalizer defect").whenZIO(first.getAndSet(false))
+            owner  <- Scope.make
+            user   <- Scope.make
+            pool   <- owner.extend[Any](ZPool.make(ZIO.acquireRelease(ZIO.unit)(_ => release), 2))
+            _      <- user.extend[Any](pool.get)
+            close  <- owner.close(Exit.unit).fork
+            early  <- Live.live(close.await.timeout(100.millis))
+            _      <- user.close(Exit.unit)
+            closed <- Live.live(close.await.timeout(5.seconds))
+          } yield assertTrue(early.isEmpty, closed.exists(_.isFailure))
+        } +
+        test("an interruption ends the wait of shutdown for an item in use") {
+          for {
+            owner <- Scope.make
+            user  <- Scope.make
+            pool  <- owner.extend[Any](ZPool.make(ZIO.unit, 1))
+            _     <- user.extend[Any](pool.get)
+            close <- owner.close(Exit.unit).fork
+            _     <- close.status.repeatUntil(_.isSuspended)
+            _     <- close.interruptFork
+            ended <- Live.live(close.await.timeout(5.seconds))
+            _     <- user.close(Exit.unit)
+          } yield assertTrue(ended.isDefined)
+        } +
+        test("shutdown stops the background fiber when a finalizer dies") {
+          for {
+            fibers <- Supervisor.track(true)
+            owner  <- Scope.make
+            item    = ZIO.acquireRelease(ZIO.unit)(_ => ZIO.dieMessage("finalizer defect"))
+            _      <- owner.extend[Any](ZPool.make(item, 1 to 2, 1.hour)).supervised(fibers)
+            _      <- owner.close(Exit.unit).exit
+            alive  <- fibers.value.map(_.filter(_.isAlive()))
+          } yield assertTrue(alive.isEmpty)
+        } +
         test("shutdown does not replace an item whose finalizer is still running") {
           def close(expire: Boolean) =
             for {

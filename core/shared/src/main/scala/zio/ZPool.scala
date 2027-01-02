@@ -174,7 +174,7 @@ object ZPool {
                _ => Exit.unit
              )
         shrink <- strategy.run(initial, pool.excess, pool.shrink).interruptible.forkDaemon
-        _      <- ZIO.addFinalizer(pool.shutdown *> shrink.interrupt)
+        _      <- ZIO.addFinalizer(pool.shutdown.ensuring(shrink.interrupt))
       } yield pool
     }
 
@@ -358,9 +358,10 @@ object ZPool {
               _ => ZIO.unit,
               attempted =>
                 attempted.forEach(a => allocated.update(_ - a)) *>
-                  attempted.finalizer *>
-                  state.update(state => state.copy(size = state.size - 1)) *>
-                  getAndShutdown
+                  // The finalizer of one item must not stop the pool from releasing the others.
+                  attempted.finalizer.ensuring {
+                    state.update(state => state.copy(size = state.size - 1)) *> getAndShutdown
+                  }.unit
             ),
             State(size, free - 1)
           )
@@ -375,7 +376,8 @@ object ZPool {
         if (down)
           items.awaitShutdown -> true
         else
-          getAndShutdown *> items.awaitShutdown -> true
+          // Waits also after a defect. Not `ensuring`: the wait must stay interruptible.
+          getAndShutdown.exit.flatMap(exit => items.awaitShutdown *> exit) -> true
       }.flatten
   }
 
