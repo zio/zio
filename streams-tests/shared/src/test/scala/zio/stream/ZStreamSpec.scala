@@ -5645,6 +5645,20 @@ object ZStreamSpec extends ZIOBaseSpec {
               result <- times.get
             } yield assertTrue(result == Chunk(100L, 600L, 1100L, 1600L, 2100L))
           },
+          test("doesn't go over the rate when the delay isn't a whole number of nanoseconds") {
+            for {
+              count <- Ref.make(0)
+              fiber <- ZStream
+                         .range(0, 9)
+                         .rechunk(1)
+                         .throttleShape(3, 1.second)(_.size.toLong)
+                         .runForeach(_ => count.update(_ + 1))
+                         .fork
+              _      <- TestClock.adjust(333333333.nanos)
+              result <- count.get
+              _      <- fiber.interrupt
+            } yield assertTrue(result == 4)
+          },
           test("throttleShape") {
             for {
               fiber <- Queue
