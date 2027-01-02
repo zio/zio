@@ -5,6 +5,9 @@ import zio.test.TestAspect._
 import zio.test._
 import zio._
 
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+
 object ReentrantLockSpec extends ZIOSpecDefault {
   val spec =
     suite("ReentrantLockSpec")(
@@ -97,6 +100,61 @@ object ReentrantLockSpec extends ZIOSpecDefault {
           cnt      <- ref.get
         } yield assert(waiters1)(equalTo(2)) && assert(waiters2)(equalTo(0)) && assert(cnt)(equalTo(10))
       } @@ flaky,
+      test("a waiting fiber that is interrupted as it gets the lock does not keep it") {
+        oneAtATime {
+          for {
+            lock   <- ReentrantLock.make()
+            _      <- lock.lock
+            waiter <- ZIO.uninterruptibleMask(restore => restore(lock.lock) *> lock.unlock).fork
+            _      <- (ZIO.yieldNow *> lock.queueLength).repeatUntil(_ == 1)
+            _      <- lock.unlock *> waiter.interrupt
+            locked <- lock.locked
+          } yield assertTrue(!locked)
+        }
+      },
+      test("an interrupted fiber that called lock without a mask does not keep it") {
+        oneAtATime {
+          for {
+            lock   <- ReentrantLock.make()
+            _      <- lock.lock
+            waiter <- (lock.lock *> ZIO.yieldNow.ensuring(lock.unlock)).fork
+            _      <- (ZIO.yieldNow *> lock.queueLength).repeatUntil(_ == 1)
+            _      <- lock.unlock *> waiter.interrupt
+            locked <- lock.locked
+          } yield assertTrue(!locked)
+        }
+      },
+      test("a waiting fiber that is interrupted as it gets the lock passes it on") {
+        oneAtATime {
+          for {
+            lock   <- ReentrantLock.make(fairness = true)
+            _      <- lock.lock
+            first  <- ZIO.uninterruptibleMask(restore => restore(lock.lock) *> lock.unlock).fork
+            _      <- (ZIO.yieldNow *> lock.queueLength).repeatUntil(_ == 1)
+            second <- lock.lock.fork
+            _      <- (ZIO.yieldNow *> lock.queueLength).repeatUntil(_ == 2)
+            _      <- lock.unlock *> first.interrupt
+            owner  <- lock.owner
+          } yield assertTrue(owner == Some(second.id))
+        }
+      },
+      test("a fiber that is interrupted before it waits for the lock does not get it later") {
+        def lockedAfter(step: Int): UIO[Boolean] =
+          for {
+            lock <- ReentrantLock.make()
+            _    <- lock.lock
+            waiter <- ZIO
+                        .uninterruptibleMask(restore => restore(lock.lock) *> lock.unlock)
+                        .withRuntimeFlags(RuntimeFlags.enable(RuntimeFlag.OpSupervision))
+                        .fork
+                        .supervised(new InterruptAtStep(step))
+            _      <- waiter.status.repeatUntil(status => status.isSuspended || status.isDone)
+            _      <- lock.unlock
+            _      <- waiter.await
+            locked <- lock.locked
+          } yield locked
+        ZIO.foreach((1 to 20).toList)(lockedAfter).map(locked => assertTrue(!locked.contains(true)))
+      },
       test("Fairness assigns lock to fibers in order") {
         val f1 = (x: Int) => x * 2
         val f2 = (x: Int) => x - 10
@@ -154,4 +212,57 @@ object ReentrantLockSpec extends ZIOSpecDefault {
         } yield assert(results.collect { case true => true }.size)(isLessThan(100))
       }
     )
+
+  /**
+   * Runs the fibers of `zio` one at a time, so that a fiber which is resumed
+   * and then interrupted can't run in between.
+   */
+  private def oneAtATime[R, E, A](zio: ZIO[R, E, A]): ZIO[R, E, A] =
+    ZIO.executor.flatMap { executor =>
+      ZIO.onExecutor(Executor.fromJavaExecutor(new OneAtATime(executor.asJava)))(zio)
+    }
+
+  // Interrupts a fiber right before its effect number `step`, unless the fiber has waited before.
+  private final class InterruptAtStep(step: Int) extends Supervisor[Unit] {
+    private var steps  = 0
+    private var waited = false
+
+    def value(implicit trace: Trace): UIO[Unit] = ZIO.unit
+
+    def onStart[R, E, A](
+      environment: ZEnvironment[R],
+      effect: ZIO[R, E, A],
+      parent: Option[Fiber.Runtime[Any, Any]],
+      fiber: Fiber.Runtime[E, A]
+    )(implicit unsafe: Unsafe): Unit = ()
+
+    def onEnd[R, E, A](value: Exit[E, A], fiber: Fiber.Runtime[E, A])(implicit unsafe: Unsafe): Unit = ()
+
+    override def onEffect[E, A](fiber: Fiber.Runtime[E, A], effect: ZIO[_, _, _])(implicit unsafe: Unsafe): Unit = {
+      steps += 1
+      if (steps == step && !waited)
+        fiber.asInstanceOf[zio.internal.FiberRuntime[E, A]].tellInterrupt(Cause.interrupt(FiberId.None))
+      if (effect.isInstanceOf[ZIO.Async[_, _, _]]) waited = true
+    }
+  }
+
+  private final class OneAtATime(executor: java.util.concurrent.Executor) extends java.util.concurrent.Executor {
+    private val tasks   = new ConcurrentLinkedQueue[Runnable]
+    private val running = new AtomicBoolean(false)
+
+    override def execute(task: Runnable): Unit = {
+      tasks.add(task)
+      runNext()
+    }
+
+    private def runNext(): Unit =
+      if (!tasks.isEmpty && running.compareAndSet(false, true))
+        executor.execute { () =>
+          try tasks.poll().run()
+          finally {
+            running.set(false)
+            runNext()
+          }
+        }
+  }
 }

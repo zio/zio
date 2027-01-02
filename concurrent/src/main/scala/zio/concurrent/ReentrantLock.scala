@@ -82,21 +82,26 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
    */
   lazy val lock: UIO[Unit] =
     ZIO.fiberIdWith { fiberId =>
-      state.modify {
-        case State(ep, None, _, _) =>
-          Exit.unit -> State(ep + 1, Some(fiberId), 1, Map.empty)
-        case State(ep, Some(`fiberId`), cnt, waiters) =>
-          Exit.unit -> State(ep + 1, Some(fiberId), cnt + 1, waiters)
-        case State(ep, holder, cnt, waiters) =>
-          // Only a waiting fiber needs a promise. `modify` may retry: a promise from a lost attempt is never published.
-          val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
-          p.await.onInterrupt(_ => cleanupWaiter(fiberId)).unit -> State(
-            ep + 1,
-            holder,
-            cnt,
-            waiters.updated(fiberId, (ep, p))
-          )
-      }.flatten
+      // Without a mask, the fiber can be interrupted after it was added to `waiters` and before `onInterrupt`. It would
+      // stay in `waiters`, and `unlock` would give the lock to a fiber that has ended.
+      ZIO.uninterruptibleMask { restore =>
+        state.modify {
+          case State(ep, None, _, _) =>
+            Exit.unit -> State(ep + 1, Some(fiberId), 1, Map.empty)
+          case State(ep, Some(`fiberId`), cnt, waiters) =>
+            Exit.unit -> State(ep + 1, Some(fiberId), cnt + 1, waiters)
+          case State(ep, holder, cnt, waiters) =>
+            // Only a waiting fiber needs a promise. `modify` may retry: a promise from a lost attempt is never published.
+            val p = Promise.unsafe.make[Nothing, Unit](fiberId)(Unsafe)
+            // `unit` is a step after `await`: if the fiber is interrupted as it gets the lock, `onInterrupt` still runs.
+            restore(p.await.unit).onInterrupt(_ => cleanupWaiter(fiberId)) -> State(
+              ep + 1,
+              holder,
+              cnt,
+              waiters.updated(fiberId, (ep, p))
+            )
+        }.flatten
+      }
     }
 
   /** Queries if this lock is held by any fiber. */
@@ -187,10 +192,14 @@ final class ReentrantLock private (fairness: Boolean, state: Ref[ReentrantLock.S
     it.next()
   }
 
+  // `unlock` may have given the lock to the fiber just before it was interrupted. Then the next waiting fiber gets it.
   private def cleanupWaiter(fiberId: FiberId): UIO[Any] =
-    state.update { case State(ep, holder, cnt, waiters) =>
-      State(ep, holder, cnt, waiters - fiberId)
-    }
+    state.modify {
+      case State(ep, Some(`fiberId`), _, waiters) =>
+        relock(ep, waiters)
+      case State(ep, holder, cnt, waiters) =>
+        Exit.unit -> State(ep, holder, cnt, waiters - fiberId)
+    }.flatten
 
 }
 
