@@ -26,20 +26,22 @@ import zio.test.Gen
  * Brings the instances of `StringInstances` into scope: `import
  * zio.test.refined.string._`.
  */
-object string extends StringInstances
+object string extends PrioritizedStringInstances
 
 /**
  * Instances for the `EndsWith[S]`, `StartsWith[S]` and `Uuid` predicates of
  * `eu.timepit.refined.string`.
  *
  * For `EndsWith[S]` and for `StartsWith[S]` there are three implicit
- * `DeriveGen` members (plain, `1` and `N`) with the same result type. On Scala
- * 2 an implicit search with all of them in scope, for example through `import
- * zio.test.refined.all._`, uses the plain one, which can generate a string that
- * is only `S`. On Scala 3, implicit search finds none of them for a literal `S`
- * such as `StartsWith["ab"]`. Call the `*Gen` members to pick one.
+ * `DeriveGen` members (plain, `1` and `N`) with the same result type, so on
+ * Scala 2 an implicit search for `DeriveGen[Refined[String, EndsWith[S]]]` or
+ * `DeriveGen[Refined[String, StartsWith[S]]]` with all of them in scope reports
+ * an ambiguous implicit. `PrioritizedStringInstances`, which `import
+ * zio.test.refined.all._` uses, prefers the plain ones. On Scala 3, implicit
+ * search finds none of them for a literal `S` such as `StartsWith["ab"]`. Call
+ * the `*Gen` members to pick one.
  */
-trait StringInstances extends LowPriorityStringInstances {
+trait StringInstances {
 
   /**
    * A generator of `String Refined EndsWith[S]`: a string from
@@ -138,15 +140,6 @@ trait StringInstances extends LowPriorityStringInstances {
   ): DeriveGen[Refined[String, StartsWith[S]]] =
     DeriveGen.instance(startsWithStringGen(ws, deriveGenT.derive))
 
-}
-
-/**
- * The instances of `StringInstances` that have the same type as another one. An
- * implicit search uses them only when the one in `StringInstances` is not in
- * scope.
- */
-trait LowPriorityStringInstances { self: StringInstances =>
-
   /**
    * The implicit `DeriveGen` for `String Refined EndsWith[S]`; it wraps
    * `endsWithString1Gen`. The characters come from the `DeriveGen` of `Char`.
@@ -190,4 +183,25 @@ trait LowPriorityStringInstances { self: StringInstances =>
     deriveGenSize: DeriveGen[Int Refined P]
   ): DeriveGen[Refined[String, StartsWith[S]]] =
     DeriveGen.instance(startsWithStringNGen(ws, deriveGenT.derive, deriveGenSize.derive))
+
+}
+
+/**
+ * `StringInstances`, where an implicit search for `StartsWith[S]` or
+ * `EndsWith[S]` uses the plain instance, and not the `1` or the `N` one. So a
+ * generated string can be only `S`.
+ */
+trait PrioritizedStringInstances extends StringInstances {
+
+  implicit override def endsWithStringDeriveGen[S <: String](implicit
+    ws: Witness.Aux[S],
+    deriveGenT: DeriveGen[Char]
+  ): DeriveGen[Refined[String, EndsWith[S]]] =
+    super.endsWithStringDeriveGen(ws, deriveGenT)
+
+  implicit override def startsWithStringDeriveGen[S <: String](implicit
+    ws: Witness.Aux[S],
+    deriveGenT: DeriveGen[Char]
+  ): DeriveGen[Refined[String, StartsWith[S]]] =
+    super.startsWithStringDeriveGen(ws, deriveGenT)
 }

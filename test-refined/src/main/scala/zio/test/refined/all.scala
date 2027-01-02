@@ -57,6 +57,6 @@ object all
     with CharInstances
     with CollectionInstances
     with GenericInstances
-    with StringInstances
+    with PrioritizedStringInstances
     with NumericInstances
     with AllTypesInstances
