@@ -196,6 +196,38 @@ object ClockSpec extends ZIOBaseSpec {
           _ <- TestClock.adjustWith(1.hour)(zio)
         } yield assertCompletes
       },
+      test("adjust schedules the warning while a fiber is running, and cancels it after") {
+        val warningState =
+          testClock.flatMap {
+            case clock: TestClock.Test => clock.suspendedWarningState.get.map(_.toString)
+            case _                     => ZIO.succeed("not a TestClock.Test")
+          }
+        for {
+          released <- Ref.make(false)
+          _        <- ZIO.yieldNow.repeatUntilZIO(_ => released.get).fork
+          adjust   <- TestClock.adjust(1.second).fork
+          waiting  <- Live.live(warningState.repeatUntil(_ != "Start").timeout(3.seconds))
+          _        <- released.set(true)
+          _        <- adjust.join
+          after    <- warningState
+        } yield assertTrue(waiting.isDefined, after == "Start")
+      } @@ jvmOnly,
+      test("adjust cancels the warning when it is interrupted") {
+        val warningState =
+          testClock.flatMap {
+            case clock: TestClock.Test => clock.suspendedWarningState.get.map(_.toString)
+            case _                     => ZIO.succeed("not a TestClock.Test")
+          }
+        for {
+          released <- Ref.make(false)
+          _        <- ZIO.yieldNow.repeatUntilZIO(_ => released.get).fork
+          adjust   <- TestClock.adjust(1.second).fork
+          waiting  <- Live.live(warningState.repeatUntil(_ != "Start").timeout(3.seconds))
+          _        <- adjust.interrupt
+          after    <- warningState
+          _        <- released.set(true)
+        } yield assertTrue(waiting.isDefined, after == "Start")
+      } @@ jvmOnly,
       test("creates warning fiber in its own scope") {
         for {
           _ <- ZIO.unit raceFirst Clock.instant

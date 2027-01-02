@@ -413,14 +413,12 @@ object TestClock extends Serializable {
         val freeze = this.freeze
         val f      = ClockLive.sleep(waitFor) *> freeze
         f.zipWith(f)(allSuspendedUnchanged)
-          .flatMap {
-            if (_) Exit.boolean(ref.get)
-            else Exit.failUnit
-          }
+          .flatMap(if (_) Exit.unit else Exit.failUnit)
           // `freeze` also fails, when a fiber is running
           .tapError(_ => if (ref.compareAndSet(false, true)) suspendedWarningStart else Exit.unit)
           .eventually
-          .flatMap(if (_) suspendedWarningDone else Exit.unit)
+          // Also when this fiber is interrupted: it doesn't wait for the other fibers anymore
+          .ensuring(ZIO.suspendSucceed(if (ref.get) suspendedWarningDone else Exit.unit))
       })
 
     /**
