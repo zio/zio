@@ -3677,6 +3677,16 @@ object ZStreamSpec extends ZIOBaseSpec {
               exit <- ZStream(1, 2, 3).mapZIOPar(2)(i => if (i == 2) ZIO.interrupt else ZIO.succeed(i)).runCollect.exit
             } yield assertTrue(exit.isInterrupted)
           },
+          test("is interrupted when the fiber of an element is interrupted") {
+            def interruptFiber: UIO[Int] =
+              ZIO.withFiberRuntime[Any, Nothing, Unit] { (fiber, _) =>
+                fiber.tellInterrupt(Cause.interrupt(FiberId.None))
+                Exit.unit
+              } *> ZIO.never
+            for {
+              exit <- ZStream(1, 2, 3).mapZIOPar(2)(i => if (i == 2) interruptFiber else ZIO.succeed(i)).runCollect.exit
+            } yield assertTrue(exit.isInterrupted)
+          },
           test("foreachParN equivalence") {
             checkN(10)(Gen.small(Gen.listOfN(_)(Gen.byte)), Gen.function(Gen.successes(Gen.byte))) { (data, f) =>
               val s = ZStream.fromIterable(data)

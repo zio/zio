@@ -794,7 +794,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                     case Left(x: Right[Unit, OutDone]) =>
                       if (failure0 eq Cause.empty) ZChannel.succeedNow(x.value)
                       else ZChannel.refailCause(failure0)
-                    case Right(c) if c.isInterruptedOnly => ZChannel.refailCause(failure0)
+                    // The fiber of the element can be interrupted before it records the cause
+                    case Right(c) if c.isInterruptedOnly => ZChannel.refailCause(ZChannel.addFailure(failure0, c))
                     case Right(cause)                    => ZChannel.refailCause(cause)
                   }
                   outgoing.shutdown.as(out)
