@@ -790,6 +790,232 @@ object TextCodecPipelineSpec extends ZIOBaseSpec {
             .map(exit => assertTrue(isUnmappable(exit)))
         }
       ),
+      suite("Reuse, buffers and kinds of chunk")(
+        test("a decoding pipeline runs again cleanly after a run that failed mid-character") {
+          val pipeline = ZPipeline.utf8Decode
+          val text     = "héllo €😀"
+          for {
+            first  <- ZStream(0xe2.toByte, 0x82.toByte).via(pipeline).runCollect.either
+            second <- ZStream.fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text)).via(pipeline).mkString
+          } yield assertTrue(first.isLeft, second == text)
+        },
+        test("an encoding pipeline runs again cleanly after a run that failed on a lone surrogate") {
+          val pipeline = ZPipeline.utf8Encode
+          val text     = "héllo €😀"
+          for {
+            first  <- ZStream("a\ud83d").via(pipeline).runCollect.either
+            second <- ZStream(text).via(pipeline).runCollect
+          } yield assertTrue(first.isLeft, second == stringToByteChunkOf(StandardCharsets.UTF_8, text))
+        },
+        test("one decoding pipeline gives each concurrent run its own state") {
+          val pipeline = ZPipeline.utf8Decode
+          val texts    = (1 to 8).map(i => s"run $i: é中😀" * 50).toList
+          ZIO
+            .foreachPar(texts) { text =>
+              ZStream.fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text)).rechunk(1).via(pipeline).mkString
+            }
+            .map(out => assertTrue(out == texts))
+        },
+        test("decodeCharsWithDecoder resets a decoder that is used for a second run") {
+          val decoder = StandardCharsets.UTF_8.newDecoder()
+          val input   = ZStream[Byte](0x61, 0x62)
+          for {
+            first  <- input.via(ZPipeline.decodeCharsWithDecoder(decoder)).runCollect
+            second <- input.via(ZPipeline.decodeCharsWithDecoder(decoder)).runCollect
+          } yield assertTrue(first == Chunk('a', 'b'), second == Chunk('a', 'b'))
+        },
+        test("decodeCharsWith decodes a chunk longer than its buffer") {
+          // 35 bytes, and the 16th one is in the middle of a character
+          val text = "a\u00e9\u20acb" * 5
+          for {
+            result <- ZStream
+                        .fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text))
+                        .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, 16))
+                        .runCollect
+          } yield assertTrue(result.mkString == text)
+        },
+        test("decodeCharsWith decodes a character cut between two chunks") {
+          for {
+            result <- ZStream
+                        .fromChunks(bytes(0x61, 0xe2, 0x82), bytes(0xac, 0x62))
+                        .via(ZPipeline.decodeCharsWith(StandardCharsets.UTF_8, 4))
+                        .runCollect
+          } yield assertTrue(result == Chunk('a', '\u20ac', 'b'))
+        },
+        test("encodeCharsWith encodes a chunk longer than its buffer") {
+          val text = "a\u00e9\u20acb" * 5
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.fromArray(text.toCharArray))
+                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, 16))
+                        .runCollect
+          } yield assertTrue(result == stringToByteChunkOf(StandardCharsets.UTF_8, text))
+        },
+        test("encodeCharsWith encodes a surrogate pair cut between two chunks") {
+          for {
+            result <- ZStream
+                        .fromChunks(Chunk('a', '\ud83d'), Chunk('\ude00', 'b'))
+                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8, 4))
+                        .runCollect
+          } yield assertTrue(result == bytes(0x61, 0xf0, 0x9f, 0x98, 0x80, 0x62))
+        },
+        test("utf8Decode decodes a chunk longer than its buffer") {
+          val text = "a\u00e9b\u20acc\ud83d\ude00d" * 500
+          for {
+            result <-
+              ZStream.fromChunk(stringToByteChunkOf(StandardCharsets.UTF_8, text)).via(ZPipeline.utf8Decode).runCollect
+          } yield assertTrue(result == Chunk(text, ""))
+        },
+        test("utf8Encode encodes a string longer than its buffer") {
+          val text = "a\u00e9b\u20acc\ud83d\ude00d" * 500
+          for {
+            result <- ZStream(text).via(ZPipeline.utf8Encode).runCollect
+          } yield assertTrue(result == stringToByteChunkOf(StandardCharsets.UTF_8, text))
+        },
+        test("utf8Encode encodes a surrogate pair cut between two strings of a chunk") {
+          for {
+            result <- ZStream("a\ud83d", "", "\ude00b").via(ZPipeline.utf8Encode).runCollect
+          } yield assertTrue(result == bytes(0x61, 0xf0, 0x9f, 0x98, 0x80, 0x62))
+        },
+        test("encodeStringWith writes the last escape sequence of ISO-2022-JP") {
+          for {
+            result <- ZStream("\u3042").via(ZPipeline.encodeStringWith(Charset.forName("ISO-2022-JP"))).runCollect
+          } yield assertTrue(result == bytes(0x1b, 0x24, 0x42, 0x24, 0x22, 0x1b, 0x28, 0x42))
+        } @@ runOnlyIfSupporting("ISO-2022-JP"),
+        test("utf8Decode reads a slice of an array chunk") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk[Byte](0x7a, 0x61, 0x62, 0x63, 0x64, 0x7a).slice(1, 5))
+                        .via(ZPipeline.utf8Decode)
+                        .runCollect
+          } yield assertTrue(result == Chunk("abcd", ""))
+        },
+        test("utf8Decode reads an array chunk with an offset") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.ByteArray(Array[Byte](0x7a, 0x61, 0x62, 0x63, 0x64, 0x7a), 1, 4))
+                        .via(ZPipeline.utf8Decode)
+                        .runCollect
+          } yield assertTrue(result == Chunk("abcd", ""))
+        },
+        test("utf8Decode reads two concatenated chunks") {
+          for {
+            result <-
+              ZStream.fromChunk(Chunk[Byte](0x61) ++ Chunk[Byte](0x62, 0x63, 0x64)).via(ZPipeline.utf8Decode).runCollect
+          } yield assertTrue(result == Chunk("abcd", ""))
+        },
+        test("utf8Decode reads a chunk made from a vector") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.fromIterable(Vector[Byte](0x61, 0x62, 0x63, 0x64)))
+                        .via(ZPipeline.utf8Decode)
+                        .runCollect
+          } yield assertTrue(result == Chunk("abcd", ""))
+        },
+        test("encodeCharsWith reads a slice of an array chunk") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk[Char]('z', 'a', 'b', 'c', 'd', 'z').slice(1, 5))
+                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8))
+                        .runCollect
+          } yield assertTrue(result == bytes(0x61, 0x62, 0x63, 0x64))
+        },
+        test("encodeCharsWith reads an array chunk with an offset") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.CharArray(Array[Char]('z', 'a', 'b', 'c', 'd', 'z'), 1, 4))
+                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8))
+                        .runCollect
+          } yield assertTrue(result == bytes(0x61, 0x62, 0x63, 0x64))
+        },
+        test("encodeCharsWith reads two concatenated chunks") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk[Char]('a') ++ Chunk[Char]('b', 'c', 'd'))
+                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8))
+                        .runCollect
+          } yield assertTrue(result == bytes(0x61, 0x62, 0x63, 0x64))
+        },
+        test("encodeCharsWith reads a chunk made from a vector") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.fromIterable(Vector[Char]('a', 'b', 'c', 'd')))
+                        .via(ZPipeline.encodeCharsWith(StandardCharsets.UTF_8))
+                        .runCollect
+          } yield assertTrue(result == bytes(0x61, 0x62, 0x63, 0x64))
+        },
+        test("hexEncode reads a slice of an array chunk") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk[Byte](0x7a, 0x00, 0x1f, 0x7f, 0x10, 0x7a).slice(1, 5))
+                        .via(ZPipeline.hexEncode)
+                        .runCollect
+          } yield assertTrue(result == Chunk('0', '0', '1', 'f', '7', 'f', '1', '0'))
+        },
+        test("hexEncode reads an array chunk with an offset") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.ByteArray(Array[Byte](0x7a, 0x00, 0x1f, 0x7f, 0x10, 0x7a), 1, 4))
+                        .via(ZPipeline.hexEncode)
+                        .runCollect
+          } yield assertTrue(result == Chunk('0', '0', '1', 'f', '7', 'f', '1', '0'))
+        },
+        test("hexEncode reads two concatenated chunks") {
+          for {
+            result <-
+              ZStream.fromChunk(Chunk[Byte](0x00) ++ Chunk[Byte](0x1f, 0x7f, 0x10)).via(ZPipeline.hexEncode).runCollect
+          } yield assertTrue(result == Chunk('0', '0', '1', 'f', '7', 'f', '1', '0'))
+        },
+        test("hexEncode reads a chunk made from a vector") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.fromIterable(Vector[Byte](0x00, 0x1f, 0x7f, 0x10)))
+                        .via(ZPipeline.hexEncode)
+                        .runCollect
+          } yield assertTrue(result == Chunk('0', '0', '1', 'f', '7', 'f', '1', '0'))
+        },
+        test("hexDecode reads a slice of an array chunk") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk[Char]('z', '0', 'f', 'A', '1', 'z').slice(1, 5))
+                        .via(ZPipeline.hexDecode)
+                        .runCollect
+          } yield assertTrue(result == bytes(0x0f, 0xa1))
+        },
+        test("hexDecode reads an array chunk with an offset") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.CharArray(Array[Char]('z', '0', 'f', 'A', '1', 'z'), 1, 4))
+                        .via(ZPipeline.hexDecode)
+                        .runCollect
+          } yield assertTrue(result == bytes(0x0f, 0xa1))
+        },
+        test("hexDecode reads two concatenated chunks") {
+          for {
+            result <-
+              ZStream.fromChunk(Chunk[Char]('0') ++ Chunk[Char]('f', 'A', '1')).via(ZPipeline.hexDecode).runCollect
+          } yield assertTrue(result == bytes(0x0f, 0xa1))
+        },
+        test("hexDecode reads a chunk made from a vector") {
+          for {
+            result <- ZStream
+                        .fromChunk(Chunk.fromIterable(Vector[Char]('0', 'f', 'A', '1')))
+                        .via(ZPipeline.hexDecode)
+                        .runCollect
+          } yield assertTrue(result == bytes(0x0f, 0xa1))
+        },
+        test("utf8Encode reads an array chunk with an offset") {
+          for {
+            result <-
+              ZStream.fromChunk(Chunk.AnyRefArray(Array("z", "a", "b", "z"), 1, 2)).via(ZPipeline.utf8Encode).runCollect
+          } yield assertTrue(result == bytes(0x61, 0x62))
+        },
+        test("hexDecode decodes a pair of digits cut between two chunks") {
+          for {
+            result <- ZStream.fromChunks(Chunk('0', '0', 'f'), Chunk('f', '1', '0')).via(ZPipeline.hexDecode).runCollect
+          } yield assertTrue(result == bytes(0x00, 0xff, 0x10))
+        }
+      ),
       suite("Text Encoders")(
         test("iso_8859_1Encode") {
           testEncoderWithRandomStringUsing(
