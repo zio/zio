@@ -4,6 +4,23 @@ import zio.Chunk
 
 object SmartAssertionScala3Spec extends ZIOBaseSpec {
 
+  trait Shown[A] {
+    def show(a: A): String
+  }
+  implicit val shownInt: Shown[Int] = _.toString
+
+  implicit class ShownOps[A](a: A)(implicit shown: Shown[A]) {
+    def isShownAs(text: String): Boolean = shown.show(a) == text
+  }
+
+  implicit class ByNameOps[A](a: => A) {
+    def fails: Boolean = scala.util.Try(a).isFailure
+  }
+
+  implicit class SingletonOps[A <: Singleton](a: A) {
+    def nameOf: String = a.toString
+  }
+
   override def spec =
     suite("SmartAssertionScala3Spec")(
       suite("Java static method calls")(
@@ -123,7 +140,23 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
           given Conversion[Int, Meters] = Meters(_)
           val distance                  = 42
           assertTrue(distance.isFar)
-        } @@ shows("distance = 42", "Meters(")
+        } @@ shows("distance = 42", "Meters("),
+        test("with an implicit parameter") {
+          val number = 42
+          assertTrue(number.isShownAs("43"))
+        } @@ shows("number = 42", "ShownOps"),
+        test("that is written in the code is shown") {
+          val string = "text"
+          assertTrue(augmentString(string).sizeIs == 1)
+        } @@ shows("augmentString(string) = scala.collection.StringOps", "string = \"text\""),
+        test("with a by-name parameter doesn't evaluate the value") {
+          def boom(): Int = throw new RuntimeException("boom")
+          assertTrue(boom().fails)
+        },
+        test("that needs a singleton type") {
+          val z = "q"
+          assertTrue(z.nameOf == "q")
+        }
       ),
       suite("comparison overloads")(
         test("sizeIs") {
@@ -136,8 +169,8 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
     )
 
   /**
-   * Expects a failure whose intermediate results contain `expected` and not
-   * `unexpected`.
+   * Expects a failure with an intermediate result that starts with `expected`,
+   * and none that contains `unexpected`.
    */
   private def shows(expected: String, unexpected: String) =
     TestAspect.failing[Nothing] {
@@ -145,7 +178,7 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
         val path = FailureCase.fromTrace(result.result, Chunk.empty).flatMap(_.path).map { case (code, value) =>
           s"$code = $value"
         }
-        path.contains(expected) && !path.exists(_.contains(unexpected))
+        path.exists(_.startsWith(expected)) && !path.exists(_.contains(unexpected))
       case _ => false
     }
 }

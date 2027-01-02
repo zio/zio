@@ -59,21 +59,35 @@ object SmartAssertMacros {
 
   /**
    * Matches an implicit conversion that the compiler has inserted, and returns
-   * the conversion and the term it converts. Both have the same position, and a
-   * conversion that is written in the source code doesn't.
+   * the term it converts and a function that converts another term. The
+   * conversion and the term have the same position, and a conversion that is
+   * written in the source code doesn't.
    */
   object InsertedConversion {
-    def unapply(using Quotes)(tree: quotes.reflect.Term): Option[(quotes.reflect.Term, quotes.reflect.Term)] = {
+    def unapply(using Quotes)(
+      tree: quotes.reflect.Term
+    ): Option[(quotes.reflect.Term, quotes.reflect.Term => quotes.reflect.Term)] = {
       import quotes.reflect._
+      // `flags.is(...)` would call the `is` of zio-test.
       def isConversion(convert: Term): Boolean =
-        (convert.symbol.flags & Flags.Implicit) != Flags.EmptyFlags || (convert match {
+        quotes.reflect.FlagsMethods.is(convert.symbol.flags)(Flags.Implicit) || (convert match {
           case Select(conversion, "apply") => conversion.tpe <:< TypeRepr.of[Conversion[Nothing, Any]]
           case _                           => false
         })
+      // `false` for a by-name parameter, and for a parameter that needs a singleton type.
+      def acceptsValue(convert: Term, original: Term): Boolean =
+        convert.tpe.widen match {
+          case MethodType(_, List(ByNameType(_)), _) => false
+          case MethodType(_, List(param), _)         => original.tpe.widen <:< param
+          case _                                     => false
+        }
       tree match {
         case Apply(convert, List(original))
-            if original.pos.start == tree.pos.start && original.pos.end == tree.pos.end && isConversion(convert) =>
-          Some((convert, original))
+            if original.pos.start == tree.pos.start && original.pos.end == tree.pos.end &&
+              isConversion(convert) && acceptsValue(convert, original) =>
+          Some((original, value => Apply(convert, List(value))))
+        case Apply(InsertedConversion(original, convert), implicits) =>
+          Some((original, value => Apply(convert(value), implicits)))
         case _ => None
       }
     }
@@ -449,11 +463,11 @@ object SmartAssertMacros {
           lhs match {
             // `s.nonEmpty` is `augmentString(s).nonEmpty`. The source code doesn't
             // show the conversion, so neither does the rendered assertion.
-            case InsertedConversion(convert, original) =>
+            case InsertedConversion(original, convert) =>
               original.tpe.widen.asType match {
                 case '[o] =>
                   val selectBody = '{ (from: o) =>
-                    ${ body(Apply(convert, List('{ from }.asTerm))).asExprOf[A] }
+                    ${ body(convert('{ from }.asTerm)).asExprOf[A] }
                   }
                   val originalExpr = transform(original.asExprOf[o]).asExprOf[TestArrow[Any, o]]
                   val assertExpr   = '{ TestArrow.fromFunction[o, A](${ selectBody }) }
