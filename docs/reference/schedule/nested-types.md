@@ -113,7 +113,7 @@ object Schedule {
 
 | Method                 | Description                                                                  |
 |------------------------|-------------------------------------------------------------------------------|
-| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`; throws `java.lang.ArithmeticException` for intervals over about 292 years, such as `Interval.after(t)` |
+| `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`; `Duration.Infinity` for intervals over about 292 years, such as `Interval.after(t)` |
 | `intersect(that)`      | Overlapping sub-interval; `Interval.empty` if the two intervals do not overlap |
 | `min(that)`            | The interval `min` selects — see the note below for the exact rule           |
 | `max(that)`            | The other interval — whichever one `min` did not select                      |
@@ -153,7 +153,7 @@ object Schedule {
 }
 ```
 
-`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union. `nonEmpty` is `true` when the set holds at least one interval, even an empty one such as `Interval.empty`. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
+`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union. `nonEmpty` is `true` when the set holds at least one interval; `Interval.empty` is never added to a set. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
 
 ## `Driver`
 

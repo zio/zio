@@ -256,6 +256,11 @@ object ScheduleSpec extends ZIOBaseSpec {
           intervals((1, 2)).nonEmpty
         )
       },
+      test("an empty interval adds nothing to a set") {
+        val now = OffsetDateTime.parse("2026-01-01T00:00:00Z")
+        val set = Schedule.Intervals(Schedule.Interval.empty, Schedule.Interval(now, now.plusSeconds(5)))
+        assertTrue(set.start == now)
+      },
       test("modified linear delay") {
         assertZIO(
           run(Schedule.linear(100.millis).modifyDelayZIO { case (_, d) => ZIO.succeed(d * 2) } >>> Schedule.elapsed)(

@@ -1840,12 +1840,9 @@ object Schedule {
      * years), for example an interval created with `Interval.after`, which ends
      * at `OffsetDateTime.MAX`.
      */
-    final def size: Duration = {
+    final def size: Duration =
       // `OffsetDateTime.MAX` cannot change its offset on Scala.js and Scala Native, so this compares instants
-      val duration = java.time.Duration.between(start.toInstant, end.toInstant)
-      if (duration.compareTo(Duration.Infinity) >= 0) Duration.Infinity
-      else duration
-    }
+      Duration.fromJava(Duration.fromInterval(start.toInstant, end.toInstant))
   }
 
   /**
@@ -1988,10 +1985,10 @@ object Schedule {
       self.start.isBefore(that.start)
 
     /**
-      * Whether this set holds at least one interval that is not empty.
+      * Whether this set holds at least one interval.
       */
     def nonEmpty: Boolean =
-      intervals.exists(_.nonEmpty)
+      !intervals.isEmpty
 
     /**
      * The set of intervals that starts last.
@@ -2007,11 +2004,12 @@ object Schedule {
 
     /**
      * Constructs a set of intervals from the specified intervals, merging them
-     * with `union`.
+     * with `union`. `Interval.empty` adds nothing to the set.
      */
     def apply(intervals: Interval*): Intervals =
       intervals.foldLeft(Intervals.empty) { (intervals, interval) =>
-        intervals.union(Intervals(List(interval)))
+        if (interval eq Interval.empty) intervals
+        else intervals.union(Intervals(List(interval)))
       }
 
     /**
