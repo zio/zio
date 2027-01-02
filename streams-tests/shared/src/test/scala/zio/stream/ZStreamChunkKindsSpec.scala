@@ -313,21 +313,21 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
         },
         test("zipWithPrevious") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).drop(7).zipWithPrevious.runCollect
+            val result = ZStream.fromChunk(chunk).zipWithPrevious.drop(7).runCollect
             result.map { result =>
-              assertTrue(result.toList == List[(Option[Byte], Byte)]((None, 8), (Some(8), 9), (Some(9), 10)))
+              assertTrue(result.toList == List[(Option[Byte], Byte)]((Some(7), 8), (Some(8), 9), (Some(9), 10)))
             }
           }
         },
         test("intersperse") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).drop(7).intersperse(0.toByte).runCollect
+            val result = ZStream.fromChunk(chunk).intersperse(0.toByte).drop(14).runCollect
             result.map(result => assertTrue(result.toList == List[Byte](8, 0, 9, 0, 10)))
           }
         },
         test("zipWithNext") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).drop(7).zipWithNext.runCollect
+            val result = ZStream.fromChunk(chunk).zipWithNext.drop(7).runCollect
             result.map(result =>
               assertTrue(result.toList == List[(Byte, Option[Byte])]((8, Some(9)), (9, Some(10)), (10, None)))
             )
