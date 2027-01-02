@@ -87,6 +87,10 @@ dropping the schema
 2 tests passed. 0 tests failed. 0 tests ignored.
 ```
 
+:::caution
+Each test has its own copy of the test services, such as `TestSystem`, `TestClock` and `TestConsole`. A change that `beforeAll` makes to one of them, for example `TestSystem.putEnv`, does not reach the tests. Use `TestAspect.before` for such a change. To share the result of an expensive set-up, such as the port of a container, use a [shared layer](../sharing-layers-within-the-same-file.md) instead of an environment variable.
+:::
+
 `afterAllFailure` runs its effect after all tests, but only if at least one test failed. `afterAllSuccess` runs its effect after all tests, but only if no test failed. For example, we can keep the data for inspection when a test fails:
 
 ```scala mdoc:compile-only
