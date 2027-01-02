@@ -1031,6 +1031,77 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield assert(actual)(equalTo(expected))
           }
         },
+        suite("combine")(
+          test("combines the elements of both streams") {
+            ZStream(1, 2, 3)
+              .combine[Any, Nothing, Unit, Int, Int](ZStream(4, 5, 6))(()) { (s, left, right) =>
+                left.zipWith(right)((l, r) => (l + r, s)).exit
+              }
+              .runCollect
+              .map(result => assertTrue(result == Chunk(5, 7, 9)))
+          },
+          test("passes the state f returns to the next step") {
+            ZStream("a", "b", "c")
+              .combine[Any, Nothing, Int, String, (String, Int)](ZStream("d", "e", "f"))(0) { (s, left, right) =>
+                left.zipWith(right)((l, r) => ((l + r, s), s + 1)).exit
+              }
+              .runCollect
+              .map(result => assertTrue(result == Chunk(("ad", 0), ("be", 1), ("cf", 2))))
+          },
+          test("keeps the trace, the spans and the annotations of a failure that f returns") {
+            val trace       = StackTrace(FiberId(1, 2, Trace.empty), Chunk(Trace("location", "file", 3)))
+            val spans       = List(LogSpan("span", 4))
+            val annotations = Map("key" -> "value")
+            val failure     = Exit.failCause(Cause.Fail(Some("boom"), trace, spans, annotations))
+            ZStream(1)
+              .combine[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) => ZIO.succeed(failure))
+              .runCollect
+              .cause
+              .map(cause => assertTrue(cause.trace == trace, cause.spans == spans, cause.annotations == annotations))
+          },
+          test("ends when f returns a failure with None") {
+            ZStream(1)
+              .combine[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) => ZIO.succeed(Exit.fail(None)))
+              .runCollect
+              .map(result => assertTrue(result.isEmpty))
+          },
+          test("fails when f returns a failure with Some") {
+            val stream =
+              ZStream(1).combine[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) =>
+                ZIO.succeed(Exit.fail(Some("boom")))
+              )
+            assertZIO(stream.runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("dies when f returns a defect") {
+            val error = new RuntimeException("boom")
+            val stream =
+              ZStream(1).combine[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) => ZIO.succeed(Exit.die(error)))
+            assertZIO(stream.runCollect.exit)(dies(equalTo(error)))
+          }
+        ),
+        suite("combineChunks")(
+          test("ends when f returns a failure with None") {
+            ZStream(1)
+              .combineChunks[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) => ZIO.succeed(Exit.fail(None)))
+              .runCollect
+              .map(result => assertTrue(result.isEmpty))
+          },
+          test("fails when f returns a failure with Some") {
+            val stream =
+              ZStream(1).combineChunks[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) =>
+                ZIO.succeed(Exit.fail(Some("boom")))
+              )
+            assertZIO(stream.runCollect.exit)(fails(equalTo("boom")))
+          },
+          test("dies when f returns a defect") {
+            val error = new RuntimeException("boom")
+            val stream =
+              ZStream(1).combineChunks[Any, String, Unit, Int, Int](ZStream(2))(())((_, _, _) =>
+                ZIO.succeed(Exit.die(error))
+              )
+            assertZIO(stream.runCollect.exit)(dies(equalTo(error)))
+          }
+        ),
         suite("collectZIO")(
           test("collectZIO") {
             assertZIO(
