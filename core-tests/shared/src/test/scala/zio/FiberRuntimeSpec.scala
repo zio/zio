@@ -163,6 +163,56 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
         }
       } @@ timeout(10.seconds)
     ),
+    suite("InterruptedException thrown by a function")(
+      test("given to `map`") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.succeed(1).map(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `map` after a `yieldNow`") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.yieldNow.map(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `flatMap`") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.succeed(1).flatMap(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `flatMap` after a `yieldNow`") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.yieldNow.flatMap(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `whileLoop` as its condition") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.whileLoop(throw error)(Exit.unit)(_ => ()).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `whileLoop` as its body") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.whileLoop(true)(throw error)((_: Unit) => ()).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `whileLoop` to process a result") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.whileLoop(true)(ZIO.yieldNow)(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      },
+      test("given to `catchAll`") {
+        val error = new InterruptedException("boom")
+        for {
+          exit <- ZIO.fail("failure").catchAll(_ => throw error).exit
+        } yield assertTrue(exit == Exit.failCause(Cause.interrupt(FiberId.None) ++ Cause.die(error)))
+      }
+    ),
     suite("async")(
       test("async callback after interruption is ignored") {
         ZIO.suspendSucceed {
