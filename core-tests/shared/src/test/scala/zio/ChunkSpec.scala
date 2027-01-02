@@ -423,14 +423,29 @@ object ChunkSpec extends ZIOBaseSpec {
         find      <- chunk.findZIO(i => Exit.succeed(i == n - 1))
         foldWhile <- chunk.foldWhileZIO(0)(_ => true)((count, _) => Exit.succeed(count + 1))
         mapAccum  <- chunk.mapAccumZIO(0)((count, i) => Exit.succeed((count + 1, i)))
+        unfold    <- Chunk.unfoldZIO(0)(i => Exit.succeed(if (i < n) Some((i, i + 1)) else None))
       } yield assertTrue(
         takeWhile.length == n,
         dropWhile.isEmpty,
         dropUntil.isEmpty,
         find.contains(n - 1),
         foldWhile == n,
-        mapAccum == ((n, chunk))
+        mapAccum == ((n, chunk)),
+        unfold == chunk
       )
+    },
+    test("foldWhileZIO does nothing before the effect runs, and can run twice") {
+      val chunk = Chunk.fromIterable(Vector(1, 2, 3))
+      var calls = 0
+      val fold = chunk.foldWhileZIO(0)(_ => true) { (sum, i) =>
+        calls += 1
+        Exit.succeed(sum + i)
+      }
+      val callsBeforeRun = calls
+      for {
+        first  <- fold
+        second <- fold
+      } yield assertTrue(callsBeforeRun == 0, first == 6, second == 6)
     },
     test("methods with an effect give the same result for an Exit and for another effect") {
       check(Gen.chunkOf(intGen), Gen.function(Gen.boolean)) { (chunk, p) =>

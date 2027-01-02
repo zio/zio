@@ -725,31 +725,32 @@ sealed abstract class Chunk[+A] extends ChunkLike[A] with Serializable { self =>
    */
   final def foldWhileZIO[R, E, S](
     z: S
-  )(pred: S => Boolean)(f: (S, A) => ZIO[R, E, S])(implicit trace: Trace): ZIO[R, E, S] = {
-    val iterator = self.chunkIterator
+  )(pred: S => Boolean)(f: (S, A) => ZIO[R, E, S])(implicit trace: Trace): ZIO[R, E, S] =
+    ZIO.suspendSucceed {
+      val iterator = self.chunkIterator
 
-    // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
-    // stack
-    def loop(s0: S, start: Int): ZIO[R, E, S] = {
-      var s                    = s0
-      var index                = start
-      var result: ZIO[R, E, S] = null
-      while (result eq null)
-        if (iterator.hasNextAt(index) && pred(s)) {
-          val effect = f(s, iterator.nextAt(index))
-          index += 1
-          effect match {
-            case Exit.Success(s1) => s = s1
-            case _ =>
-              val next = index
-              result = effect.flatMap(loop(_, next))
-          }
-        } else result = Exit.succeed(s)
-      result
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(s0: S, start: Int): ZIO[R, E, S] = {
+        var s                    = s0
+        var index                = start
+        var result: ZIO[R, E, S] = null
+        while (result eq null)
+          if (iterator.hasNextAt(index) && pred(s)) {
+            val effect = f(s, iterator.nextAt(index))
+            index += 1
+            effect match {
+              case Exit.Success(s1) => s = s1
+              case _ =>
+                val next = index
+                result = effect.flatMap(loop(_, next))
+            }
+          } else result = Exit.succeed(s)
+        result
+      }
+
+      loop(z, 0)
     }
-
-    loop(z, 0)
-  }
 
   /**
    * Determines whether a predicate is satisfied for all elements of this chunk.
@@ -1724,14 +1725,30 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
     s: S
   )(f: S => ZIO[R, E, Option[(A, S)]])(implicit trace: Trace): ZIO[R, E, Chunk[A]] =
     ZIO.suspendSucceed {
+      val builder = ChunkBuilder.make[A]()
 
-      def go(s: S, builder: ChunkBuilder[A]): ZIO[R, E, Chunk[A]] =
-        f(s).flatMap {
-          case Some((a, s)) => go(s, builder += a)
-          case None         => ZIO.succeed(builder.result())
-        }
+      // An `Exit.Success` is consumed by the `while` loop, without recursing, so a long run of them cannot overflow the
+      // stack
+      def loop(s0: S): ZIO[R, E, Chunk[A]] = {
+        var s                           = s0
+        var result: ZIO[R, E, Chunk[A]] = null
+        while (result eq null)
+          f(s) match {
+            case Exit.Success(Some((a, s1))) =>
+              builder += a
+              s = s1
+            case effect =>
+              result = effect.flatMap {
+                case Some((a, s1)) =>
+                  builder += a
+                  loop(s1)
+                case None => Exit.succeed(builder.result())
+              }
+          }
+        result
+      }
 
-      go(s, ChunkBuilder.make[A]())
+      loop(s)
     }
 
   /**
