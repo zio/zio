@@ -110,7 +110,7 @@ object MainApp extends scala.App {
 ```
 
 :::caution
-Do not run an effect in a `val` of an `object`. The JVM holds a lock on the object until all its fields are initialized. If the effect runs a function that is defined in the same object on another thread, that thread waits for the lock, while the thread that holds it waits for the effect, and the program hangs. Whether it happens depends on the effect and on the Scala version. Use a `lazy val` or a `def`, or better, make the value a part of the program with `flatMap` or a layer.
+Do not run an effect in a `val` of an `object`. The JVM holds a lock on the object until all its fields are initialized. If the effect runs code of the same object on another thread, even a lambda such as the argument of `map`, that thread waits for the lock, while the thread that holds it waits for the effect, and the program hangs. Whether it happens depends on the effect and on the Scala version. Make the value a part of the program with `flatMap` or a layer, or use a `def`. A `lazy val` helps too, but on Scala 2 it also locks the object, so the program still hangs if the effect reads another `lazy val` of the object on another thread.
 :::
 
 ## Top-level and Locally Scoped Runtimes
