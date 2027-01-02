@@ -790,6 +790,20 @@ object ZIOSpec extends ZIOBaseSpec {
           results <- ZIO.collectAll(effects)
         } yield assertTrue(results.map(_.toList) == expected)
       },
+      test("accepts a view that becomes empty after its size was read") {
+        // Each read of the view runs the predicate again, and only the first read finds the element
+        def emptied: Iterable[Int] = {
+          var reads = 0
+          List(1).view.filter { _ =>
+            reads += 1
+            reads == 1
+          }
+        }
+        for {
+          results <- ZIO.foreach(emptied)(ZIO.succeed(_))
+          _       <- ZIO.foreachDiscard(emptied)(ZIO.succeed(_))
+        } yield assertTrue(results.isEmpty)
+      },
       test("returns the list of results") {
         checkAll(functionIOGen, listGen) { (f, list) =>
           val res = ZIO.foreach(list)(f)
