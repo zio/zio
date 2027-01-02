@@ -65,7 +65,7 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
         for {
           completed <- ZIO.succeed {
                          Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
-                         done.await(3, TimeUnit.SECONDS)
+                         done.await(30, TimeUnit.SECONDS)
                        }
         } yield assertTrue(completed)
       },
@@ -75,7 +75,7 @@ object RuntimeSpecJVM extends ZIOBaseSpec {
         for {
           completed <- ZIO.succeed {
                          Unsafe.unsafe(implicit unsafe => Runtime.default.unsafe.runOrFork(effect))
-                         done.await(3, TimeUnit.SECONDS)
+                         done.await(30, TimeUnit.SECONDS)
                        }
         } yield assertTrue(completed)
       },

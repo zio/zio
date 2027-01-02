@@ -75,6 +75,12 @@ object ZChannelSpec extends ZIOBaseSpec {
             second <- channel.runCollect
           } yield assertTrue(first == second, first == ((Chunk(1, 2, 3), ())))
         },
+        test("writes the same elements when it runs inside itself") {
+          val channel = ZChannel.writeChunk(Chunk(1, 2))
+          channel.concatMap(_ => channel).runCollect.map { case (chunk, _) =>
+            assertTrue(chunk == Chunk(1, 2, 1, 2))
+          }
+        },
         test("writes null elements") {
           ZChannel.writeChunk(Chunk[String](null, "a", null)).runCollect.map { case (chunk, _) =>
             assertTrue(chunk == Chunk[String](null, "a", null))

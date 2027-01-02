@@ -849,6 +849,20 @@ object ChunkSpec extends ZIOBaseSpec {
     test("toArrayOnConcatOfEmptyAndInts") {
       assert(Chunk.empty ++ Chunk.fromArray(Array(1, 2, 3)))(equalTo(Chunk(1, 2, 3)))
     },
+    test("filter keeps every element but the last") {
+      assertTrue(
+        Chunk.fromArray(Array(1, 2, 3)).filter(_ != 3).toList == List(1, 2),
+        Chunk.fromArray(Array(1L, 2L, 3L)).filter(_ != 3L).toList == List(1L, 2L),
+        Chunk.fromArray(Array[Short](1, 2, 3)).filter(_ != 3).toList == List[Short](1, 2),
+        Chunk.fromArray(Array[Byte](1, 2, 3)).filter(_ != 3).toList == List[Byte](1, 2),
+        Chunk.fromArray(Array(1.0, 2.0, 3.0)).filter(_ != 3.0).toList == List(1.0, 2.0),
+        Chunk.fromArray(Array(1.0f, 2.0f, 3.0f)).filter(_ != 3.0f).toList == List(1.0f, 2.0f),
+        Chunk.fromArray(Array('a', 'b', 'c')).filter(_ != 'c').toList == List('a', 'b'),
+        Chunk.fromArray(Array(true, true, false)).filter(b => b).toList == List(true, true),
+        Chunk.fromArray(Array("a", "b", "c")).filter(_ != "c").toList == List("a", "b"),
+        Chunk.fromIterable(Vector(1, 2, 3)).filter(_ != 3).toList == List(1, 2)
+      )
+    },
     test("filterConstFalseResultsInEmptyChunk") {
       assert(Chunk.fromArray(Array(1, 2, 3)).filter(_ => false))(equalTo(Chunk.empty))
     },

@@ -712,13 +712,15 @@ object TMap {
     fromIterable(Nil)
 
   /**
-   * Makes a new `TMap` with the bindings of `data`.
+   * Makes a new `TMap` with the bindings of `data`. When a key is given several
+   * times, its last value is kept.
    */
   def fromIterable[K, V](data: => Iterable[(K, V)]): USTM[TMap[K, V]] =
     make(data.toSeq: _*)
 
   /**
-   * Makes a new `TMap` with the bindings of `data`.
+   * Makes a new `TMap` with the bindings of `data`. When a key is given several
+   * times, its last value is kept.
    */
   def make[K, V](data: (K, V)*): USTM[TMap[K, V]] =
     ZSTM.succeed(unsafe.make(data: _*)(Unsafe.unsafe))
@@ -731,7 +733,7 @@ object TMap {
 
     /**
      * Makes a new `TMap` with the bindings of `data` without running a
-     * transaction.
+     * transaction. When a key is given several times, its last value is kept.
      */
     def make[K, V](data: (K, V)*)(implicit unsafe: Unsafe): TMap[K, V] = {
       val distinct = data.toMap

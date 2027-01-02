@@ -3,7 +3,7 @@ package zio.stream
 import zio._
 import zio.stream.SinkUtils._
 import zio.test.Assertion._
-import zio.test.TestAspect.jvmOnly
+import zio.test.TestAspect.{jvmOnly, timeout}
 import zio.test._
 
 import scala.reflect.ClassTag
@@ -675,6 +675,13 @@ object ZSinkSpec extends ZIOBaseSpec {
         }
       ),
       suite("foldLeft")(
+        test("foldLeftZIO passes each element once when exits and effects alternate in a chunk") {
+          def add(seen: Chunk[Int], i: Int): UIO[Chunk[Int]] =
+            if (i % 2 == 0) ZIO.succeed(seen :+ i) else Exit.succeed(seen :+ i)
+          for {
+            seen <- ZStream(1, 2, 3, 4, 5).run(ZSink.foldLeftZIO(Chunk.empty[Int])(add))
+          } yield assertTrue(seen == Chunk(1, 2, 3, 4, 5))
+        } @@ timeout(10.seconds),
         test("evaluates the initial state once per run") {
           val count  = new java.util.concurrent.atomic.AtomicInteger(0)
           val stream = ZStream.fromChunks(Chunk(1, 2), Chunk(3))
