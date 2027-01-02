@@ -432,7 +432,10 @@ object TestTrace {
   /**
    * A failed trace with `message`.
    */
-  def fail(message: ErrorMessage): TestTrace[Nothing] = Node(Result.Fail, message = message)
+  def fail(message: ErrorMessage): TestTrace[Nothing] = {
+    ErrorMessage.build(message)
+    Node(Result.Fail, message = message)
+  }
 
   /**
    * A successful trace holding `value`.
@@ -444,6 +447,7 @@ object TestTrace {
    * `message` when `value` is `None`.
    */
   def option[A](value: Option[A])(message: ErrorMessage): TestTrace[A] = {
+    if (value.isEmpty) ErrorMessage.build(message)
     val result = value.fold[Result[A]](Result.Fail)(a => Result.succeed(a))
     Node[A](result, message = message)
   }
@@ -452,13 +456,39 @@ object TestTrace {
    * A trace holding `value` with `message`. It counts as a failure when `value`
    * is `false`.
    */
-  def boolean(value: Boolean)(message: ErrorMessage): TestTrace[Boolean] =
+  def boolean(value: Boolean)(message: ErrorMessage): TestTrace[Boolean] = {
+    // Built now, so that it shows the values as they were when they were compared
+    if (!value) ErrorMessage.build(message)
     Node(Result.succeed(value), message = message)
+  }
 
   /**
    * A trace that died with `throwable`.
    */
   def die(throwable: Throwable): TestTrace[Nothing] =
     Node(Result.die(throwable), message = ErrorMessage.throwable(throwable))
+
+  /**
+   * Builds the messages that the report of a failed `trace` can show and that
+   * aren't built yet: those of the nodes that succeeded under a `!`, and of
+   * their children. The steps before the last one of a `>>>` chain show their
+   * values, not their messages.
+   */
+  private[test] def buildMessages(trace: TestTrace[_]): Unit =
+    trace match {
+      case node: Node[_] =>
+        ErrorMessage.build(node.message)
+        node.children.foreach(buildMessages)
+      case AndThen(_, right) =>
+        buildMessages(right)
+      case And(left, right) =>
+        buildMessages(left)
+        buildMessages(right)
+      case Or(left, right) =>
+        buildMessages(left)
+        buildMessages(right)
+      case Not(trace) =>
+        buildMessages(trace)
+    }
 
 }

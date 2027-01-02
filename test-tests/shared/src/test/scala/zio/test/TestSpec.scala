@@ -27,7 +27,8 @@ object TestSpec extends ZIOBaseSpec {
       }
       val spec = test("properly report bug") {
         val foo1 = Foo(2)
-        assertTrue(foo1 == foo1)
+        val foo2 = Foo(3)
+        assertTrue(foo1 == foo2)
       }
       for {
         summary <- execute(spec)

@@ -57,9 +57,16 @@ case class TestResult(arrow: TestArrow[Any, Boolean]) { self =>
 
   /**
    * The part of `result` that explains the failure, or `None` when the result
-   * is a success.
+   * is a success. The message of a comparison that is false is built when it
+   * runs. On a failure, computing `failures` also builds the messages of the
+   * comparisons that are true under a `!`. A passing assertion without any
+   * false comparison builds none.
    */
-  lazy val failures: Option[TestTrace[Boolean]] = TestTrace.prune(result, false)
+  lazy val failures: Option[TestTrace[Boolean]] = {
+    val pruned = TestTrace.prune(result, false)
+    if (pruned.isDefined) TestTrace.buildMessages(result)
+    pruned
+  }
 
   /**
    * Returns `true` when the assertion failed.
