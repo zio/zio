@@ -827,6 +827,220 @@ object ScheduleSpec extends ZIOBaseSpec {
       for {
         chunk <- ZIO.unit.repeat(schedule)
       } yield assertTrue(chunk == Chunk(0L, 1L, 2L, 3L, 4L, 5L))
+    },
+    suite("combinators of pure functions") {
+      val now = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC)
+
+      // A schedule whose step is an `Exit`, as a user can write one
+      def stepsWith(decision: Schedule.Decision): Schedule.WithState[Unit, Any, Any, Long] =
+        new Schedule[Any, Any, Long] {
+          type State = Unit
+          val initial: Unit = ()
+          def step(now: OffsetDateTime, in: Any, state: Unit)(implicit
+            trace: Trace
+          ): ZIO[Any, Nothing, (Unit, Long, Schedule.Decision)] =
+            Exit.succeed(((), 0L, decision))
+        }
+
+      def startAndEnd(decision: Schedule.Decision): Option[(OffsetDateTime, OffsetDateTime)] =
+        decision match {
+          case Schedule.Decision.Continue(interval) => Some((interval.start, interval.end))
+          case Schedule.Decision.Done               => None
+        }
+
+      Chunk(
+        test("map changes each output") {
+          for {
+            outputs <- Schedule.recurs(3).map(_ * 10).run(now, Chunk((), (), (), ()))
+          } yield assertTrue(outputs == Chunk(0L, 10L, 20L, 30L))
+        },
+        test("check stops at the first input and output that don't pass") {
+          for {
+            outputs <- Schedule.forever.check((in: Int, out) => in + out < 12).run(now, Chunk(10, 10, 10, 10))
+          } yield assertTrue(outputs == Chunk(0L, 1L, 2L))
+        },
+        test("whileOutput stops at the first output that doesn't pass") {
+          for {
+            outputs <- Schedule.forever.whileOutput(_ < 2).run(now, Chunk((), (), (), ()))
+          } yield assertTrue(outputs == Chunk(0L, 1L, 2L))
+        },
+        test("untilInput stops at the first input that passes") {
+          for {
+            outputs <- Schedule.forever.untilInput[Int](_ == 7).run(now, Chunk(5, 6, 7, 8))
+          } yield assertTrue(outputs == Chunk(0L, 1L, 2L))
+        },
+        test("collectWhile leaves out the output that doesn't pass") {
+          for {
+            outputs <- Schedule.forever.collectWhile(_ < 2).run(now, Chunk((), (), (), ()))
+          } yield assertTrue(outputs == Chunk(Chunk(0L), Chunk(0L, 1L), Chunk(0L, 1L)))
+        },
+        test("collectUntil leaves out the output that passes") {
+          for {
+            outputs <- Schedule.forever.collectUntil(_ == 2).run(now, Chunk((), (), (), ()))
+          } yield assertTrue(outputs == Chunk(Chunk(0L), Chunk(0L, 1L), Chunk(0L, 1L)))
+        },
+        test("addDelay adds a delay computed from the output") {
+          for {
+            delays <- Schedule.spaced(1.second).addDelay(n => (n + 1).seconds).delays.run(now, Chunk((), (), (), ()))
+          } yield assertTrue(delays == Chunk(2.seconds, 3.seconds, 4.seconds, 5.seconds))
+        },
+        test("delayed changes each delay") {
+          for {
+            delays <- Schedule.exponential(1.second).delayed(_ * 3).delays.run(now, Chunk((), (), (), ()))
+          } yield assertTrue(delays == Chunk(3.seconds, 6.seconds, 12.seconds, 24.seconds))
+        },
+        test("modifyDelay computes the delay from the output and the delay") {
+          for {
+            delays <- Schedule
+                        .spaced(1.second)
+                        .modifyDelay((n, delay) => delay * (n + 1).toDouble)
+                        .delays
+                        .run(now, Chunk((), (), (), ()))
+          } yield assertTrue(delays == Chunk(1.second, 2.seconds, 3.seconds, 4.seconds))
+        },
+        test("the driver sleeps for the changed delays") {
+          for {
+            times <- Ref.make(Chunk.empty[Long])
+            fiber <- Clock
+                       .currentTime(TimeUnit.SECONDS)
+                       .flatMap(time => times.update(_ :+ time))
+                       .repeat(Schedule.spaced(1.second).addDelay(_ => 2.seconds) && Schedule.recurs(2))
+                       .fork
+            _      <- TestClock.adjust(1.minute)
+            _      <- fiber.join
+            result <- times.get
+          } yield assertTrue(result == Chunk(0L, 3L, 6L))
+        },
+        test("the driver keeps the last output and state when the schedule ends") {
+          for {
+            driver <- Schedule.recurs(1).map(_ * 10).driver
+            first  <- driver.next(())
+            second <- driver.next(()).either
+            last   <- driver.last
+            state  <- driver.state
+          } yield assertTrue(first == 0L, second == Left(None), last == 10L, state == 2L)
+        },
+        test("delayed moves the end of an interval as much as its start") {
+          val interval = Schedule.Interval(now, now.plusMinutes(5))
+          val schedule = stepsWith(Schedule.Decision.Continue(interval)).delayed(_ => 1.hour)
+          for {
+            step <- schedule.step(now, (), schedule.initial)
+          } yield assertTrue(
+            startAndEnd(step._3) == Some((now.plusHours(1), now.plusMinutes(65)))
+          )
+        },
+        test("delayed doesn't give an end to an interval without end when it starts earlier") {
+          val interval = Schedule.Interval(now.plusHours(2), OffsetDateTime.MAX)
+          val schedule = stepsWith(Schedule.Decision.Continue(interval)).delayed(_ => 1.hour)
+          for {
+            step <- schedule.step(now, (), schedule.initial)
+          } yield assertTrue(
+            startAndEnd(step._3) == Some((now.plusHours(1), OffsetDateTime.MAX))
+          )
+        },
+        test("delayed removes the end of an interval when it would come after the last date") {
+          val interval = Schedule.Interval(now, OffsetDateTime.MAX.minusMinutes(1))
+          val schedule = stepsWith(Schedule.Decision.Continue(interval)).delayed(_ => 1.hour)
+          for {
+            step <- schedule.step(now, (), schedule.initial)
+          } yield assertTrue(
+            startAndEnd(step._3) == Some((now.plusHours(1), OffsetDateTime.MAX))
+          )
+        },
+        test("map dies with the exception that its function throws") {
+          val error = new RuntimeException("boom")
+          for {
+            exit <- ZIO.unit.repeat(Schedule.forever.map(_ => throw error)).exit
+          } yield assert(exit)(dies(equalTo(error)))
+        },
+        test("check dies with the exception that its function throws") {
+          val error = new RuntimeException("boom")
+          for {
+            exit <- ZIO.unit.repeat(Schedule.forever.check((_, _) => throw error)).exit
+          } yield assert(exit)(dies(equalTo(error)))
+        },
+        test("modifyDelay dies with the exception that its function throws") {
+          val error = new RuntimeException("boom")
+          for {
+            exit <- ZIO.unit.repeat(Schedule.forever.modifyDelay((_, _) => throw error)).exit
+          } yield assert(exit)(dies(equalTo(error)))
+        },
+        test("collectWhile dies with the exception that its function throws") {
+          val error = new RuntimeException("boom")
+          for {
+            exit <- ZIO.unit.repeat(Schedule.forever.collectWhile(_ => throw error)).exit
+          } yield assert(exit)(dies(equalTo(error)))
+        },
+        test("map calls its function when a step that is an Exit runs, not when it is built") {
+          var calls    = 0
+          val schedule = stepsWith(Schedule.Decision.Done).map { n => calls += 1; n }
+          val step     = schedule.step(now, (), schedule.initial)
+          val built    = calls
+          for {
+            _ <- step
+          } yield assertTrue(built == 0, calls == 1)
+        },
+        test("check calls its function when a step that is an Exit runs, not when it is built") {
+          var calls = 0
+          val schedule = stepsWith(Schedule.Decision.Continue(Schedule.Interval.after(now))).check { (_: Any, _) =>
+            calls += 1; true
+          }
+          val step  = schedule.step(now, (), schedule.initial)
+          val built = calls
+          for {
+            _ <- step
+          } yield assertTrue(built == 0, calls == 1)
+        },
+        test("modifyDelay calls its function when a step that is an Exit runs, not when it is built") {
+          var calls = 0
+          val schedule = stepsWith(Schedule.Decision.Continue(Schedule.Interval.after(now))).modifyDelay { (_, delay) =>
+            calls += 1; delay
+          }
+          val step  = schedule.step(now, (), schedule.initial)
+          val built = calls
+          for {
+            _ <- step
+          } yield assertTrue(built == 0, calls == 1)
+        },
+        test("collectWhile calls its function when a step that is an Exit runs, not when it is built") {
+          var calls    = 0
+          val schedule = stepsWith(Schedule.Decision.Done).collectWhile { _ => calls += 1; true }
+          val step     = schedule.step(now, (), schedule.initial)
+          val built    = calls
+          for {
+            _ <- step
+          } yield assertTrue(built == 0, calls == 1)
+        },
+        test("map is stack safe when applied 3,000 times") {
+          val schedule =
+            (1 to 3000).foldLeft[Schedule[Any, Any, Long]](Schedule.recurs(3))((schedule, _) => schedule.map(identity))
+          for {
+            runs  <- Ref.make(0)
+            _     <- runs.update(_ + 1).repeat(schedule)
+            count <- runs.get
+          } yield assertTrue(count == 4)
+        },
+        test("check is stack safe when applied 3,000 times") {
+          val schedule = (1 to 3000).foldLeft[Schedule[Any, Any, Long]](Schedule.recurs(3))((schedule, _) =>
+            schedule.check((_, _) => true)
+          )
+          for {
+            runs  <- Ref.make(0)
+            _     <- runs.update(_ + 1).repeat(schedule)
+            count <- runs.get
+          } yield assertTrue(count == 4)
+        },
+        test("modifyDelay is stack safe when applied 3,000 times") {
+          val schedule = (1 to 3000).foldLeft[Schedule[Any, Any, Long]](Schedule.recurs(3))((schedule, _) =>
+            schedule.modifyDelay((_, delay) => delay)
+          )
+          for {
+            runs  <- Ref.make(0)
+            _     <- runs.update(_ + 1).repeat(schedule)
+            count <- runs.get
+          } yield assertTrue(count == 4)
+        }
+      )
     }
   )
 
