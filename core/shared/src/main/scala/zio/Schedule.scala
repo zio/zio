@@ -1396,13 +1396,12 @@ object Schedule {
       ): ZIO[Any, Nothing, (State, Long, Decision)] =
         ZIO.succeed(state match {
           case (Some((startNanos, lastRun)), n) =>
-            val nowNanos     = Duration.between(Instant.EPOCH, now).toNanos()
+            val nowNanos  = Duration.between(Instant.EPOCH, now).toNanos()
+            val sinceBeat = if (interval.isZero) 0L else (nowNanos - startNanos) % intervalNanos
+            // A run that started late can end on a beat before a whole interval has passed
+            val endsOnBeat    = sinceBeat == 0L && nowNanos > lastRun
             val runningBehind = nowNanos > (lastRun + intervalNanos)
-            val boundary =
-              if (interval.isZero) interval
-              else Duration.ofNanos(intervalNanos - ((nowNanos - startNanos) % intervalNanos))
-            val sleepTime = if (boundary.isZero) interval else boundary
-            val nextRun   = if (runningBehind) now else now.plus(sleepTime)
+            val nextRun       = if (runningBehind || endsOnBeat) now else now.plusNanos(intervalNanos - sinceBeat)
 
             (
               (Some((startNanos, Duration.between(Instant.EPOCH, nextRun.toInstant).toNanos())), n + 1L),

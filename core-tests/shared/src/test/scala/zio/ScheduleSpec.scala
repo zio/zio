@@ -237,6 +237,58 @@ object ScheduleSpec extends ZIOBaseSpec {
           equalTo(Chunk(0, 1, 2, 3, 4).map(i => (i * 100).nanos))
         )
       },
+      test("fixed keeps the beat when a run takes about as long as the interval") {
+        def runStarts(duration: Duration) =
+          for {
+            starts <- Ref.make(Chunk.empty[Long])
+            run     = Clock.currentTime(TimeUnit.MILLISECONDS).flatMap(t => starts.update(_ :+ t)) *> ZIO.sleep(duration)
+            fiber  <- run.repeat(Schedule.fixed(600.millis) && Schedule.recurs(4)).fork
+            _      <- TestClock.adjust(4.seconds)
+            _      <- fiber.join
+            result <- starts.get
+          } yield result
+        for {
+          shorter <- runStarts(599.millis)
+          exact   <- runStarts(600.millis)
+          longer  <- runStarts(601.millis)
+        } yield assertTrue(
+          shorter == Chunk(0L, 1199L, 1799L, 2399L, 2999L),
+          exact.map(_ - exact(0)) == Chunk(0L, 1200L, 1800L, 2400L, 3000L),
+          longer.map(_ - longer(0)) == Chunk(0L, 1201L, 1802L, 2403L, 3004L)
+        )
+      },
+      test("fixed runs at once when a run that started late ends on a beat") {
+        for {
+          starts <- Ref.make(Chunk.empty[Long])
+          works  <- Ref.make(List(0, 900, 300, 0, 0))
+          run = for {
+                  now  <- Clock.currentTime(TimeUnit.MILLISECONDS)
+                  _    <- starts.update(_ :+ now)
+                  work <- works.modify(list => (list.head, list.tail))
+                  _    <- ZIO.sleep(work.millis)
+                } yield ()
+          fiber  <- run.repeat(Schedule.fixed(600.millis) && Schedule.recurs(4)).fork
+          _      <- TestClock.adjust(4.seconds)
+          _      <- fiber.join
+          result <- starts.get
+        } yield assertTrue(result == Chunk(0L, 600L, 1500L, 1800L, 2400L))
+      },
+      test("fixed waits for the beat when a run that started late takes exactly the interval") {
+        for {
+          starts <- Ref.make(Chunk.empty[Long])
+          works  <- Ref.make(List(0, 900, 600, 0, 0))
+          run = for {
+                  now  <- Clock.currentTime(TimeUnit.MILLISECONDS)
+                  _    <- starts.update(_ :+ now)
+                  work <- works.modify(list => (list.head, list.tail))
+                  _    <- ZIO.sleep(work.millis)
+                } yield ()
+          fiber  <- run.repeat(Schedule.fixed(600.millis) && Schedule.recurs(4)).fork
+          _      <- TestClock.adjust(4.seconds)
+          _      <- fiber.join
+          result <- starts.get
+        } yield assertTrue(result == Chunk(0L, 600L, 1500L, 2400L, 3000L))
+      },
       test("windowed") {
         assertZIO(run(Schedule.windowed(100.millis) >>> Schedule.elapsed)(List.fill(5)(())))(
           equalTo(Chunk(0, 1, 2, 3, 4).map(i => (i * 100).millis))
