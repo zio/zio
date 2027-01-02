@@ -74,6 +74,13 @@ object MyersDiffSpec extends ZIOBaseSpec {
         result.actions.length == 40002
       )
     },
+    test("diffing long texts that differ at two distant places finds both differences") {
+      import zio.test.internal.myers.Action._
+      val original = Chunk.fromIterable(1 to 3000)
+      val modified = original.updated(1, 0).updated(2998, 0)
+      val changes  = MyersDiff.diff(original, modified).actions.filter { case Keep(_) => false; case _ => true }
+      assertTrue(changes == Chunk(Delete(2), Insert(0), Delete(2999), Insert(0)))
+    },
     test("diffing long strings without common parts replaces all of it") {
       val result = MyersDiff.diffChars("a" * 20000, "b" * 20000)
       assertTrue(
