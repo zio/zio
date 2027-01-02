@@ -112,6 +112,18 @@ object ReentrantLockSpec extends ZIOSpecDefault {
           } yield assertTrue(!locked)
         }
       },
+      test("an interrupted fiber that called lock without a mask does not keep it") {
+        oneAtATime {
+          for {
+            lock   <- ReentrantLock.make()
+            _      <- lock.lock
+            waiter <- (lock.lock *> ZIO.yieldNow.ensuring(lock.unlock)).fork
+            _      <- (ZIO.yieldNow *> lock.queueLength).repeatUntil(_ == 1)
+            _      <- lock.unlock *> waiter.interrupt
+            locked <- lock.locked
+          } yield assertTrue(!locked)
+        }
+      },
       test("a waiting fiber that is interrupted as it gets the lock passes it on") {
         oneAtATime {
           for {
