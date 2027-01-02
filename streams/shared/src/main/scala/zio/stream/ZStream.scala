@@ -5643,14 +5643,7 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
    * error. `ZStream.fromZIO(ZIO.succeed(4))` emits `4`, then ends.
    */
   def fromZIO[R, E, A](fa: => ZIO[R, E, A])(implicit trace: Trace): ZStream[R, E, A] =
-    new ZStream(
-      ZChannel.unwrap(
-        fa.fold(
-          e => ZChannel.fail(e),
-          a => ZChannel.write(Chunk.single(a))
-        )
-      )
-    )
+    new ZStream(ZChannel.unwrap(fa.map(a => ZChannel.write(Chunk.single(a)))))
 
   /**
    * Creates a stream from an effect producing a value of type `A` or an empty

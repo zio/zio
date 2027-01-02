@@ -5648,6 +5648,15 @@ object ZStreamSpec extends ZIOBaseSpec {
             } yield result)(equalTo(Chunk(0L, 2L, 4L, 6L, 8L)))
           }
         ),
+        suite("fromZIO and failCause")(
+          test("keep the defect and the other failures of a cause") {
+            val cause = Cause.fail("a") ++ Cause.die(new RuntimeException("boom")) ++ Cause.fail("b")
+            for {
+              failCause <- ZStream.failCause(cause).runDrain.exit
+              fromZIO   <- ZStream.fromZIO(ZIO.failCause(cause)).runDrain.exit
+            } yield assert(failCause)(failsCause(equalTo(cause))) && assert(fromZIO)(failsCause(equalTo(cause)))
+          }
+        ),
         suite("throttleShape")(
           test("throttleShape") {
             for {
