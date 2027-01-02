@@ -2481,32 +2481,30 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    */
   def splitOnChunk[In](delimiter: => Chunk[In])(implicit trace: Trace): ZPipeline[Any, Nothing, In, In] =
     ZPipeline.suspend {
-      val delimiter0 = delimiter
-      val fallbacks  = delimiterFallbacks(delimiter0)
+      // Read once per run, when the first chunk arrives
+      lazy val delimiter0 = delimiter
+
+      // `chunk` has all the elements since the last delimiter, so a delimiter can only be at its end
+      def endsWithDelimiter(chunk: Chunk[In]): Boolean =
+        chunk.last == delimiter0.last && chunk.takeRight(delimiter0.length) == delimiter0
 
       def next(
-        leftover: Option[Chunk[In]],
-        delimiterIndex: Int
+        leftover: Option[Chunk[In]]
       ): ZChannel[Any, ZNothing, Chunk[In], Any, Nothing, Chunk[In], Any] =
         ZChannel.readWithCause(
           inputChunk => {
+            val _      = delimiter0
             var buffer = null.asInstanceOf[collection.mutable.ArrayBuffer[Chunk[In]]]
-            inputChunk.foldLeft((leftover getOrElse Chunk.empty, delimiterIndex)) {
-              case ((carry, delimiterCursor), a) =>
-                val concatenated = carry :+ a
-                val matched      = matchDelimiter(delimiter0, fallbacks, delimiterCursor, a)
-                if (matched == delimiter0.length) {
-                  if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[In]]()
-                  buffer += concatenated.take(concatenated.length - delimiter0.length)
-                  (Chunk.empty, 0)
-                } else (concatenated, matched)
-            } match {
-              case (carry, delimiterCursor) =>
-                ZChannel.writeChunk(if (buffer eq null) Chunk.empty else Chunk.fromArray(buffer.toArray)) *> next(
-                  if (carry.nonEmpty) Some(carry) else None,
-                  delimiterCursor
-                )
+            val carry = inputChunk.foldLeft(leftover getOrElse Chunk.empty) { (carry, a) =>
+              val concatenated = carry :+ a
+              if (endsWithDelimiter(concatenated)) {
+                if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[In]]()
+                buffer += concatenated.dropRight(delimiter0.length)
+                Chunk.empty
+              } else concatenated
             }
+            ZChannel.writeChunk(if (buffer eq null) Chunk.empty else Chunk.fromArray(buffer.toArray)) *>
+              next(if (carry.nonEmpty) Some(carry) else None)
           },
           halt =>
             leftover match {
@@ -2519,33 +2517,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
               case None        => ZChannel.succeed(done)
             }
         )
-      new ZPipeline(next(None, 0))
+      new ZPipeline(next(None))
     }
-
-  /**
-   * For each prefix of `delimiter`, the length of its longest proper prefix
-   * that is also its suffix (the failure table of the Knuth-Morris-Pratt
-   * algorithm).
-   */
-  private[stream] def delimiterFallbacks(delimiter: Chunk[Any]): Array[Int] = {
-    val fallbacks = new Array[Int](delimiter.length)
-    var i         = 1
-    while (i < delimiter.length) {
-      fallbacks(i) = matchDelimiter(delimiter, fallbacks, fallbacks(i - 1), delimiter(i))
-      i += 1
-    }
-    fallbacks
-  }
-
-  /**
-   * Returns how many elements at the start of `delimiter` match the last
-   * elements of the input once `a` follows, when `matched` of them did before.
-   */
-  private[stream] def matchDelimiter(delimiter: Chunk[Any], fallbacks: Array[Int], matched: Int, a: Any): Int = {
-    var cursor = matched
-    while (cursor > 0 && a != delimiter(cursor)) cursor = fallbacks(cursor - 1)
-    if (a == delimiter(cursor)) cursor + 1 else 0
-  }
 
   /**
    * Splits strings on newlines. Handles both Windows newlines (`\r\n`) and UNIX

@@ -3779,31 +3779,29 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
   def splitOnChunk[A1 >: A](delimiter: => Chunk[A1])(implicit trace: Trace): ZStream[R, E, Chunk[A]] =
     ZStream.suspend {
       val delimiter0 = delimiter
-      val fallbacks  = ZPipeline.delimiterFallbacks(delimiter0)
+
+      // `chunk` has all the elements since the last delimiter, so a delimiter can only be at its end
+      def endsWithDelimiter(chunk: Chunk[A]): Boolean =
+        chunk.last == delimiter0.last && chunk.takeRight(delimiter0.length) == delimiter0
 
       def next(
-        leftover: Option[Chunk[A]],
-        delimiterIndex: Int
+        leftover: Option[Chunk[A]]
       ): ZChannel[R, E, Chunk[A], Any, E, Chunk[Chunk[A]], Any] =
         ZChannel.readWithCause(
           inputChunk => {
             var buffer = null.asInstanceOf[collection.mutable.ArrayBuffer[Chunk[A]]]
-            inputChunk.foldLeft((leftover getOrElse Chunk.empty, delimiterIndex)) {
-              case ((carry, delimiterCursor), a) =>
-                val concatenated = carry :+ a
-                val matched      = ZPipeline.matchDelimiter(delimiter0, fallbacks, delimiterCursor, a)
-                if (matched == delimiter0.length) {
-                  if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[A]]()
-                  buffer += concatenated.take(concatenated.length - delimiter0.length)
-                  (Chunk.empty, 0)
-                } else (concatenated, matched)
-            } match {
-              case (carry, delimiterCursor) =>
-                ZChannel.write(
-                  if (buffer eq null) Chunk.empty
-                  else Chunk.fromArray(buffer.toArray)
-                ) *> next(if (carry.nonEmpty) Some(carry) else None, delimiterCursor)
+            val carry = inputChunk.foldLeft(leftover getOrElse Chunk.empty) { (carry, a) =>
+              val concatenated = carry :+ a
+              if (endsWithDelimiter(concatenated)) {
+                if (buffer eq null) buffer = collection.mutable.ArrayBuffer[Chunk[A]]()
+                buffer += concatenated.dropRight(delimiter0.length)
+                Chunk.empty
+              } else concatenated
             }
+            ZChannel.write(
+              if (buffer eq null) Chunk.empty
+              else Chunk.fromArray(buffer.toArray)
+            ) *> next(if (carry.nonEmpty) Some(carry) else None)
           },
           halt =>
             leftover match {
@@ -3816,7 +3814,7 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
               case None        => ZChannel.succeed(done)
             }
         )
-      new ZStream(self.channel >>> next(None, 0))
+      new ZStream(self.channel >>> next(None))
     }
 
   /**
