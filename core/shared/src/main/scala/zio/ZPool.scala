@@ -174,7 +174,7 @@ object ZPool {
                _ => Exit.unit
              )
         shrink <- strategy.run(initial, pool.excess, pool.shrink).interruptible.forkDaemon
-        _      <- ZIO.addFinalizer(pool.shutdown *> shrink.interrupt)
+        _      <- ZIO.addFinalizer(pool.shutdown.ensuring(shrink.interrupt))
       } yield pool
     }
 
@@ -373,7 +373,7 @@ object ZPool {
         if (down)
           items.awaitShutdown -> true
         else
-          getAndShutdown *> items.awaitShutdown -> true
+          getAndShutdown.ensuring(items.awaitShutdown) -> true
       }.flatten
   }
 

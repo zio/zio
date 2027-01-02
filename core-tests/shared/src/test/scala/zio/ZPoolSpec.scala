@@ -395,6 +395,20 @@ object ZPoolSpec extends ZIOBaseSpec {
             inUse <- close(inUse = true)
           } yield assertTrue(idle == ((true, 0)), inUse == ((true, 0)))
         } +
+        test("shutdown waits for the items in use when the finalizer of an idle item dies") {
+          for {
+            first  <- Ref.make(true)
+            release = ZIO.dieMessage("finalizer defect").whenZIO(first.getAndSet(false))
+            owner  <- Scope.make
+            user   <- Scope.make
+            pool   <- owner.extend[Any](ZPool.make(ZIO.acquireRelease(ZIO.unit)(_ => release), 2))
+            _      <- user.extend[Any](pool.get)
+            close  <- owner.close(Exit.unit).fork
+            early  <- Live.live(close.await.timeout(100.millis))
+            _      <- user.close(Exit.unit)
+            closed <- Live.live(close.await.timeout(5.seconds))
+          } yield assertTrue(early.isEmpty, closed.exists(_.isFailure))
+        } +
         test("calling invalidate with items not in the pool doesn't cause memory leaks") {
           for {
             pool <- ZPool.make(ZIO.succeed(Array.empty[Int]), 1)
