@@ -6,10 +6,12 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
     opaque type Id = Int
     object Id {
       def make(value: Int): Either[String, Option[Id]] = if (value < 0) Left("negative") else Right(Some(value))
+      def raw(value: Int): Id                          = value
 
       extension (self: Id) {
         def value: Int                                          = self
         def plus(n: Int): Int                                   = self + n
+        def orElse(other: => Int): Int                          = if (self == 0) other else self
         def pairWith[A](a: A)(using ord: Ordering[A]): (Int, A) = (self, a)
       }
     }
@@ -142,6 +144,13 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
         },
         test("that give another value than expected") {
           assertTrue(!(Ids.Id.make(42).is(_.right).get.value == 43))
+        },
+        test("don't evaluate a by-name argument that uses is") {
+          val left: Either[String, Int] = Left("no")
+          assertTrue(
+            Option(1).getOrElse(left.is(_.right)) == 1,
+            Ids.Id.raw(42).orElse(left.is(_.right)) == 42
+          )
         }
       )
     )

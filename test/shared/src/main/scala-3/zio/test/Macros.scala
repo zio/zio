@@ -74,10 +74,23 @@ object SmartAssertMacros {
           def foldTree(found: Boolean, tree: Tree)(owner: Symbol): Boolean =
             found || isMethod.contains(tree.symbol) || foldOverTree(found, tree)(owner)
         }.foldTree(false, term)(Symbol.spliceOwner)
+      // `flags.is(...)` would call the `is` of zio-test.
       def isExtension(method: Term): Boolean =
-        (method.symbol.flags & Flags.ExtensionMethod) != Flags.EmptyFlags
+        quotes.reflect.FlagsMethods.is(method.symbol.flags)(Flags.ExtensionMethod)
+
+      // In `a.method(b)`, `b` isn't the receiver: `method(a)` has it already.
+      def hasReceiver(method: Term): Boolean =
+        method match {
+          case TypeApply(inner, _) => hasReceiver(inner)
+          case Apply(inner, _) =>
+            inner.tpe.widen match {
+              case params: MethodType if params.isImplicit => hasReceiver(inner)
+              case _                                       => true
+            }
+          case _ => false
+        }
       tree match {
-        case Apply(method, List(receiver)) if isExtension(method) && usesIs(receiver) =>
+        case Apply(method, List(receiver)) if isExtension(method) && !hasReceiver(method) && usesIs(receiver) =>
           Some((receiver, other => Apply(method, List(other))))
         case Apply(ExtensionCallOnIs(receiver, call), args) => Some((receiver, other => Apply(call(other), args)))
         case TypeApply(ExtensionCallOnIs(receiver, call), types) =>
