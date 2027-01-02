@@ -3890,16 +3890,21 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
     f: A => ZIO[R, E, B]
   )(implicit bf: BuildFrom[Collection[A], B, Collection[B]], trace: Trace): ZIO[R, E, Collection[B]] = {
     import scala.collection.compat._
-    in.sizeCompare(1) match {
-      case -1 => ZIO.succeed(bf.fromSpecific(in)(Nil))
-      case 0  => ZIO.suspendSucceed(f(in.head).map(b => (bf.newBuilder(in) += b).result()))
-      case _ =>
-        ZIO.suspendSucceed {
+    // The collection may be mutable, so look at it only when the effect runs
+    ZIO.suspendSucceed {
+      in.sizeCompare(1) match {
+        case -1 => Exit.succeed(bf.fromSpecific(in)(Nil))
+        case 0  =>
+          // Not `head`: `in` can be a view that has become empty since `sizeCompare`
+          val iterator = in.iterator
+          if (iterator.hasNext) f(iterator.next()).map(b => (bf.newBuilder(in) += b).result())
+          else Exit.succeed(bf.fromSpecific(in)(Nil))
+        case _ =>
           val iterator = in.iterator
           val builder  = bf.newBuilder(in)
 
           ZIO.whileLoop(iterator.hasNext)(f(iterator.next()))(builder += _).as(builder.result())
-        }
+      }
     }
   }
 
@@ -4015,7 +4020,10 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       val as0 = as
       as0.sizeCompare(1) match {
         case -1 => Exit.unit
-        case 0  => f(as0.head).unit
+        case 0  =>
+          // Not `head`: `as` can be a view that has become empty since `sizeCompare`
+          val iterator = as0.iterator
+          if (iterator.hasNext) f(iterator.next()).unit else Exit.unit
         case _ =>
           val iterator = as0.iterator
           ZIO.whileLoop(iterator.hasNext)(f(iterator.next()))(ZIO.unitFn)

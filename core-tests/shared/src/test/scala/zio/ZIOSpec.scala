@@ -796,6 +796,33 @@ object ZIOSpec extends ZIOBaseSpec {
       }
     ),
     suite("foreach")(
+      test("reads a mutable collection when the effect runs") {
+        val grown    = scala.collection.mutable.ListBuffer(1)
+        val emptied  = scala.collection.mutable.ListBuffer(1)
+        val filled   = scala.collection.mutable.ListBuffer.empty[Int]
+        val effects  = List(grown, emptied, filled).map(as => ZIO.foreach(as: Iterable[Int])(ZIO.succeed(_)))
+        val expected = List(List(1, 2, 3), Nil, List(4))
+        grown ++= List(2, 3)
+        emptied.clear()
+        filled += 4
+        for {
+          results <- ZIO.collectAll(effects)
+        } yield assertTrue(results.map(_.toList) == expected)
+      },
+      test("accepts a view that becomes empty after its size was read") {
+        // Each read of the view runs the predicate again, and only the first read finds the element
+        def emptied: Iterable[Int] = {
+          var reads = 0
+          List(1).view.filter { _ =>
+            reads += 1
+            reads == 1
+          }
+        }
+        for {
+          results <- ZIO.foreach(emptied)(ZIO.succeed(_))
+          _       <- ZIO.foreachDiscard(emptied)(ZIO.succeed(_))
+        } yield assertTrue(results.isEmpty)
+      },
       test("returns the list of results") {
         checkAll(functionIOGen, listGen) { (f, list) =>
           val res = ZIO.foreach(list)(f)
