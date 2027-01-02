@@ -1494,7 +1494,7 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
           }
 
           if (runtimeMetricsEnabled) {
-            val filteredCause = cause.filter(_.traces.exists(_.fiberId eq fiberId))
+            val filteredCause = cause.filter(FiberRuntime.isFailureOf(fiberId))
             if (!filteredCause.isEmpty) {
               val tags = getFiberRef(FiberRef.currentTags)
               Metric.runtime.fiberFailures.unsafe.update(1, tags)(Unsafe)
@@ -1741,6 +1741,20 @@ object FiberRuntime {
     callback.asInstanceOf[AsyncContWith.Callback].completeAndYield(effect.asInstanceOf[ZIO.Erased])
 
   private[zio] val catastrophicFailure: AtomicBoolean = new AtomicBoolean(false)
+
+  /**
+   * A predicate for `Cause#filter` that keeps the failures, defects and
+   * interruptions raised by the fiber `fiberId`. `filter` only asks about a
+   * composite cause when it kept what is inside, so the answer is then always
+   * `true`.
+   */
+  private def isFailureOf(fiberId: FiberId.Runtime)(cause: Cause[Any]): Boolean =
+    cause match {
+      case Cause.Fail(_, trace)      => trace.fiberId eq fiberId
+      case Cause.Die(_, trace)       => trace.fiberId eq fiberId
+      case Cause.Interrupt(_, trace) => trace.fiberId eq fiberId
+      case _                         => true
+    }
 
   private val fiberFailureTracker: Cause.Folder[Set[MetricLabel], Any, Unit] =
     new Cause.Folder[Set[MetricLabel], Any, Unit] {

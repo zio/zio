@@ -231,7 +231,42 @@ object FiberRuntimeSpec extends ZIOBaseSpec {
           .provide(Runtime.enableRuntimeMetrics) @@
           // Need to tag them to extract metrics from this specific effect
           ZIOAspect.tagged("FiberRuntimeSpec" -> RandomLive.unsafe.nextString(20))
-      } @@ nonFlaky(1000) @@ timeout(10.seconds)
+      } @@ nonFlaky(1000) @@ timeout(10.seconds),
+      test("A defect is counted for the fiber that died, not for the one that joined it") {
+        val fiber = ZIO.die(new IllegalStateException("boom")).fork.flatMap(_.join)
+        val count = for {
+          _ <- fiber.fork.flatMap(_.await)
+          // The fiber can update its metrics after `await` returns
+          causes <- Metric.runtime.fiberFailureCauses.value.map(_.occurrences).repeatUntil(_.nonEmpty)
+        } yield assertTrue(causes == Map("java.lang.IllegalStateException" -> 1L))
+        count.provide(Runtime.enableRuntimeMetrics) @@ ZIOAspect.tagged("FiberRuntimeSpec" -> "defect")
+      } @@ timeout(10.seconds),
+      test("A failure and the defect of its finalizer are both counted") {
+        val fiber = ZIO.fail("error").ensuring(ZIO.die(new IllegalStateException("boom")))
+        val count = for {
+          _ <- fiber.fork.flatMap(_.await)
+          // The fiber can update its metrics after `await` returns
+          causes <- Metric.runtime.fiberFailureCauses.value.map(_.occurrences).repeatUntil(_.size == 2)
+        } yield assertTrue(causes == Map("java.lang.String" -> 1L, "java.lang.IllegalStateException" -> 1L))
+        count.provide(Runtime.enableRuntimeMetrics) @@ ZIOAspect.tagged("FiberRuntimeSpec" -> "failure and finalizer")
+      } @@ timeout(10.seconds),
+      test("The two sides of a parallel cause are both counted") {
+        val fiber = ZIO.failCause(Cause.fail("error") && Cause.die(new IllegalStateException("boom")))
+        val count = for {
+          _ <- fiber.fork.flatMap(_.await)
+          // The fiber can update its metrics after `await` returns
+          causes <- Metric.runtime.fiberFailureCauses.value.map(_.occurrences).repeatUntil(_.size == 2)
+        } yield assertTrue(causes == Map("java.lang.String" -> 1L, "java.lang.IllegalStateException" -> 1L))
+        count.provide(Runtime.enableRuntimeMetrics) @@ ZIOAspect.tagged("FiberRuntimeSpec" -> "parallel cause")
+      } @@ timeout(10.seconds),
+      test("A fiber that interrupts itself is counted as failed") {
+        val count = for {
+          _ <- ZIO.interrupt.fork.flatMap(_.await)
+          // The fiber can update its metrics after `await` returns
+          failures <- Metric.runtime.fiberFailures.value.map(_.count).repeatUntil(_ > 0)
+        } yield assertTrue(failures == 1.0)
+        count.provide(Runtime.enableRuntimeMetrics) @@ ZIOAspect.tagged("FiberRuntimeSpec" -> "interruption")
+      } @@ timeout(10.seconds)
     )
   )
 
