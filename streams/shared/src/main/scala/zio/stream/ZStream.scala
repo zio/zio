@@ -3782,7 +3782,9 @@ final class ZStream[-R, +E, +A] private (val channel: ZChannel[R, Any, Any, Any,
 
       // `chunk` has all the elements since the last delimiter, so a delimiter can only be at its end
       def endsWithDelimiter(chunk: Chunk[A]): Boolean =
-        chunk.last == delimiter0.last && chunk.takeRight(delimiter0.length) == delimiter0
+        // Not `last`: on Scala 2.12 it goes through the whole chunk
+        chunk(chunk.length - 1) == delimiter0(delimiter0.length - 1) &&
+          chunk.takeRight(delimiter0.length) == delimiter0
 
       def next(
         leftover: Option[Chunk[A]]
