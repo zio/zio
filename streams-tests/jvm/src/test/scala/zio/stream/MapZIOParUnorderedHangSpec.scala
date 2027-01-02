@@ -144,15 +144,15 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
         exit <- ZIO.attemptBlocking(runWithFullBuffer(ZIO.fail("Boom"), lastSubmittedFirst = false))
       } yield assertTrue(exit.exists(_.causeOption.exists(_.failures == List("Boom"))))
     },
-    test("fails without an error when an element interrupts itself before the other ones are done") {
+    test("is interrupted when an element interrupts itself before the other ones are done") {
       for {
         exit <- ZIO.attemptBlocking(runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = true))
-      } yield assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
+      } yield assertTrue(exit.flatMap(_.causeOption).exists(cause => cause.isInterrupted && cause.isInterruptedOnly))
     },
-    test("fails without an error when an element interrupts itself after the other ones are done") {
+    test("is interrupted when an element interrupts itself after the other ones are done") {
       for {
         exit <- ZIO.attemptBlocking(runWithFullBuffer(ZIO.interrupt, lastSubmittedFirst = false))
-      } yield assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
+      } yield assertTrue(exit.flatMap(_.causeOption).exists(cause => cause.isInterrupted && cause.isInterruptedOnly))
     },
     test("can be interrupted at any step") {
       // The buffer is full, and the third element never ends

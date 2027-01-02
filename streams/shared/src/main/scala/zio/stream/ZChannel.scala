@@ -755,8 +755,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                                      errorSignal.succeedUnit *>
                                        ZChannel.failLeftUnit
 
-                                   if (cause.isInterruptedOnly) continue
-                                   else failureRef.update(_ && cause) *> continue
+                                   failureRef.update(ZChannel.addFailure(_, cause)) *> continue
                                  }
                              )
                              .interruptible
@@ -765,16 +764,14 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                          }.forever.interruptible
                            .onError(_.failureOrCause match {
                              case Left(x: Left[OutErr, ?]) =>
-                               failureRef.update(_ && Cause.fail(x.value)) *>
+                               failureRef.update(ZChannel.addFailure(_, Cause.fail(x.value))) *>
                                  outgoing.offer(Fiber.done(ZChannel.failLeftUnit))
                              case Left(x: Right[?, OutDone]) =>
                                permits.withPermits(n0)(ZIO.unit).interruptible *>
                                  outgoing.offer(Fiber.fail(x.asInstanceOf[Either[Unit, OutDone]]))
                              case Right(cause) =>
-                               val continue = outgoing.offer(Fiber.done(ZChannel.failLeftUnit))
-
-                               if (cause.isInterruptedOnly) continue
-                               else failureRef.update(_ && cause) *> continue
+                               failureRef.update(ZChannel.addFailure(_, cause)) *>
+                                 outgoing.offer(Fiber.done(ZChannel.failLeftUnit))
                            })
                            .ignore
 
@@ -796,7 +793,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                     case Left(x: Right[Unit, OutDone]) =>
                       if (failure0 eq Cause.empty) ZChannel.succeedNow(x.value)
                       else ZChannel.refailCause(failure0)
-                    case Right(c) if c.isInterruptedOnly => ZChannel.refailCause(failure0)
+                    // The fiber of the element can be interrupted before it records the cause
+                    case Right(c) if c.isInterruptedOnly => ZChannel.refailCause(ZChannel.addFailure(failure0, c))
                     case Right(cause)                    => ZChannel.refailCause(cause)
                   }
                   outgoing.shutdown.as(out)
@@ -835,12 +833,8 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
         val permits     = Semaphore.unsafe.make(n0)(Unsafe)
         val failure     = Ref.unsafe.make[Cause[OutErr1]](Cause.empty)(Unsafe)
 
-        def offerFailure(cause: Cause[Nothing]): UIO[Any] = {
-          val offer = outgoing.offer(UnorderedResult.Failure)
-
-          if (cause.isInterruptedOnly) offer
-          else failure.update(_ && cause) *> offer
-        }
+        def offerFailure(cause: Cause[Nothing]): UIO[Any] =
+          failure.update(ZChannel.addFailure(_, cause)) *> outgoing.offer(UnorderedResult.Failure)
 
         for {
           pull       <- (queueReader >>> self).toPullInAlt(scope)
@@ -857,8 +851,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                                        errorSignal.succeedUnit *>
                                          outgoing.offer(UnorderedResult.Failure)
 
-                                     if (cause.isInterruptedOnly) continue
-                                     else failure.update(_ && cause) *> continue
+                                     failure.update(ZChannel.addFailure(_, cause)) *> continue
                                    },
                                    elem => outgoing.offer(UnorderedResult.Value(elem))
                                  )
@@ -868,7 +861,7 @@ sealed trait ZChannel[-Env, -InErr, -InElem, -InDone, +OutErr, +OutElem, +OutDon
                          }.forever.interruptible
                            .onError(_.failureOrCause match {
                              case Left(x: Left[OutErr, OutDone]) =>
-                               failure.update(_ && Cause.fail(x.value)) *>
+                               failure.update(ZChannel.addFailure(_, Cause.fail(x.value))) *>
                                  outgoing.offer(UnorderedResult.Failure)
                              case Left(x: Right[OutErr, OutDone]) =>
                                // `errorSignal` interrupts this wait, and also the element that failed, maybe before
@@ -1923,6 +1916,16 @@ object ZChannel {
         .flatMap(use)
         .ensuringWith(ex => ref.get.flatMap(_.apply(ex)))
     }
+
+  /**
+   * Adds `cause` to the failure of a parallel operator. An interruption counts
+   * only while nothing else failed, because the operator interrupts the other
+   * effects after a failure.
+   */
+  private def addFailure[E](failure: Cause[E], cause: Cause[E]): Cause[E] =
+    if ((failure eq Cause.empty) || (failure.isInterruptedOnly && !cause.isInterruptedOnly)) cause
+    else if (cause.isInterruptedOnly) failure
+    else failure && cause
 
   private def awaitErrorSignal(
     scope: Scope.Closeable,
