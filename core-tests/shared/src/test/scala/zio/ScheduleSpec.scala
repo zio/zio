@@ -564,7 +564,16 @@ object ScheduleSpec extends ZIOBaseSpec {
         // Summer time ends on 2026-10-25 and starts on 2026-03-29
         test("dayOfMonth")(runsInBerlin(Schedule.dayOfMonth(1), "2026-10-24T10:00", 9, "2026-11-01T00:00+01:00")),
         test("dayOfWeek")(runsInBerlin(Schedule.dayOfWeek(1), "2026-03-28T10:00", 3, "2026-03-30T00:00+02:00")),
-        test("hourOfDay")(runsInBerlin(Schedule.hourOfDay(9), "2026-10-24T10:00", 1, "2026-10-25T09:00+01:00"))
+        test("hourOfDay")(runsInBerlin(Schedule.hourOfDay(9), "2026-10-24T10:00", 1, "2026-10-25T09:00+01:00")),
+        test("&& when a window ends at the end of summer time")(
+          runsInBerlin(Schedule.hourOfDay(2) && Schedule.dayOfWeek(1), "2026-10-24T10:00", 3, "2026-10-26T02:00+01:00")
+        ),
+        test("&& when a window ends at the start of summer time")(
+          runsInBerlin(Schedule.hourOfDay(1) && Schedule.dayOfWeek(1), "2026-03-28T10:00", 3, "2026-03-30T01:00+02:00")
+        ),
+        test("a day of 25 hours")(
+          runsInBerlin(Schedule.dayOfWeek(7) && Schedule.hourOfDay(23), "2026-10-24T10:00", 3, "2026-10-25T23:00+01:00")
+        )
       ) @@ TestAspect.jvmOnly,
       test("recur in a new window that starts exactly at the step, but only once") {
         // Monday, the first day of the month

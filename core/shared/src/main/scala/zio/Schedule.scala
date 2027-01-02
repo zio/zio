@@ -1699,7 +1699,7 @@ object Schedule {
           ZIO.die(new IllegalArgumentException(s"Invalid argument in `hourOfDay($hour)`. Must be in range 0...23"))
         } else {
           Clock.javaClock.map { clock =>
-            val zone      = clock.getZone
+            val zone      = zoneOf(now, clock.getZone)
             val (end0, n) = state
             val initial   = n == 0 || startsNewWindow(now, beginningOfHour(now, zone, now), end0)
             val hour0     = nextHour(now, hour, initial)
@@ -1736,7 +1736,7 @@ object Schedule {
           )
         } else {
           Clock.javaClock.map { clock =>
-            val zone      = clock.getZone
+            val zone      = zoneOf(now, clock.getZone)
             val (end0, n) = state
             val initial   = n == 0 || startsNewWindow(now, beginningOfDay(now, zone, now), end0)
             val day0      = nextDay(now, day, initial)
@@ -1771,7 +1771,7 @@ object Schedule {
           ZIO.die(new IllegalArgumentException(s"Invalid argument in `dayOfMonth($day)`. Must be in range 1...31"))
         } else {
           Clock.javaClock.map { clock =>
-            val zone      = clock.getZone
+            val zone      = zoneOf(now, clock.getZone)
             val (end0, n) = state
             val initial   = n == 0 || startsNewWindow(now, beginningOfDay(now, zone, now), end0)
             val day0      = nextDayOfMonth(now, day, initial)
@@ -2136,14 +2136,24 @@ object Schedule {
     else now.`with`(SECOND_OF_MINUTE, second.toLong).plusMinutes(1L)
 
   /**
+   * Returns `clockZone` when `now` is in it, and the offset of `now` otherwise.
+   * A window that ends when the clock changes still has the offset of before the
+   * change, and `&&` steps a schedule at that end.
+   */
+  private def zoneOf(now: OffsetDateTime, clockZone: ZoneId): ZoneId = {
+    val rules   = clockZone.getRules
+    val instant = now.toInstant
+    val offset  = now.getOffset
+    if (rules.getOffset(instant) == offset || rules.getOffset(instant.minusNanos(1L)) == offset) clockZone
+    else offset
+  }
+
+  /**
    * Returns `dateTime` with the offset that `zone` has at that time. It can
-   * differ from the offset of `now` when the clock changes in between. If `now`
-   * is not in `zone`, all times keep the offset of `now`.
+   * differ from the offset of `now` when the clock changes in between.
    */
   private def atZone(dateTime: LocalDateTime, zone: ZoneId, now: OffsetDateTime): OffsetDateTime =
-    if (zone.getRules.getOffset(now.toInstant) == now.getOffset)
-      ZonedDateTime.ofLocal(dateTime, zone, now.getOffset).toOffsetDateTime
-    else dateTime.atOffset(now.getOffset)
+    ZonedDateTime.ofLocal(dateTime, zone, now.getOffset).toOffsetDateTime
 
   private def beginningOfDay(day: OffsetDateTime, zone: ZoneId, now: OffsetDateTime): OffsetDateTime =
     atZone(day.toLocalDate.atStartOfDay, zone, now)
