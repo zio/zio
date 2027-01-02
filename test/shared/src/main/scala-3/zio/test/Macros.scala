@@ -78,8 +78,13 @@ object SmartAssertMacros {
       def acceptsValue(convert: Term, original: Term): Boolean =
         convert.tpe.widen match {
           case MethodType(_, List(ByNameType(_)), _) => false
-          case MethodType(_, List(param), _)         => original.tpe.widen <:< param
-          case _                                     => false
+          case MethodType(_, List(param), _) =>
+            original.tpe.widen <:< param && (original.tpe.widen.asType match {
+              // not the same type when it depends on the value, as in `def ops(a: A): Ops[a.type]`
+              case '[o] =>
+                Apply(convert, List('{ ??? : o }.asTerm)).tpe.widen =:= Apply(convert, List(original)).tpe.widen
+            })
+          case _ => false
         }
       tree match {
         case Apply(convert, List(original))
@@ -457,7 +462,13 @@ object SmartAssertMacros {
             flagsShow.contains("Flags.JavaDefined") && flagsShow.contains("Flags.Module")
           }
 
-        if (tpe.typeSymbol.isPackageDef || isStaticJavaQualifier)
+        // `false` when the type of the result depends on `lhs`, as in `outer.inner: outer.Inner`
+        def keepsType: Boolean =
+          tpe.asType match {
+            case '[l] => body('{ ??? : l }.asTerm).tpe <:< TypeRepr.of[A]
+          }
+
+        if (tpe.typeSymbol.isPackageDef || isStaticJavaQualifier || !keepsType)
           '{ TestArrow.succeed($expr).span(${ getSpan(method) }) }
         else
           lhs match {

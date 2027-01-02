@@ -21,6 +21,14 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
     def nameOf: String = a.toString
   }
 
+  trait Key { type Value; def value: Value }
+  object IntKey extends Key { type Value = Int; def value = 1 }
+  final class KeyOps[K <: Key](val key: K) { def holds(value: key.Value): Boolean = key.value == value }
+  implicit def keyOps(key: Key): KeyOps[key.type] = new KeyOps[key.type](key)
+
+  final class Outer                           { final class Inner(val n: Int); val inner = new Inner(2) }
+  implicit class InnerOps(inner: Outer#Inner) { def double: Int = inner.n * 2                           }
+
   override def spec =
     suite("SmartAssertionScala3Spec")(
       suite("Java static method calls")(
@@ -156,6 +164,14 @@ object SmartAssertionScala3Spec extends ZIOBaseSpec {
         test("that needs a singleton type") {
           val z = "q"
           assertTrue(z.nameOf == "q")
+        },
+        test("whose result type depends on the value") {
+          val key: Key = IntKey
+          assertTrue(key.holds(key.value))
+        },
+        test("of a value of an inner class") {
+          val outer = new Outer
+          assertTrue(outer.inner.double == 4)
         }
       ),
       suite("comparison overloads")(
