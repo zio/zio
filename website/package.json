@@ -4,7 +4,7 @@
   "scripts": {
     "docusaurus": "docusaurus",
     "start": "docusaurus generate-sidebar; docusaurus start",
-    "build": "docusaurus generate-sidebar; USE_SIMPLE_CSS_MINIFIER=true docusaurus build && node scripts/llms-md-mirror.js build && node scripts/theme-api.mjs",
+    "build": "docusaurus generate-sidebar; USE_SIMPLE_CSS_MINIFIER=true docusaurus build && node scripts/theme-api.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "build-ecosystem-api": "node scripts/build-ecosystem-api.mjs",
     "swizzle": "docusaurus swizzle",
