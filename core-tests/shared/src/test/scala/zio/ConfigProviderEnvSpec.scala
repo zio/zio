@@ -57,6 +57,12 @@ object ConfigProviderEnvSpec extends ZIOBaseSpec {
           config <- ConfigProvider.envProvider.load(Config.table(Config.string))
         } yield assertTrue(config == Map("NAME" -> "Sherlock Holmes", "ADDRESS" -> "221B Baker Street"))
       } +
+      test("map env with a lower-case path delimiter") {
+        for {
+          _      <- TestSystem.putEnv("FOOABBAZ", "2")
+          config <- ConfigProvider.fromEnv(pathDelim = "ab").load(Config.table("foo", Config.string))
+        } yield assertTrue(config == Map("BAZ" -> "2"))
+      } +
       test("nested map env") {
         for {
           _      <- TestSystem.putEnv("MAPPINGS_ABC", "ERROR")
