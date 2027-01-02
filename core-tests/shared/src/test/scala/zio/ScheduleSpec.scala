@@ -257,6 +257,22 @@ object ScheduleSpec extends ZIOBaseSpec {
           longer.map(_ - longer(0)) == Chunk(0L, 1201L, 1802L, 2403L, 3004L)
         )
       },
+      test("fixed runs at once when a run that started late ends on a beat") {
+        for {
+          starts <- Ref.make(Chunk.empty[Long])
+          works  <- Ref.make(List(0, 900, 300, 0, 0))
+          run = for {
+                  now  <- Clock.currentTime(TimeUnit.MILLISECONDS)
+                  _    <- starts.update(_ :+ now)
+                  work <- works.modify(list => (list.head, list.tail))
+                  _    <- ZIO.sleep(work.millis)
+                } yield ()
+          fiber  <- run.repeat(Schedule.fixed(600.millis) && Schedule.recurs(4)).fork
+          _      <- TestClock.adjust(4.seconds)
+          _      <- fiber.join
+          result <- starts.get
+        } yield assertTrue(result == Chunk(0L, 600L, 1500L, 1800L, 2400L))
+      },
       test("windowed") {
         assertZIO(run(Schedule.windowed(100.millis) >>> Schedule.elapsed)(List.fill(5)(())))(
           equalTo(Chunk(0, 1, 2, 3, 4).map(i => (i * 100).millis))
