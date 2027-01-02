@@ -5243,15 +5243,22 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       val chunkSize0 = chunkSize
       val bufArray   = Array.ofDim[Byte](chunkSize0) // Reusable
 
+      // These reads never block. A subclass could.
+      val readsFromMemory = is0.getClass eq classOf[java.io.ByteArrayInputStream]
+
       ZStream.repeatZIOChunkOption {
         ZIO.suspend { // is0.available can throw an IOException, so we need to use `suspend`
-          if (is0.available() > chunkSize0) {
+          val available = is0.available()
+
+          if (readsFromMemory || available > chunkSize0) {
             // This read should not wait for input, since more than a whole chunk is available
             Exit.succeed(is0.read(bufArray))
+          } else if (available > 0) {
+            // This read can block. Some streams, such as `InflaterInputStream`, return 1 from `available`
+            // when a read of that one byte would block. `attemptBlockingInterrupt` is too slow here.
+            ZIO.attemptBlocking(is0.read(bufArray))
           } else {
-            // The read can block. Some streams, such as `InflaterInputStream`,
-            // return 1 from `available` when a read of that one byte would block,
-            // so exactly one chunk is not enough either.
+            // No bytes are available, so the read will block
             ZIO.attemptBlockingInterrupt(is0.read(bufArray))
           }
         }
