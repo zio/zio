@@ -3,7 +3,7 @@ package zio.stream
 import zio._
 import zio.stream.SinkUtils._
 import zio.test.Assertion._
-import zio.test.TestAspect.jvmOnly
+import zio.test.TestAspect.{jvmOnly, timeout}
 import zio.test._
 
 object ZSinkSpec extends ZIOBaseSpec {
@@ -657,7 +657,7 @@ object ZSinkSpec extends ZIOBaseSpec {
           for {
             seen <- ZStream(1, 2, 3, 4, 5).run(ZSink.foldLeftZIO(Chunk.empty[Int])(add))
           } yield assertTrue(seen == Chunk(1, 2, 3, 4, 5))
-        },
+        } @@ timeout(10.seconds),
         test("evaluates the initial state once per run") {
           val count  = new java.util.concurrent.atomic.AtomicInteger(0)
           val stream = ZStream.fromChunks(Chunk(1, 2), Chunk(3))
