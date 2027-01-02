@@ -282,6 +282,45 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
         } @@ nonFlaky
       ),
       suite("fromInputStream")(
+        test("reads on a blocking thread unless more than a whole chunk is available") {
+          // Returns at most `available` bytes, then ends. Records the threads that read.
+          class Recording(override val available: Int) extends java.io.InputStream {
+            @volatile var threads: List[String] = Nil
+            private var done                    = false
+            override def read(): Int            = -1
+            override def read(bytes: Array[Byte]): Int = {
+              threads ::= Thread.currentThread.getName
+              if (done) -1
+              else {
+                done = true
+                math.min(available, bytes.length)
+              }
+            }
+          }
+          val partial = new Recording(1)
+          val single  = new Recording(1)
+          val full    = new Recording(9)
+          for {
+            one   <- ZStream.fromInputStream(partial, 8).runCount
+            _     <- ZStream.fromInputStream(single, 1).runDrain
+            eight <- ZStream.fromInputStream(full, 8).runCount
+          } yield assertTrue(
+            one == 1L,
+            eight == 8L,
+            partial.threads.forall(_.startsWith("zio-default-blocking")),
+            single.threads.forall(_.startsWith("zio-default-blocking")),
+            !full.threads.exists(_.startsWith("zio-default-blocking"))
+          )
+        },
+        test("reads a ByteArrayInputStream without the blocking executor") {
+          for {
+            blockingExecutor <- ZIO.blockingExecutor
+            countingExecutor  = new CountingExecutor(blockingExecutor)
+            count <- FiberRef.currentBlockingExecutor.locally(countingExecutor) {
+                       ZStream.fromInputStream(new ByteArrayInputStream(Array[Byte](1, 2, 3)), 8).runCount
+                     }
+          } yield assertTrue(count == 3L, countingExecutor.submitted.get == 0)
+        },
         test("should be interruptible") {
           for {
             latch1      <- Promise.make[Nothing, Unit]
