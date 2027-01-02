@@ -48,6 +48,10 @@ object PolySpec extends ZIOBaseSpec {
       val ordering = GenNumericPoly.int.ordT.asInstanceOf[Ordering[Int]]
       assertTrue(ordering.lt(1, 2), ordering.equiv(2, 2), ordering.gt(3, 2))
     },
+    test("GenNumericPoly.double puts -0.0 before 0.0, and NaN last") {
+      val ordering = GenNumericPoly.double.ordT.asInstanceOf[Ordering[Double]]
+      assertTrue(ordering.lt(-0.0, 0.0), ordering.gt(Double.NaN, Double.PositiveInfinity))
+    },
     test("GenOrderingPoly.list sorts lists of numbers") {
       val ordering = GenOrderingPoly.list(GenOrderingPoly.int).ordT.asInstanceOf[Ordering[List[Int]]]
       assertTrue(List(List(2), List(1, 5), List(1)).sorted(ordering) == List(List(1), List(1, 5), List(2)))
