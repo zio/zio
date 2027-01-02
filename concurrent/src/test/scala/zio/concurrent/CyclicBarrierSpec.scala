@@ -93,6 +93,18 @@ object CyclicBarrierSpec extends ZIOSpecDefault {
           assert(res1)(succeeds(isNone)) &&
           assert(res2)(fails(isUnit))
       } @@ exceptJS(nonFlaky),
+      test("Breaks when the action dies") {
+        for {
+          barrier  <- CyclicBarrier.make(2, ZIO.dieMessage("boom"))
+          first    <- barrier.await.fork
+          _        <- barrier.waiting.repeatUntil(_ == 1)
+          last     <- barrier.await.exit
+          res      <- first.await
+          isBroken <- barrier.isBroken
+        } yield assert(last)(dies(hasMessage(equalTo("boom")))) &&
+          assert(res)(fails(isUnit)) &&
+          assert(isBroken)(isTrue)
+      },
       suite("is stable under high contention")(
         test("when fibers == parties") {
           final class Counter {

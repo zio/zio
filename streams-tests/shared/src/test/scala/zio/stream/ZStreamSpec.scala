@@ -1879,6 +1879,25 @@ object ZStreamSpec extends ZIOBaseSpec {
               result == Chunk("effect 1", "open 1", "close 1", "effect 2", "open 2", "close 2")
             )
           },
+          test("a nested flatMap closes the inner resource before the outer one, also when the stream fails") {
+            def closed(end: ZStream[Any, String, Int]) =
+              for {
+                events <- Ref.make(Chunk.empty[String])
+                resource = (label: String) =>
+                             ZStream.acquireReleaseWith(events.update(_ :+ s"open $label"))(_ =>
+                               events.update(_ :+ s"close $label")
+                             )
+                _      <- resource("outer").flatMap(_ => resource("inner").flatMap(_ => end)).runDrain.exit
+                result <- events.get
+              } yield result
+            for {
+              succeeded <- closed(ZStream(1))
+              failed    <- closed(ZStream.fail("boom"))
+            } yield assertTrue(
+              succeeded == Chunk("open outer", "open inner", "close inner", "close outer"),
+              failed == succeeded
+            )
+          },
           test("a nested flatMap gives a permit back before it takes the next one") {
             for {
               semaphore <- Semaphore.make(1)

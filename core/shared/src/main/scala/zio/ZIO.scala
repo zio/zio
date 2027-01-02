@@ -22,8 +22,7 @@ import zio.metrics.Metrics
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 
 import java.io.IOException
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import java.util.function.IntFunction
 import scala.annotation.implicitNotFound
 import scala.collection.mutable.ListBuffer
@@ -486,7 +485,9 @@ sealed trait ZIO[-R, +E, +A]
   final def catchSomeDefect[R1 <: R, E1 >: E, A1 >: A](
     pf: PartialFunction[Throwable, ZIO[R1, E1, A1]]
   )(implicit trace: Trace): ZIO[R1, E1, A1] =
-    unrefineWith(pf)(ZIO.failFn).catchAll(identity)
+    catchAllCause { cause =>
+      cause.find { case Cause.Die(t, _) if pf.isDefinedAt(t) => pf(t) }.getOrElse(Exit.failCause(cause))
+    }
 
   /**
    * Returns an effect that succeeds with the cause of failure of this effect,
@@ -766,9 +767,13 @@ sealed trait ZIO[-R, +E, +A]
   final def flatMapError[R1 <: R, E2](
     f: E => URIO[R1, E2]
   )(implicit ev: CanFail[E], trace: Trace): ZIO[R1, E2, A] =
-    self.foldZIO(
-      success = ZIO.successFn,
-      failure = f(_).flip
+    self.foldCauseZIO(
+      c => {
+        val fail = c.firstFailOrNull
+        if (fail eq null) Exit.failCause(c.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+        else f(fail.value).flatMap(e2 => Exit.failCause(Cause.fail(e2).inherit(fail)))
+      },
+      ZIO.successFn
     )
 
   /**
@@ -5187,7 +5192,17 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   def partition[R, E, A, B](
     in: => Iterable[A]
   )(f: A => ZIO[R, E, B])(implicit ev: CanFail[E], trace: Trace): ZIO[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZIO.suspendSucceed(ZIO.foreach(in)(f(_).either).map(partitionMap(_)(ZIO.identityFn)))
+    ZIO.suspendSucceed {
+      val iterator  = in.iterator
+      val failures  = new ListBuffer[E]
+      val successes = new ListBuffer[B]
+      val onFailure = (e: E) => { failures += e; Exit.unit }
+      val onSuccess = (b: B) => { successes += b; Exit.unit }
+
+      ZIO
+        .whileLoop(iterator.hasNext)(f(iterator.next()).foldZIO(onFailure, onSuccess))(ZIO.unitFn)
+        .as((failures.result(), successes.result()))
+    }
 
   /**
    * Feeds elements of type `A` to a function `f` that returns an effect.
@@ -5197,7 +5212,7 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   def partitionPar[R, E, A, B](
     in: => Iterable[A]
   )(f: A => ZIO[R, E, B])(implicit ev: CanFail[E], trace: Trace): ZIO[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZIO.suspendSucceed(ZIO.foreachPar(in)(f(_).either).map(ZIO.partitionMap(_)(ZIO.identityFn)))
+    ZIO.suspendSucceed(ZIO.foreachPar(in.toList)(f(_).either).map(ZIO.partitionMap(_)(ZIO.identityFn)))
 
   /**
    * Given an environment `R`, returns a function that can supply the
@@ -7583,15 +7598,21 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
       foreachParUnboundedDiscard(as, size)(f)
     else
       ZIO.suspendSucceed {
-        import scala.jdk.CollectionConverters._
-
-        val queue = new ConcurrentLinkedQueue[A](as.asJavaCollection)
+        val builder = Array.newBuilder[Any]
+        builder.sizeHint(size)
+        builder ++= as
+        val elements = builder.result()
+        val next     = new AtomicInteger(0)
 
         lazy val worker: ZIO[R, E, Unit] =
-          ZIO.suspendSucceed(queue.poll() match {
-            case null => Exit.unit
-            case a    => f(a) *> worker
-          })
+          ZIO.suspendSucceed {
+            val i = next.getAndIncrement()
+            if (i < elements.length) {
+              val a = elements(i).asInstanceOf[A]
+              elements(i) = null // let a finished element be collected
+              f(a) *> worker
+            } else Exit.unit
+          }
 
         val workers = ZIO.replicate(parallelism)(worker)
         ZIO.collectAllParUnboundedDiscard(workers, parallelism)

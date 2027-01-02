@@ -706,8 +706,8 @@ private[stream] final class ChannelExecutor[Env, InErr, InElem, InDone, OutErr, 
     def handleSubexecFailure(cause: Cause[Any]): ChannelState[Env, Any] =
       finishSubexecutorWithCloseEffect(
         Exit.failCause(cause),
-        parentSubexecutor.close,
         childExecutor.close,
+        parentSubexecutor.close,
         closeHandedOverSubstreams
       )
 

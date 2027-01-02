@@ -114,7 +114,7 @@ object Schedule {
 | Method                 | Description                                                                  |
 |------------------------|-------------------------------------------------------------------------------|
 | `size: Duration`       | Width of the interval as a nanosecond-precise `Duration`; `Duration.Infinity` for intervals over about 292 years, such as `Interval.after(t)` |
-| `intersect(that)`      | Overlapping sub-interval; `Interval.empty` if the two intervals do not overlap |
+| `intersect(that)`      | Overlapping sub-interval; an empty interval (`Interval#isEmpty` is `true`) if the two intervals do not overlap |
 | `min(that)`            | The interval `min` selects — see the note below for the exact rule           |
 | `max(that)`            | The other interval — whichever one `min` did not select                      |
 | `<(that): Boolean`     | `true` if `self` would be selected by `min`                                  |
@@ -153,7 +153,28 @@ object Schedule {
 }
 ```
 
-`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `&&` computes a geometric intersection; `||` computes a geometric union. `nonEmpty` is `true` when the set holds at least one interval; `Interval.empty` is never added to a set. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
+`Intervals.start` returns the start of the earliest contained interval; `Intervals.end` returns the end of the earliest contained interval. `nonEmpty` is `true` when the set holds at least one interval; `Interval.empty` is never added to a set. `Schedule#&&` and `Schedule#||` call `intersectWith` and `unionWith` with `Intervals#intersect` and `Intervals#union`; pass another function to those methods to merge the windows differently.
+
+`Intervals#union` (alias `||`) keeps the time that is in either set, and merges overlapping and touching intervals into one. `Intervals#intersect` (alias `&&`) keeps the time that is in both sets. One interval can overlap several intervals of the other set, and the result holds each of these overlaps. To see this, we define one hour and three one-minute windows inside it:
+
+```scala mdoc:silent
+import zio.Schedule.{Interval, Intervals}
+import java.time.OffsetDateTime
+
+val nine = OffsetDateTime.parse("2026-01-05T09:00Z")
+
+def minutes(from: Int, to: Int): Interval =
+  Interval(nine.plusMinutes(from.toLong), nine.plusMinutes(to.toLong))
+
+val hour    = Intervals(minutes(0, 60))
+val windows = Intervals(minutes(15, 16), minutes(30, 31), minutes(45, 46))
+```
+
+The intersection holds all three windows:
+
+```scala mdoc
+hour.intersect(windows).intervals.map(i => s"${i.start.toLocalTime} to ${i.end.toLocalTime}")
+```
 
 ## `Driver`
 

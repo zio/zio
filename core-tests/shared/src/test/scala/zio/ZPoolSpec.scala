@@ -374,6 +374,32 @@ object ZPoolSpec extends ZIOBaseSpec {
             _         <- latch.await
           } yield assertCompletes
         } @@ exceptJS(nonFlaky(1000)) +
+        test("shutdown does not replace an item whose finalizer is still running") {
+          def close(expire: Boolean) =
+            for {
+              entered <- Promise.make[Nothing, Unit]
+              resume  <- Promise.make[Nothing, Unit]
+              closing <- Ref.make(false)
+              late    <- Ref.make(0)
+              scope   <- Scope.make
+              acquire  = late.update(_ + 1).whenZIO(closing.get)
+              item     = ZIO.acquireRelease(acquire)(_ => entered.succeed(()) *> resume.await)
+              pool    <- scope.extend[Any](if (expire) ZPool.make(item, 1 to 2, 1.hour) else ZPool.make(item, 1))
+              use      = if (expire) pool.get *> pool.get else pool.get.flatMap(pool.invalidate(_))
+              _       <- (ZIO.scoped(use) *> TestClock.adjust(1.hour).when(expire)).forkDaemon
+              _       <- entered.await
+              _       <- closing.set(true)
+              close   <- scope.close(Exit.unit).forkDaemon
+              _       <- close.status.repeatUntil(_.isSuspended)
+              _       <- resume.succeed(())
+              closed  <- Live.live(close.await.timeout(5.seconds))
+              count   <- late.get
+            } yield (closed.isDefined, count)
+          for {
+            invalidated <- close(expire = false)
+            expired     <- close(expire = true)
+          } yield assertTrue(invalidated == ((true, 0)), expired == ((true, 0)))
+        } +
         test("calling invalidate with items not in the pool doesn't cause memory leaks") {
           for {
             pool <- ZPool.make(ZIO.succeed(Array.empty[Int]), 1)

@@ -90,10 +90,13 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
 
   /**
    * Pauses the fiber of the channel before its step `step`, lets its other
-   * fibers go as far as they can, then interrupts it. The buffer is then full,
-   * and the third element never ends. Returns `None` when the channel hangs.
+   * fibers go as far as they can, then interrupts it. Returns `None` when the
+   * channel hangs.
    */
-  private def interruptAtStep(step: Int): Option[Exit[Nothing, Any]] =
+  private def interruptAtStep(
+    step: Int,
+    channel: ZChannel[Any, Any, Any, Any, Nothing, Int, Any]
+  ): Option[Exit[Nothing, Any]] =
     Unsafe.unsafe { implicit unsafe =>
       val executor   = new ManualExecutor(lastSubmittedFirst = false)
       val supervisor = new PauseAtStep(step)
@@ -105,17 +108,8 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
           Exit.unit
         }
 
-      val channel =
-        ZChannel.fromZIO(setChannelFiber) *>
-          ZChannel
-            .writeAll(1, 2, 3)
-            .mapOutZIOParUnordered(3, 1) {
-              case 3 => ZIO.never
-              case i => ZIO.succeed(i)
-            }
-
       val fiber = Runtime.default.unsafe.fork(
-        channel.runDrain
+        (ZChannel.fromZIO(setChannelFiber) *> channel).runDrain
           .withRuntimeFlags(RuntimeFlags.enable(RuntimeFlag.OpSupervision))
           .supervised(supervisor)
           .onExecutor(executor)
@@ -131,7 +125,7 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
       }
       executor.awaitFirstTask()
       executor.runAll()
-      // For the steps that the channel doesn't reach, since its third element never ends
+      // For the steps that the channel doesn't reach, when it never ends by itself
       fiber.tellInterrupt(Cause.interrupt(FiberId.None))
       executor.runAll()
       fiber.unsafe.poll
@@ -161,8 +155,24 @@ object MapZIOParUnorderedHangSpec extends ZIOBaseSpec {
       } yield assertTrue(exit.flatMap(_.causeOption).contains(Cause.empty))
     },
     test("can be interrupted at any step") {
+      // The buffer is full, and the third element never ends
+      val channel =
+        ZChannel
+          .writeAll(1, 2, 3)
+          .mapOutZIOParUnordered(3, 1) {
+            case 3 => ZIO.never
+            case i => ZIO.succeed(i)
+          }
+
       for {
-        hangs <- ZIO.attemptBlocking((1 to 600).filter(step => interruptAtStep(step).isEmpty))
+        hangs <- ZIO.attemptBlocking((1 to 600).filter(step => interruptAtStep(step, channel).isEmpty))
+      } yield assertTrue(hangs.isEmpty)
+    },
+    test("mapOutZIOPar can be interrupted at any step") {
+      val channel = ZChannel.writeAll(1, 2, 3, 4).mapOutZIOPar(2, 1)(i => ZIO.succeed(i))
+
+      for {
+        hangs <- ZIO.attemptBlocking((1 to 600).filter(step => interruptAtStep(step, channel).isEmpty))
       } yield assertTrue(hangs.isEmpty)
     },
     test("dies when the number of permits is negative") {

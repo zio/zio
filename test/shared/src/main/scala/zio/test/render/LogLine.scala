@@ -211,10 +211,20 @@ object LogLine {
     def toLine: Line = Line(Vector(this))
 
     /**
-     * Returns this fragment with its text repeated `n` times. For `n` of 0 or
-     * less, the text is empty.
+     * Returns this fragment with its text repeated `n` times, also in the
+     * fragment that a wrapping style (`Bold`, `Underlined` or `Ansi`) holds.
+     * For `n` of 0 or less, the text is empty.
      */
-    def *(n: Int) = copy(text = text * n)
+    def *(n: Int): Fragment =
+      copy(
+        text = text * n,
+        style = style match {
+          case Style.Bold(fr)            => Style.Bold(fr * n)
+          case Style.Underlined(fr)      => Style.Underlined(fr * n)
+          case Style.Ansi(fr, ansiColor) => Style.Ansi(fr * n, ansiColor)
+          case other                     => other
+        }
+      )
 
     /**
      * Returns this fragment in the `Bold` style, which wraps this fragment with

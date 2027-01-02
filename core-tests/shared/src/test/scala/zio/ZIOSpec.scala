@@ -298,6 +298,12 @@ object ZIOSpec extends ZIOBaseSpec {
           exit <- zio.catchAllDefect(e => ZIO.succeed(e.getMessage)).exit
         } yield assert(exit)(fails(equalTo(t)))
       },
+      test("keeps an interruption next to an error") {
+        val cause = Cause.fail("oops") ++ Cause.interrupt(FiberId.None)
+        for {
+          exit <- ZIO.failCause(cause).catchAllDefect(_ => ZIO.fail("recovered")).exit
+        } yield assert(exit)(failsCause(equalTo(cause)))
+      },
       test("leaves values") {
         val t   = new IllegalArgumentException("division by zero")
         val zio = ZIO.succeed(t)
@@ -351,6 +357,19 @@ object ZIOSpec extends ZIOBaseSpec {
                     ZIO.succeed(e.getMessage)
                   }.exit
         } yield assert(exit)(fails(equalTo(t)))
+      },
+      test("keeps the defects that it does not handle next to an error") {
+        val boom = new RuntimeException("boom")
+        for {
+          exit <- ZIO
+                    .fail("oops")
+                    .ensuring(ZIO.die(boom))
+                    .catchSomeDefect { case _: IllegalStateException => ZIO.unit }
+                    .exit
+        } yield assertTrue(
+          exit.causeOption.flatMap(_.failureOption).contains("oops"),
+          exit.causeOption.map(_.defects).contains(List(boom))
+        )
       },
       test("leaves values") {
         val t   = new IllegalArgumentException("division by zero")
@@ -988,6 +1007,39 @@ object ZIOSpec extends ZIOBaseSpec {
         } yield assert(rs)(hasSize(equalTo(as.length))) &&
           assert(rs.toSet)(equalTo(as.toList.toSet))
       },
+      test("passes null elements to the function when the parallelism is limited") {
+        val as = List(null, "a", null, "b")
+        for {
+          ref <- Ref.make(List.empty[String])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.count(_ eq null) == 2, rs.filter(_ ne null).toSet == Set("a", "b"))
+      },
+      test("passes null elements after a boxed primitive when the parallelism is limited") {
+        val as = List[Any](1, null, 2)
+        for {
+          ref <- Ref.make(List.empty[Any])
+          _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+          rs  <- ref.get
+        } yield assertTrue(rs.toSet == Set[Any](1, null, 2))
+      },
+      test("runs exactly the elements of a collection whose size changes when the parallelism is limited") {
+        def collection(reported: Int, actual: Int): Iterable[Int] =
+          new Iterable[Int] {
+            override def size: Int      = reported
+            def iterator: Iterator[Int] = Iterator.range(0, actual)
+          }
+        def run(as: Iterable[Any]): UIO[List[Any]] =
+          for {
+            ref <- Ref.make(List.empty[Any])
+            _   <- ZIO.foreachParDiscard(as)(a => ref.update(a :: _)).withParallelism(2)
+            rs  <- ref.get
+          } yield rs
+        for {
+          shrunk <- run(collection(reported = 5, actual = 3))
+          grown  <- run(collection(reported = 3, actual = 5))
+        } yield assertTrue(shrunk.toSet == Set[Any](0, 1, 2), grown.toSet == Set[Any](0, 1, 2, 3, 4))
+      },
       test("completes on empty input") {
         ZIO.foreachParDiscard(Nil)(_ => ZIO.unit).as(assertCompletes)
       }
@@ -1502,6 +1554,25 @@ object ZIOSpec extends ZIOBaseSpec {
         assertZIO(task.exit)(fails(isSubtype[NumberFormatException](anything)))
       }
     ),
+    suite("flatMapError")(
+      test("keeps the stack trace of the error") {
+        val error: IO[String, Nothing] = ZIO.fail("no such file")
+        for {
+          original <- error.cause
+          cause    <- error.flatMapError(e => ZIO.logInfo("failed").as(s"config: $e")).cause
+        } yield assertTrue(
+          cause.failureOption.contains("config: no such file"),
+          !original.trace.isEmpty,
+          cause.trace.stackTrace.headOption == original.trace.stackTrace.headOption
+        )
+      },
+      test("passes on defects") {
+        val boom = new RuntimeException("boom")
+        for {
+          exit <- (ZIO.die(boom): IO[String, Nothing]).flatMapError(e => ZIO.succeed(e.length)).exit
+        } yield assert(exit)(dies(equalTo(boom)))
+      }
+    ),
     suite("mapError")(
       test("preserves the cause") {
         val task = ZIO.logSpan("parent")(ZIO.logSpan("child")(ZIO.logAnnotate("key", "value")(ZIO.fail("fail"))))
@@ -1994,7 +2065,46 @@ object ZIOSpec extends ZIOBaseSpec {
           _       <- ZIO.partition(as)(a => ref.update(a :: _))
           effects <- ref.get.map(_.reverse)
         } yield assert(effects)(equalTo(List(2, 4, 6, 3, 5, 6)))
-      }
+      },
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partition(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
+      } @@ zioTag(errors),
+      test("reads the next element only after the effect of the previous one") {
+        var read = 0
+        val in = new Iterable[Int] {
+          def iterator: Iterator[Int] = Iterator.range(1, 11).map { n => read += 1; n }
+        }
+        for {
+          res <- ZIO.partition(in)(a => if (a % 2 == 0) ZIO.fail(read) else ZIO.succeed(read))
+        } yield assertTrue(res._1 == List(2, 4, 6, 8, 10), res._2 == List(1, 3, 5, 7, 9))
+      } @@ zioTag(errors),
+      test("gives the same result when the effect runs again") {
+        val effect = ZIO.partition(List.range(0, 4))(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
+        for {
+          first  <- effect
+          second <- effect
+        } yield assertTrue(first == ((List(0, 2), List(1, 3))), second == first)
+      } @@ zioTag(errors),
+      test("keeps null failures and null successes") {
+        for {
+          res <- ZIO.partition(List(1, 2, 3, 4))(a => if (a % 2 == 0) ZIO.fail(null) else ZIO.succeed(null))
+        } yield assertTrue(res._1.toList == List(null, null), res._2.toList == List(null, null))
+      } @@ zioTag(errors),
+      test("dies when an effect dies") {
+        val boom = new RuntimeException("boom")
+        for {
+          exit <- ZIO.partition(List(1, 2))(a => if (a == 1) ZIO.fail(a) else ZIO.die(boom)).exit
+        } yield assertTrue(exit.causeOption.exists(_.defects == List(boom)))
+      } @@ zioTag(errors)
     ),
     suite("partitionPar")(
       test("collects a lot of successes") {
@@ -2015,6 +2125,18 @@ object ZIOSpec extends ZIOBaseSpec {
         for {
           res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail(a) else ZIO.succeed(a))
         } yield assert(res._1)(equalTo(List(0, 2, 4, 6, 8))) && assert(res._2)(equalTo(List(1, 3, 5, 7, 9)))
+      } @@ zioTag(errors),
+      test("keeps equal results of the elements of a set") {
+        val in = Set(1, 2, 3, 4)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a % 2 == 0) ZIO.fail("even") else ZIO.succeed("odd"))
+        } yield assertTrue(res._1 == List("even", "even"), res._2 == List("odd", "odd"))
+      } @@ zioTag(errors),
+      test("passes null elements on") {
+        val in = List[Integer](1, null)
+        for {
+          res <- ZIO.partitionPar(in)(a => if (a == null) ZIO.fail("missing") else ZIO.succeed(s"got $a"))
+        } yield assertTrue(res._1 == List("missing"), res._2 == List("got 1"))
       } @@ zioTag(errors)
     ),
     suite("partitionParN")(
