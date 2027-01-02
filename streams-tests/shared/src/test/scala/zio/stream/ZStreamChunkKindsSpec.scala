@@ -212,14 +212,14 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
         },
         test("drop and take") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).drop(2).take(3).runCollect
-            result.map(result => assertTrue(result.toList == List[Byte](3, 4, 5)))
+            val result = ZStream.fromChunk(chunk).drop(7).take(3).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](8, 9, 10)))
           }
         },
         test("dropWhile and takeWhile") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).dropWhile(_ < 3).takeWhile(_ < 6).runCollect
-            result.map(result => assertTrue(result.toList == List[Byte](3, 4, 5)))
+            val result = ZStream.fromChunk(chunk).dropWhile(_ < 8).takeWhile(_ < 11).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](8, 9, 10)))
           }
         },
         test("rechunk") {
@@ -321,15 +321,15 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
         },
         test("intersperse") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).take(3).intersperse(0.toByte).runCollect
-            result.map(result => assertTrue(result.toList == List[Byte](1, 0, 2, 0, 3)))
+            val result = ZStream.fromChunk(chunk).drop(7).intersperse(0.toByte).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](8, 0, 9, 0, 10)))
           }
         },
         test("zipWithNext") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).take(3).zipWithNext.runCollect
+            val result = ZStream.fromChunk(chunk).drop(7).zipWithNext.runCollect
             result.map(result =>
-              assertTrue(result.toList == List[(Byte, Option[Byte])]((1, Some(2)), (2, Some(3)), (3, None)))
+              assertTrue(result.toList == List[(Byte, Option[Byte])]((8, Some(9)), (9, Some(10)), (10, None)))
             )
           }
         },
