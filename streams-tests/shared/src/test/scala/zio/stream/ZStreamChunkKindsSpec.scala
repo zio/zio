@@ -19,7 +19,7 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
   private def packed(bytes: Chunk[Byte]): Chunk[Byte] =
     Chunk.fromIterable(bytes.asBitsByte.toList).toPackedByte
 
-  // The same elements in every kind of chunk
+  // The same elements in many kinds of chunks
   private val kinds: Gen[Any, (String, Chunk[Byte])] =
     Gen.fromIterable(
       List(
@@ -220,6 +220,12 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
           checkAll(kinds) { case (_, chunk) =>
             val result = ZStream.fromChunk(chunk).dropWhile(_ < 8).takeWhile(_ < 11).runCollect
             result.map(result => assertTrue(result.toList == List[Byte](8, 9, 10)))
+          }
+        },
+        test("takeWhile") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).takeWhile(_ < 11).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
           }
         },
         test("rechunk") {

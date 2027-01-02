@@ -10,7 +10,7 @@ object ChunkKindsSpec extends ZIOBaseSpec {
 
   private val array = Chunk[Byte](1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 
-  // The same elements in every kind of chunk
+  // The same elements in many kinds of chunks
   private val kinds: Gen[Any, (String, Chunk[Byte])] =
     Gen.fromIterable(
       List(
