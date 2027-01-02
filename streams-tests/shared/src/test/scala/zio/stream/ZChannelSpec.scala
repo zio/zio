@@ -661,6 +661,31 @@ object ZChannelSpec extends ZIOBaseSpec {
           }
         }
       ),
+      suite("ZChannel#zipPar")(
+        test("combines the done values") {
+          for {
+            result <- ZChannel.succeed(1).zipPar(ZChannel.succeed("a")).runDrain
+          } yield assertTrue(result == ((1, "a")))
+        },
+        test("fails and interrupts the other channel when one of them fails") {
+          def never(interrupted: Ref[Int]) =
+            ZChannel.fromZIO(ZIO.never.onInterrupt(interrupted.update(_ + 1)))
+          def failAfter(started: Promise[Nothing, Unit]) =
+            ZChannel.fromZIO(started.await *> ZIO.fail("boom"))
+          for {
+            interrupted <- Ref.make(0)
+            started1    <- Promise.make[Nothing, Unit]
+            started2    <- Promise.make[Nothing, Unit]
+            left <-
+              (failAfter(started1) zipPar (ZChannel.fromZIO(started1.succeed(())) *> never(interrupted))).runDrain.exit
+            right <-
+              ((ZChannel.fromZIO(started2.succeed(())) *> never(interrupted)) zipPar failAfter(started2)).runDrain.exit
+            count <- interrupted.get
+          } yield assert(left)(fails(equalTo("boom"))) && assert(right)(fails(equalTo("boom"))) && assertTrue(
+            count == 2
+          )
+        } @@ TestAspect.timeout(10.seconds)
+      ),
       suite("ZChannel#mergeAll")(
         test("simple merge all") {
           val conduit =
