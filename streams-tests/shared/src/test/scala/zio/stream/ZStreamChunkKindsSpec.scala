@@ -4,9 +4,12 @@ import zio._
 import zio.test._
 
 /**
- * Each kind of `Chunk` has its own `chunkIterator`, `slice` and `apply`. These
- * tests check that the sinks and the operators that read a chunk element by
- * element give the same result for all of them.
+ * Each kind of `Chunk` has its own `chunkIterator` and `apply`. These tests
+ * check that the sinks and the operators that read a chunk element by element
+ * give the same result for all of them.
+ *
+ * A new test should depend on the last element, because a wrong iterator often
+ * loses this one.
  */
 object ZStreamChunkKindsSpec extends ZIOBaseSpec {
 
@@ -20,15 +23,17 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
   private val kinds: Gen[Any, (String, Chunk[Byte])] =
     Gen.fromIterable(
       List(
-        "array"           -> array,
-        "slice"           -> Chunk[Byte](0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11).slice(1, 11),
-        "concatenation"   -> (Chunk[Byte](1, 2, 3, 4) ++ Chunk[Byte](5, 6, 7, 8, 9, 10)),
-        "appended"        -> (Chunk[Byte](1, 2, 3, 4, 5, 6, 7, 8) :+ 9.toByte :+ 10.toByte),
-        "prepended"       -> (1.toByte +: 2.toByte +: Chunk[Byte](3, 4, 5, 6, 7, 8, 9, 10)),
-        "updated"         -> Chunk[Byte](1, 2, 0, 4, 5, 6, 7, 8, 9, 10).updated(2, 3.toByte),
-        "vector"          -> Chunk.fromIterable(Vector[Byte](1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
-        "packed"          -> packed(array),
-        "slice of packed" -> packed(Chunk[Byte](0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)).slice(1, 11)
+        "array"                  -> array,
+        "slice"                  -> Chunk[Byte](0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11).slice(1, 11),
+        "concatenation"          -> (Chunk[Byte](1, 2, 3, 4) ++ Chunk[Byte](5, 6, 7, 8, 9, 10)),
+        "appended"               -> (Chunk[Byte](1, 2, 3, 4, 5, 6, 7, 8) :+ 9.toByte :+ 10.toByte),
+        "prepended"              -> (1.toByte +: 2.toByte +: Chunk[Byte](3, 4, 5, 6, 7, 8, 9, 10)),
+        "updated"                -> Chunk[Byte](1, 2, 0, 4, 5, 6, 7, 8, 9, 10).updated(2, 3.toByte),
+        "vector"                 -> Chunk.fromIterable(Vector[Byte](1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
+        "packed"                 -> packed(array),
+        "slice of slice"         -> Chunk[Byte](0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11).slice(1, 13).slice(1, 11),
+        "slice of concatenation" -> (Chunk[Byte](0, 1, 2, 3, 4) ++ Chunk[Byte](5, 6, 7, 8, 9, 10, 11)).slice(1, 11),
+        "slice of packed"        -> packed(Chunk[Byte](0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)).slice(1, 11)
       )
     )
 
@@ -142,6 +147,15 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
             rest.map(rest => assertTrue(rest.toList == List[Byte](4, 5, 6, 7, 8, 9, 10)))
           }
         },
+        test("foreachWhile that never stops") {
+          checkAll(kinds) { case (_, chunk) =>
+            for {
+              ref  <- Ref.make[List[Byte]](Nil)
+              _    <- ZStream.fromChunk(chunk).run(ZSink.foreachWhile((byte: Byte) => ref.update(byte :: _).as(true)))
+              seen <- ref.get
+            } yield assertTrue(seen == List[Byte](10, 9, 8, 7, 6, 5, 4, 3, 2, 1))
+          }
+        },
         test("dropWhile") {
           checkAll(kinds) { case (_, chunk) =>
             val rest = ZStream.fromChunk(chunk).run(ZSink.dropWhile[Byte](_ < 4) *> ZSink.collectAll[Byte])
@@ -218,8 +232,91 @@ object ZStreamChunkKindsSpec extends ZIOBaseSpec {
         },
         test("changes") {
           checkAll(kinds) { case (_, chunk) =>
-            val result = ZStream.fromChunk(chunk).changesWith((left, right) => left / 4 == right / 4).runCollect
-            result.map(result => assertTrue(result.toList == List[Byte](1, 4, 8)))
+            val result = ZStream.fromChunk(chunk).changesWith((left, right) => left / 5 == right / 5).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](1, 5, 10)))
+          }
+        },
+        test("tap") {
+          checkAll(kinds) { case (_, chunk) =>
+            for {
+              ref  <- Ref.make[List[Byte]](Nil)
+              _    <- ZStream.fromChunk(chunk).tap(byte => ref.update(byte :: _)).runDrain
+              seen <- ref.get
+            } yield assertTrue(seen == List[Byte](10, 9, 8, 7, 6, 5, 4, 3, 2, 1))
+          }
+        },
+        test("collectZIO") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result =
+              ZStream.fromChunk(chunk).collectZIO { case byte if byte % 2 == 0 => ZIO.succeed(byte) }.runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](2, 4, 6, 8, 10)))
+          }
+        },
+        test("collectWhileZIO") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result =
+              ZStream.fromChunk(chunk).collectWhileZIO { case byte if byte < 11 => ZIO.succeed(byte) }.runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
+          }
+        },
+        test("takeWhileZIO") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).takeWhileZIO(byte => ZIO.succeed(byte < 11)).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
+          }
+        },
+        test("takeUntilZIO") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).takeUntilZIO(byte => ZIO.succeed(byte == 10)).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](1, 2, 3, 4, 5, 6, 7, 8, 9, 10)))
+          }
+        },
+        test("flatMap") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).flatMap(byte => ZStream.succeed(byte + 1)).runCollect
+            result.map(result => assertTrue(result.toList == List(2, 3, 4, 5, 6, 7, 8, 9, 10, 11)))
+          }
+        },
+        test("mapConcatZIO") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).mapConcatZIO(byte => ZIO.succeed(List(byte + 1))).runCollect
+            result.map(result => assertTrue(result.toList == List(2, 3, 4, 5, 6, 7, 8, 9, 10, 11)))
+          }
+        },
+        test("groupAdjacentBy") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result =
+              ZStream.fromChunk(chunk).groupAdjacentBy(_ / 5).map { case (_, group) => group.toList }.runCollect
+            result.map(result =>
+              assertTrue(result.toList == List[List[Byte]](List(1, 2, 3, 4), List(5, 6, 7, 8, 9), List(10)))
+            )
+          }
+        },
+        test("changesWithZIO") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result =
+              ZStream.fromChunk(chunk).changesWithZIO((left, right) => ZIO.succeed(left / 5 == right / 5)).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](1, 5, 10)))
+          }
+        },
+        test("scanZIO") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).scanZIO(0)((sum, byte) => ZIO.succeed(sum + byte)).runCollect
+            result.map(result => assertTrue(result.toList == List(0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55)))
+          }
+        },
+        test("scanReduce") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).scanReduce((sum, byte) => (sum + byte).toByte).runCollect
+            result.map(result => assertTrue(result.toList == List[Byte](1, 3, 6, 10, 15, 21, 28, 36, 45, 55)))
+          }
+        },
+        test("zipWithPrevious") {
+          checkAll(kinds) { case (_, chunk) =>
+            val result = ZStream.fromChunk(chunk).drop(7).zipWithPrevious.runCollect
+            result.map { result =>
+              assertTrue(result.toList == List[(Option[Byte], Byte)]((None, 8), (Some(8), 9), (Some(9), 10)))
+            }
           }
         },
         test("intersperse") {
