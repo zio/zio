@@ -220,6 +220,20 @@ object ZPipelineSpec extends ZIOBaseSpec {
             ZStream("test").via(ZPipeline.splitOn("test")).runCollect
           )(equalTo(Chunk("")))
         },
+        test("the delimiter is read once per run, and never for an empty stream") {
+          for {
+            reads    <- ZIO.succeed(new java.util.concurrent.atomic.AtomicInteger)
+            split     = ZPipeline.splitOn { reads.incrementAndGet(); "," }
+            _        <- ZStream.empty.via(split).runDrain
+            emptyRead = reads.get
+            result   <- ZStream("a,b", ",c").via(split).runCollect
+          } yield assertTrue(emptyRead == 0, result == Chunk("a", "b", "c"), reads.get == 1)
+        },
+        test("delimiter that starts inside a partial match") {
+          assertZIO(
+            ZStream("aaab", "c").via(ZPipeline.splitOn("aab")).runCollect
+          )(equalTo(Chunk("a", "c")))
+        },
         test("no delimiter in data") {
           assertZIO(
             ZStream("abc", "abc", "abc").via(ZPipeline.splitOn("hello")).runCollect
