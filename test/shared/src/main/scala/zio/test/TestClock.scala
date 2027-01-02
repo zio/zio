@@ -415,7 +415,7 @@ object TestClock extends Serializable {
         f.zipWith(f)(allSuspendedUnchanged)
           .flatMap(if (_) Exit.unit else Exit.failUnit)
           // `freeze` also fails, when a fiber is running
-          .tapError(_ => if (ref.compareAndSet(false, true)) suspendedWarningStart else Exit.unit)
+          .tapError(_ => if (ref.compareAndSet(false, true)) suspendedWarningStart.uninterruptible else Exit.unit)
           .eventually
           // Also when this fiber is interrupted: it doesn't wait for the other fibers anymore
           .ensuring(ZIO.suspendSucceed(if (ref.get) suspendedWarningDone else Exit.unit))

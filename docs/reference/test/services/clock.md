@@ -220,7 +220,7 @@ message="Warning: A test is using time, but is not advancing the test clock, whi
 
 The `location` and `file` fields of the line depend on the test that logged it.
 
-The second warning is related to how `TestClock.adjust` works. Before it moves the clock, and again after it resumes each sleeping fiber, `adjust` waits until the other fibers of the test are done or suspended. If the statuses of the suspended fibers keep changing and the fibers have not settled after 5 seconds of real time, `adjust` logs this warning:
+The second warning is related to how `TestClock.adjust` works. Before it moves the clock, and again after it resumes each sleeping fiber, `adjust` waits until the other fibers of the test are done or suspended. If a fiber keeps running, or if the statuses of the suspended fibers keep changing, and the fibers have not settled after 5 seconds of real time, `adjust` logs this warning:
 
 ```
 Warning: A test is advancing the test clock, but a fiber is not suspending, which may result in the test hanging. Use TestAspect.diagnose to identity the fiber that is not suspending.
