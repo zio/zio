@@ -6707,6 +6707,20 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("whenCaseZIO")(
+          test("closes the resources opened downstream before it runs its effect") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              query   = (n: Int) => ZStream.whenCaseZIO(event(s"query $n").as(n)) { case i => ZStream(i) }
+              _ <- (query(1) ++ query(2))
+                     .map(n => n)
+                     .flatMap(n => ZStream.acquireReleaseWith(event(s"open $n"))(_ => event(s"close $n")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk("query 1", "open 1", "close 1", "query 2", "open 2", "close 2")
+            )
+          },
           test("returns the resulting stream if the given partial function is defined for the given effectful value") {
             check(Gen.int) { int =>
               for {
@@ -6753,6 +6767,20 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("whenZIO")(
+          test("closes the resources opened downstream before it runs its effect") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              query   = (n: Int) => ZStream.whenZIO(event(s"query $n").as(true))(ZStream(n))
+              _ <- (query(1) ++ query(2))
+                     .map(n => n)
+                     .flatMap(n => ZStream.acquireReleaseWith(event(s"open $n"))(_ => event(s"close $n")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk("query 1", "open 1", "close 1", "query 2", "open 2", "close 2")
+            )
+          },
           test("returns the stream if the effectful condition is satisfied") {
             check(pureStreamOfInts) { stream =>
               for {
@@ -7319,6 +7347,26 @@ object ZStreamSpec extends ZIOBaseSpec {
               executors        <- ZStream.blocking(ZStream.fromZIO(ZIO.executor)).runCollect
             } yield assertTrue(executors == Chunk(blockingExecutor))
           },
+          test("closes the resources opened downstream before it evaluates its argument") {
+            val events = new java.util.concurrent.ConcurrentLinkedQueue[String]
+            val query = (n: Int) =>
+              ZStream.blocking {
+                events.add(s"query $n")
+                ZStream(n)
+              }
+            for {
+              _ <- (query(1) ++ query(2))
+                     .map(n => n)
+                     .flatMap { n =>
+                       ZStream.acquireReleaseWith(ZIO.succeed(events.add(s"open $n")))(_ =>
+                         ZIO.succeed(events.add(s"close $n"))
+                       )
+                     }
+                     .runDrain
+            } yield assertTrue(
+              Chunk.fromJavaIterable(events) == Chunk("query 1", "open 1", "close 1", "query 2", "open 2", "close 2")
+            )
+          },
           test("dies if its argument throws an InterruptedException") {
             val exception = new InterruptedException
             for {
@@ -7327,6 +7375,20 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("fromIteratorZIO")(
+          test("closes the resources opened downstream before it runs its effect") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              query   = (n: Int) => ZStream.fromIteratorZIO(event(s"query $n").as(Iterator(n)), 4)
+              _ <- (query(1) ++ query(2))
+                     .map(n => n)
+                     .flatMap(n => ZStream.acquireReleaseWith(event(s"open $n"))(_ => event(s"close $n")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk("query 1", "open 1", "close 1", "query 2", "open 2", "close 2")
+            )
+          },
           test("emits chunks of the given size") {
             for {
               chunks <- ZStream.fromIteratorZIO(ZIO.succeed(Iterator(1, 2, 3, 4, 5)), 2).chunks.runCollect
@@ -7334,6 +7396,21 @@ object ZStreamSpec extends ZIOBaseSpec {
           }
         ),
         suite("fromJavaIteratorZIO")(
+          test("closes the resources opened downstream before it runs its effect") {
+            for {
+              events <- Ref.make(Chunk.empty[String])
+              event   = (label: String) => events.update(_ :+ label)
+              query =
+                (n: Int) => ZStream.fromJavaIteratorZIO(event(s"query $n").as(java.util.Arrays.asList(n).iterator), 4)
+              _ <- (query(1) ++ query(2))
+                     .map(n => n)
+                     .flatMap(n => ZStream.acquireReleaseWith(event(s"open $n"))(_ => event(s"close $n")))
+                     .runDrain
+              result <- events.get
+            } yield assertTrue(
+              result == Chunk("query 1", "open 1", "close 1", "query 2", "open 2", "close 2")
+            )
+          },
           test("emits chunks of the given size") {
             val iterator = java.util.Arrays.asList(1, 2, 3, 4, 5).iterator
             for {

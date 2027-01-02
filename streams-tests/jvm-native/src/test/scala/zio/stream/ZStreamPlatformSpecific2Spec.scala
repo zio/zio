@@ -14,6 +14,22 @@ object ZStreamPlatformSpecific2Spec extends ZIOBaseSpec {
 
   def spec = suite("ZStream JVM - Native")(
     suite("Constructors")(
+      suite("fromJavaStreamZIO")(
+        test("closes the resources opened downstream before it runs its effect") {
+          for {
+            events <- Ref.make(Chunk.empty[String])
+            event   = (label: String) => events.update(_ :+ label)
+            query   = (n: Int) => ZStream.fromJavaStreamZIO(event(s"query $n").as(java.util.Arrays.asList(n).stream), 4)
+            _ <- (query(1) ++ query(2))
+                   .map(n => n)
+                   .flatMap(n => ZStream.acquireReleaseWith(event(s"open $n"))(_ => event(s"close $n")))
+                   .runDrain
+            result <- events.get
+          } yield assertTrue(
+            result == Chunk("query 1", "open 1", "close 1", "query 2", "open 2", "close 2")
+          )
+        }
+      ),
       suite("fromFile")(
         test("fromFile reads an existing file on every run") {
           ZIO.acquireReleaseWith {

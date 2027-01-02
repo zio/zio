@@ -573,7 +573,8 @@ private[stream] trait ZStreamPlatformSpecificConstructors {
   )(implicit
     trace: Trace
   ): ZStream[R, Throwable, A] =
-    ZStream.unwrap(stream.map(ZStream.fromJavaStream(_, chunkSize)))
+    // Not `unwrap`: the layer of `flatMap` closes the resources opened downstream before `stream` runs.
+    ZStream.fromZIO(stream).flatMap(ZStream.fromJavaStream(_, chunkSize))
 
   /**
    * Creates a stream of the connections accepted by a server socket bound to
