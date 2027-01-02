@@ -26,7 +26,7 @@ import zio.test.Gen
  * Brings the instances of `StringInstances` into scope: `import
  * zio.test.refined.string._`.
  */
-object string extends StringInstances
+object string extends PrioritizedStringInstances
 
 /**
  * Instances for the `EndsWith[S]`, `StartsWith[S]` and `Uuid` predicates of
@@ -35,10 +35,11 @@ object string extends StringInstances
  * For `EndsWith[S]` and for `StartsWith[S]` there are three implicit
  * `DeriveGen` members (plain, `1` and `N`) with the same result type, so on
  * Scala 2 an implicit search for `DeriveGen[Refined[String, EndsWith[S]]]` or
- * `DeriveGen[Refined[String, StartsWith[S]]]` with all of them in scope, for
- * example through `import zio.test.refined.all._`, reports an ambiguous
- * implicit. On Scala 3, implicit search finds none of them for a literal `S`
- * such as `StartsWith["ab"]`. Call the `*Gen` members to pick one.
+ * `DeriveGen[Refined[String, StartsWith[S]]]` with all of them in scope reports
+ * an ambiguous implicit. `PrioritizedStringInstances`, which `import
+ * zio.test.refined.all._` uses, prefers the plain ones. On Scala 3, implicit
+ * search finds none of them for a literal `S` such as `StartsWith["ab"]`. Call
+ * the `*Gen` members to pick one.
  */
 trait StringInstances {
 
@@ -183,4 +184,24 @@ trait StringInstances {
   ): DeriveGen[Refined[String, StartsWith[S]]] =
     DeriveGen.instance(startsWithStringNGen(ws, deriveGenT.derive, deriveGenSize.derive))
 
+}
+
+/**
+ * `StringInstances`, where an implicit search for `StartsWith[S]` or
+ * `EndsWith[S]` uses the plain instance, and not the `1` or the `N` one. So a
+ * generated string can be only `S`.
+ */
+trait PrioritizedStringInstances extends StringInstances {
+
+  implicit override def endsWithStringDeriveGen[S <: String](implicit
+    ws: Witness.Aux[S],
+    deriveGenT: DeriveGen[Char]
+  ): DeriveGen[Refined[String, EndsWith[S]]] =
+    super.endsWithStringDeriveGen(ws, deriveGenT)
+
+  implicit override def startsWithStringDeriveGen[S <: String](implicit
+    ws: Witness.Aux[S],
+    deriveGenT: DeriveGen[Char]
+  ): DeriveGen[Refined[String, StartsWith[S]]] =
+    super.startsWithStringDeriveGen(ws, deriveGenT)
 }
