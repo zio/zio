@@ -58,10 +58,10 @@ class ZIOTestEngine extends TestEngine {
    * Returns an engine descriptor named `ZIO EngineDescriptor` with a
    * [[ZIOTestClassDescriptor]] for each spec class that `discoveryRequest`
    * selects. Creating a class descriptor runs the effects that build the suites
-   * of its spec. When the `bootstrap` layer of the spec fails, when one of
-   * these effects dies, or when one that isn't inside another suite fails, the
-   * selector is reported as failed; a suite whose effect fails inside another
-   * suite is left out.
+   * of its spec. When the `bootstrap` layer of the spec fails, or when a
+   * finalizer of one of these effects dies, the selector is reported as failed.
+   * A suite whose effect fails is described as a test with the name of the
+   * suite.
    */
   override def discover(discoveryRequest: EngineDiscoveryRequest, uniqueId: UniqueId): TestDescriptor = {
     val engineDesc = new EngineDescriptor(uniqueId, "ZIO EngineDescriptor")
@@ -71,11 +71,13 @@ class ZIOTestEngine extends TestEngine {
 
   /**
    * Runs the spec classes of `request` one after another with
-   * [[ZIOTestClassRunner]], and reports each class as successful when its run
-   * ends, whatever the results of its tests, which are reported one by one.
-   * Descriptors that aren't spec classes don't run and aren't reported; a
-   * warning is logged for each. When the run of a class fails, this method
-   * throws and the remaining classes don't run.
+   * [[ZIOTestClassRunner]], and reports each class when its run ends. The class
+   * is successful whatever the results of its tests, which are reported one by
+   * one, and failed if a suite failed without a test to report the failure on,
+   * for example because a finalizer of the suite dies. Descriptors that aren't
+   * spec classes don't run and aren't reported; a warning is logged for each.
+   * When the run of a class fails, this method throws and the remaining classes
+   * don't run.
    */
   override def execute(request: ExecutionRequest): Unit =
     Unsafe.unsafe { implicit unsafe =>
@@ -86,9 +88,9 @@ class ZIOTestEngine extends TestEngine {
           case clzDesc: ZIOTestClassDescriptor =>
             ZIO.logInfo(s"Start execution of test class ${clzDesc.className}...") *> ZIO.succeed(
               listener.executionStarted(clzDesc)
-            ) *> new ZIOTestClassRunner(clzDesc).run(listener) *> ZIO.succeed(
-              listener.executionFinished(clzDesc, TestExecutionResult.successful())
-            )
+            ) *> new ZIOTestClassRunner(clzDesc).runAndCollectFailures(listener).map { case (_, failures) =>
+              listener.executionFinished(clzDesc, classResult(failures))
+            }
           case otherDesc =>
             // Do nothing for other descriptor, just log it.
             ZIO.logWarning(s"Found test descriptor $otherDesc that is not supported, skipping.")
@@ -98,5 +100,13 @@ class ZIOTestEngine extends TestEngine {
         )
       }
         .getOrThrowFiberFailure()
+    }
+
+  private def classResult(failures: Chunk[Throwable]): TestExecutionResult =
+    failures.headOption match {
+      case None => TestExecutionResult.successful()
+      case Some(first) =>
+        failures.drop(1).foreach(first.addSuppressed)
+        TestExecutionResult.failed(first)
     }
 }
