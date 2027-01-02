@@ -19,7 +19,7 @@ package zio.test
 import zio.Random._
 import zio.stacktracer.TracingImplicits.disableAutoTrace
 import zio.stream.ZStream
-import zio.{Chunk, NonEmptyChunk, Random, Trace, UIO, URIO, ZIO, Zippable}
+import zio._
 
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -61,6 +61,9 @@ import scala.math.Numeric.DoubleIsFractional
  *   [[https://zio.dev/reference/test/property-testing/shrinking/ Shrinking]]
  */
 final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =>
+  private[test] def samples(n: Option[Int])(implicit trace: Trace): ZStream[R, Nothing, Sample[R, A]] =
+    ZStream.scoped[R](Gen.deterministic.locallyScoped(n.isEmpty)) *>
+      n.fold(sample)(sample.forever.take(_))
 
   /**
    * Concatenates this generator with `that` generator. A symbolic alias for
@@ -79,22 +82,23 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
     self.zip(that)
 
   /**
-   * Returns a generator that generates the values of this generator and then
-   * the values of `that` generator. For two deterministic generators the result
-   * is a deterministic generator of both sequences; two random generators give
-   * one value from each.
+   * A dual generator that concatenates this generator with the provided one:
+   *   - In deterministic mode, combines this deterministic generator with the
+   *     provided one to return a new deterministic generator that generates the
+   *     values from this generator and then the values from the other one.
+   *   - In nondeterministic mode, equivalent to [[Gen.oneOf]].
    */
-  def concat[R1 <: R, A1 >: A](that: Gen[R1, A1])(implicit trace: Trace): Gen[R1, A1] =
-    Gen(self.sample ++ that.sample)
+  def concat[R1 <: R, A1 >: A](that: Gen[R1, A1])(implicit trace: Trace): Gen[R1, A1] = Gen.dual(
+    Gen(self.sample ++ that.sample),
+    Gen.oneOf(self, that)
+  )
 
   /**
    * Maps the values produced by this generator with the specified partial
    * function, discarding any values the partial function is not defined at.
    */
   def collect[B](pf: PartialFunction[A, B])(implicit trace: Trace): Gen[R, B] =
-    self.flatMap { a =>
-      pf.andThen(Gen.const(_)).applyOrElse[A, Gen[Any, B]](a, _ => Gen.empty)
-    }
+    self.flatMap(a => pf.andThen(Gen.const(_)).applyOrElse[A, Gen[Any, B]](a, _ => Gen.empty)).retryUntilSample
 
   /**
    * Filters the values produced by this generator, discarding any values that
@@ -109,7 +113,7 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * }}}
    */
   def filter(f: A => Boolean)(implicit trace: Trace): Gen[R, A] =
-    self.flatMap(a => if (f(a)) Gen.const(a) else Gen.empty)
+    self.flatMap(a => if (f(a)) Gen.const(a) else Gen.empty).retryUntilSample
 
   /**
    * Filters the values produced by this generator, discarding any values that
@@ -124,7 +128,7 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * }}}
    */
   def filterZIO[R1 <: R](f: A => ZIO[R1, Nothing, Boolean])(implicit trace: Trace): Gen[R1, A] =
-    self.flatMap(a => Gen.fromZIO(f(a)).flatMap(p => if (p) Gen.const(a) else Gen.empty))
+    self.flatMap(a => Gen.fromZIO(f(a)).flatMap(p => if (p) Gen.const(a) else Gen.empty)).retryUntilSample
 
   /**
    * Filters the values produced by this generator, discarding any values that
@@ -151,13 +155,11 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * }}}
    */
   def flatMap[R1 <: R, B](f: A => Gen[R1, B])(implicit trace: Trace): Gen[R1, B] =
-    Gen {
-      self.sample.flatMap { sample =>
-        val values  = f(sample.value).sample
-        val shrinks = Gen(sample.shrink).flatMap(f).sample
-        values.map(_.flatMap(Sample(_, shrinks)))
-      }
-    }
+    Gen(self.sample.flatMap { sample =>
+      val values  = f(sample.value).sample
+      val shrinks = Gen(sample.shrink).flatMap(f).sample
+      values.map(_.flatMap(Sample(_, shrinks)))
+    })
 
   /** Flattens a generator of generators into a generator of their values. */
   def flatten[R1 <: R, B](implicit ev: A <:< Gen[R1, B], trace: Trace): Gen[R1, B] =
@@ -208,7 +210,7 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * generator such as `Gen.int` gives a list of one value.
    */
   def runCollect(implicit trace: Trace): ZIO[R, Nothing, List[A]] =
-    sample.map(_.value).runCollect.map(_.toList)
+    samples(None).map(_.value).runCollect.map(_.toList)
 
   /**
    * Repeatedly runs the generator and collects the specified number of values
@@ -216,14 +218,14 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    * produces no values and `n` is positive, the effect does not complete.
    */
   def runCollectN(n: Int)(implicit trace: Trace): ZIO[R, Nothing, List[A]] =
-    sample.map(_.value).forever.take(n.toLong).runCollect.map(_.toList)
+    samples(Some(n)).map(_.value).runCollect.map(_.toList)
 
   /**
    * Runs the generator and returns its first value, or `None` if it produces no
    * values.
    */
   def runHead(implicit trace: Trace): ZIO[R, Nothing, Option[A]] =
-    sample.map(_.value).runHead
+    samples(Some(1)).map(_.value).runHead
 
   /**
    * Composes this generator with the specified generator to create a cartesian
@@ -241,6 +243,16 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
    */
   def zipWith[R1 <: R, B, C](that: Gen[R1, B])(f: (A, B) => C)(implicit trace: Trace): Gen[R1, C] =
     self.flatMap(a => that.map(b => f(a, b)))
+
+  /**
+   * In nondeterministic mode, runs this generator repeatedly until it produces
+   * a sample, and generates only that sample with its shrinks. This way a
+   * generator that discards values does not discard the values of the
+   * generators sequenced before it. In deterministic mode, equivalent to this
+   * generator.
+   */
+  private def retryUntilSample(implicit trace: Trace): Gen[R, A] =
+    Gen.dual(self, Gen(self.sample.forever.take(1)))
 }
 
 /**
@@ -254,6 +266,18 @@ final case class Gen[-R, +A](sample: ZStream[R, Nothing, Sample[R, A]]) { self =
  * service, which is 100 in the test environment.
  */
 object Gen extends GenZIO with FunctionVariants with TimeVariants {
+  private val deterministic = FiberRef.unsafe.make(true)(Unsafe.unsafe)
+
+  /**
+   * Constructs a new dual generator that can be composed correctly with both
+   * deterministic and with nondeterministic generators.
+   */
+  def dual[R, A](
+    deterministic: => Gen[R, A],
+    nondeterministic: => Gen[R, A]
+  )(implicit trace: Trace): Gen[R, A] = Gen(ZStream.unwrap {
+    Gen.deterministic.get.map(if (_) deterministic.sample else nondeterministic.sample)
+  })
 
   /**
    * A generator of ASCII letters (`A` to `Z` and `a` to `z`), each with the
@@ -363,7 +387,7 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
    * Shrinks toward `false`.
    */
   def boolean(implicit trace: Trace): Gen[Any, Boolean] =
-    elements(false, true)
+    fromIterable(Chunk(false, true))
 
   /**
    * Passes a size between `min` and `max`, both inclusive, to `f` and generates
@@ -466,12 +490,16 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
     }
 
   /**
-   * Combines the specified deterministic generators to return a new
-   * deterministic generator that generates all of the values generated by the
-   * specified generators.
+   * A dual generator that concatenates all provided generators:
+   *   - In deterministic mode, combines the specified deterministic generators
+   *     to return a new deterministic generator that generates all the values
+   *     generated by the specified generators.
+   *   - In nondeterministic mode, equivalent to [[Gen.oneOf]].
    */
-  def concatAll[R, A](gens: => Iterable[Gen[R, A]])(implicit trace: Trace): Gen[R, A] =
-    Gen.suspend(gens.foldLeft[Gen[R, A]](Gen.empty)(_ ++ _))
+  def concatAll[R, A](gens: => Iterable[Gen[R, A]])(implicit trace: Trace): Gen[R, A] = Gen.dual(
+    Gen(ZStream.fromIterable(gens).flatMap(_.sample)),
+    Gen.oneOf(Chunk.fromIterable(gens): _*)
+  )
 
   /**
    * A constant generator of the specified value. It produces one sample, with
@@ -532,7 +560,11 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
    * }}}
    */
   def elements[A](as: A*)(implicit trace: Trace): Gen[Any, A] =
-    if (as.isEmpty) empty else int(0, as.length - 1).map(as)
+    if (as.isEmpty) empty
+    else {
+      val chunk = Chunk.fromIterable(as)
+      int(0, chunk.length - 1).map(chunk)
+    }
 
   /**
    * A generator that produces no values. `check` with a generator that produces
@@ -549,9 +581,9 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
     uniform.map(n => -math.log(1 - n))
 
   /**
-   * Constructs a deterministic generator that generates the specified values in
-   * order. The values do not shrink unless a `shrinker` is given, which returns
-   * the shrinks of a value.
+   * A dual generator from the specified list of fixed values:
+   *   - In deterministic mode, generates only the specified values.
+   *   - In nondeterministic mode, equivalent to [[Gen.elements]].
    *
    * {{{
    * val ports: Gen[Any, Int] = Gen.fromIterable(List(80, 443, 8080))
@@ -560,8 +592,10 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
   def fromIterable[R, A](
     as: Iterable[A],
     shrinker: A => ZStream[R, Nothing, A] = defaultShrinker
-  )(implicit trace: Trace): Gen[R, A] =
-    Gen(ZStream.fromIterable(as).map(a => Sample.unfold(a)(a => (a, shrinker(a)))))
+  )(implicit trace: Trace): Gen[R, A] = Gen.dual(
+    Gen(ZStream.fromIterable(as).map(Sample.unfold(_)(a => (a, shrinker(a))))),
+    Gen.elements(Chunk.fromIterable(as): _*)
+  )
 
   /**
    * Constructs a generator from a function that uses randomness. The returned
@@ -807,7 +841,7 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
    * probability. Shrinks toward `None`.
    */
   def option[R, A](gen: Gen[R, A])(implicit trace: Trace): Gen[R, Option[A]] =
-    oneOf(none, gen.map(Some(_)))
+    none.concat(gen.map(Some.apply))
 
   /**
    * A generator that chooses one of the specified generators, each with the
@@ -819,7 +853,11 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
    * }}}
    */
   def oneOf[R, A](as: Gen[R, A]*)(implicit trace: Trace): Gen[R, A] =
-    if (as.isEmpty) empty else int(0, as.length - 1).flatMap(as)
+    if (as.isEmpty) empty
+    else {
+      val chunk = Chunk.fromIterable(as)
+      int(0, chunk.length - 1).flatMap(chunk)
+    }
 
   /**
    * Constructs a generator of partial functions from `A` to `B` given a
@@ -990,7 +1028,7 @@ object Gen extends GenZIO with FunctionVariants with TimeVariants {
    * when creating generators that refer to themselves.
    */
   def suspend[R, A](gen: => Gen[R, A])(implicit trace: Trace): Gen[R, A] =
-    Gen(ZStream.suspend(gen.sample))
+    Gen.unit.flatMap(_ => gen)
 
   /**
    * A generator of a new `Throwable` with no message for each sample.
