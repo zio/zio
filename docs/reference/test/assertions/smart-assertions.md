@@ -432,7 +432,7 @@ The `TestLens#anything` operator also works on a value of any type. It returns `
 
 ## Pattern Matching
 
-A `match` on an ordinary value works inside `assertTrue`, and the assertion passes when the matching case returns `true`. The macro does not look inside a `match`, so a value that goes through `is` cannot be the one we match on: it throws a `SmartAssertionExtensionError`, which says that the method can only be called inside of `assertTrue`. Compare the value, or use `TestLens#subtype` or a [custom assertion](#custom-assertions):
+A `match` on an ordinary value works inside `assertTrue`, and the assertion passes when the matching case returns `true`. The macro does not look inside a `match`, so `is` cannot be used anywhere in it: not on the value that we match on, not in a guard, and not in the body of a case. There, it throws a `SmartAssertionExtensionError`, which says that the method can only be called inside of `assertTrue`. Compare the value, or use `TestLens#subtype` or a [custom assertion](#custom-assertions):
 
 ```scala mdoc:compile-only
 import zio.test._
