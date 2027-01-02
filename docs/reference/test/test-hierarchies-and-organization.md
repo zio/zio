@@ -155,6 +155,7 @@ The `suite` constructor accepts these arguments:
 | `Spec[R, E]`, one or more                 | The specs of the suite.                                                  |
 | A collection of specs, as `List[Spec]`    | A `List`, `Chunk`, `Vector` or any other `Iterable` of specs.            |
 | `ZIO[R, E, Iterable[Spec]]`               | An effect that produces the specs, as in the example above.              |
+| `ZIO[R, E, Spec]`                         | An effect that produces one spec, such as another suite.                 |
 | `ZSTM[R, E, Iterable[Spec]]`              | A transaction that produces the specs.                                   |
 
 An effect that produces the specs does not run when we construct the spec. It runs when the suite is executed, in a scoped node of the spec, so the resources it acquires are released at the end of the suite. If the effect fails, the suite fails with its error and none of its tests run. The [JUnit 4 runner](junit-integration.md) runs such an effect twice.
