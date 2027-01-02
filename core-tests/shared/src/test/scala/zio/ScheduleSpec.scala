@@ -573,6 +573,16 @@ object ScheduleSpec extends ZIOBaseSpec {
         ),
         test("a day of 25 hours")(
           runsInBerlin(Schedule.dayOfWeek(7) && Schedule.hourOfDay(23), "2026-10-24T10:00", 3, "2026-10-25T23:00+01:00")
+        ),
+        test("&& when the clock changes in the middle of a window")(
+          // Summer time starts at 02:45 on 2026-09-27
+          runsIn(
+            ZoneId.of("Pacific/Chatham"),
+            Schedule.hourOfDay(2) && Schedule.dayOfWeek(1),
+            "2026-09-26T10:00",
+            3,
+            "2026-09-28T02:00+13:45"
+          )
         )
       ) @@ TestAspect.jvmOnly,
       test("recur in a new window that starts exactly at the step, but only once") {
@@ -969,8 +979,10 @@ object ScheduleSpec extends ZIOBaseSpec {
     val live: ZLayer[Any, Nothing, Logging] = ZLayer.succeed(new Logging.Service {})
   }
 
-  private def runsInBerlin(schedule: Schedule[Any, Any, Any], start: String, days: Int, expected: String*) = {
-    val zone = ZoneId.of("Europe/Berlin")
+  private def runsInBerlin(schedule: Schedule[Any, Any, Any], start: String, days: Int, expected: String*) =
+    runsIn(ZoneId.of("Europe/Berlin"), schedule, start, days, expected: _*)
+
+  private def runsIn(zone: ZoneId, schedule: Schedule[Any, Any, Any], start: String, days: Int, expected: String*) =
     for {
       _      <- TestClock.setTimeZone(zone)
       _      <- TestClock.setTime(LocalDateTime.parse(start).atZone(zone).toInstant)
@@ -980,5 +992,4 @@ object ScheduleSpec extends ZIOBaseSpec {
       _      <- fiber.interrupt
       result <- runs.get
     } yield assertTrue(result == Chunk.fromIterable(expected.map(OffsetDateTime.parse(_))))
-  }
 }

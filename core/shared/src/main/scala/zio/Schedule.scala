@@ -2137,14 +2137,15 @@ object Schedule {
 
   /**
    * Returns `clockZone` when `now` is in it, and the offset of `now` otherwise.
-   * A window that ends when the clock changes still has the offset of before the
-   * change, and `&&` steps a schedule at that end.
+   * When the clock changes during an hour or at its end, the end of this hour
+   * still has the offset of before the change, and `&&` steps a schedule at that
+   * end. This offset was right one hour earlier, at the start of the hour.
    */
   private def zoneOf(now: OffsetDateTime, clockZone: ZoneId): ZoneId = {
     val rules   = clockZone.getRules
     val instant = now.toInstant
     val offset  = now.getOffset
-    if (rules.getOffset(instant) == offset || rules.getOffset(instant.minusNanos(1L)) == offset) clockZone
+    if (rules.getOffset(instant) == offset || rules.getOffset(instant.minusSeconds(3600L)) == offset) clockZone
     else offset
   }
 
