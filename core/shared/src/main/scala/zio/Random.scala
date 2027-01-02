@@ -933,7 +933,7 @@ object Random extends Serializable {
       else {
         @tailrec
         def loop(u: Long): Long =
-          if (u + m - u % m < 0L) {
+          if (u + m - u % n < 0L) {
             val r = nextLong()
             loop(r >>> 1)
           } else u % n
