@@ -166,7 +166,8 @@ object ZLawsF2 {
        * so both functions return values drawn from `gen`. The result is
        * labelled with the law's name.
        */
-      final def run[R, F[-_, +_]: CapsBothF, A: Caps, B: Caps](
+      // Not `final`, unlike the others: this method used to be abstract, so a subclass can define it.
+      def run[R, F[-_, +_]: CapsBothF, A: Caps, B: Caps](
         genF: GenF2[R, F],
         gen: Gen[R, B]
       )(implicit trace: Trace): URIO[R, TestResult] =

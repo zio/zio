@@ -4,15 +4,10 @@ import zio.test._
 
 object LawsF2Spec extends ZIOBaseSpec {
 
-  trait Compose[F[-_, +_]] {
-    def andThen[A, B, C](fab: F[A, B], f: B => C): F[A, C]
-  }
+  trait Compose[F[-_, +_]]
 
   object Compose {
-    implicit val functionCompose: Compose[Function1] =
-      new Compose[Function1] {
-        def andThen[A, B, C](fab: A => B, f: B => C): A => C = fab.andThen(f)
-      }
+    implicit val functionCompose: Compose[Function1] = new Compose[Function1] {}
   }
 
   trait AnyF[A]
