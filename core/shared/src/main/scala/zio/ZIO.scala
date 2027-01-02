@@ -5192,7 +5192,17 @@ object ZIO extends ZIOCompanionPlatformSpecific with ZIOCompanionVersionSpecific
   def partition[R, E, A, B](
     in: => Iterable[A]
   )(f: A => ZIO[R, E, B])(implicit ev: CanFail[E], trace: Trace): ZIO[R, Nothing, (Iterable[E], Iterable[B])] =
-    ZIO.suspendSucceed(ZIO.foreach(in.toList)(f(_).either).map(partitionMap(_)(ZIO.identityFn)))
+    ZIO.suspendSucceed {
+      val iterator  = in.iterator
+      val failures  = new ListBuffer[E]
+      val successes = new ListBuffer[B]
+      val onFailure = (e: E) => { failures += e; Exit.unit }
+      val onSuccess = (b: B) => { successes += b; Exit.unit }
+
+      ZIO
+        .whileLoop(iterator.hasNext)(f(iterator.next()).foldZIO(onFailure, onSuccess))(ZIO.unitFn)
+        .as((failures.result(), successes.result()))
+    }
 
   /**
    * Feeds elements of type `A` to a function `f` that returns an effect.
