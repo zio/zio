@@ -240,7 +240,7 @@ object ZPool {
      * nothing to release.
      */
     def excess(implicit trace: Trace): UIO[Int] =
-      state.get.map { case State(size, free) => (size - range.start) min free }
+      state.get.map(state => (state.size - range.start) min state.free)
 
     def get(implicit trace: Trace): ZIO[Scope, E, A] =
       ZIO.InterruptibilityRestorer.make.flatMap { implicit restore =>

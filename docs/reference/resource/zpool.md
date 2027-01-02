@@ -111,7 +111,7 @@ object ZPool {
 }
 ```
 
-Having a lot of resources that are over our average requirement can waste space and degrade the performance. Therefore, this variant of `ZPool` has an _eviction policy_ based on the `timeToLive` argument. The time is measured for the whole pool, not per item: when no item has been created or returned to the pool for `timeToLive`, the pool releases idle items one at a time while it holds more than `range.start` idle items. So a pool in constant use keeps its size, and an unused pool shrinks to `range.start` items.
+Having a lot of resources that are over our average requirement can waste space and degrade the performance. Therefore, this variant of `ZPool` has an _eviction policy_ based on the `timeToLive` argument. The time is measured for the whole pool, not per item: when no item has been created or returned to the pool for `timeToLive`, the pool releases idle items one at a time while it holds more than `range.start` items, including the ones in use. So a pool in constant use keeps its size, and an unused pool shrinks to `range.start` items.
 
 Here is an example of creating pool of database connections:
 
