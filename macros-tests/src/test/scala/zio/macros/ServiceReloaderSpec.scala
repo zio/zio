@@ -27,10 +27,12 @@ object ServiceReloaderSpec extends ZIOSpecDefault {
       trait Bar { def bar: UIO[String] }
       for {
         events <- Ref.make(Chunk.empty[String])
+        builds <- Ref.make(0)
         layer = (name: String) =>
                   ZLayer.scoped {
                     ZIO.acquireRelease(
-                      events.update(_ :+ s"acquire $name").as(new Bar { def bar = ZIO.succeed(name) })
+                      events.update(_ :+ s"acquire $name") *>
+                        builds.updateAndGet(_ + 1).map(n => new Bar { def bar = ZIO.succeed(s"$name$n") })
                     )(_ => events.update(_ :+ s"release $name"))
                   }
         first       <- ServiceReloader.register[Bar](layer("a"))
@@ -42,10 +44,10 @@ object ServiceReloaderSpec extends ZIOSpecDefault {
         firstReload <- first.bar
         result      <- events.get
       } yield assertTrue(
-        firstName == "b",
-        secondName == "b",
-        reloaded == "b",
-        firstReload == "b",
+        firstName == "b2",
+        secondName == "b2",
+        reloaded == "b3",
+        firstReload == "b3",
         result == Chunk("acquire a", "release a", "acquire b", "release b", "acquire b")
       )
     },

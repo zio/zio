@@ -63,6 +63,9 @@ trait ServiceReloader {
    * Registering a service type that is already registered replaces the service:
    * its resources are released, the implementations returned earlier use the
    * new service, and a later `reload` builds the service from the new layer.
+   * When the new layer fails, the resources of the current service have already
+   * been released. The registry keeps the earlier layer, and `reload` builds
+   * the service from it again.
    */
   def register[A: Tag: IsReloadable](serviceLayer: ZLayer[Any, Any, A]): IO[ServiceReloader.Error, A]
 
@@ -165,6 +168,9 @@ object ServiceReloader {
    * Registering a service type that is already registered replaces the service:
    * its resources are released, the implementations returned earlier use the
    * new service, and a later `reload` builds the service from the new layer.
+   * When the new layer fails, the resources of the current service have already
+   * been released. The registry keeps the earlier layer, and `reload` builds
+   * the service from it again.
    */
   def register[A: Tag: IsReloadable](
     serviceLayer: ZLayer[Any, Any, A]
