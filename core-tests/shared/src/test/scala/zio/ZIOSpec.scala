@@ -1535,6 +1535,25 @@ object ZIOSpec extends ZIOBaseSpec {
         assertZIO(task.exit)(fails(isSubtype[NumberFormatException](anything)))
       }
     ),
+    suite("flatMapError")(
+      test("keeps the stack trace of the error") {
+        val error: IO[String, Nothing] = ZIO.fail("no such file")
+        for {
+          original <- error.cause
+          cause    <- error.flatMapError(e => ZIO.logInfo("failed").as(s"config: $e")).cause
+        } yield assertTrue(
+          cause.failureOption.contains("config: no such file"),
+          !original.trace.isEmpty,
+          cause.trace.stackTrace.headOption == original.trace.stackTrace.headOption
+        )
+      },
+      test("passes on defects") {
+        val boom = new RuntimeException("boom")
+        for {
+          exit <- (ZIO.die(boom): IO[String, Nothing]).flatMapError(e => ZIO.succeed(e.length)).exit
+        } yield assert(exit)(dies(equalTo(boom)))
+      }
+    ),
     suite("mapError")(
       test("preserves the cause") {
         val task = ZIO.logSpan("parent")(ZIO.logSpan("child")(ZIO.logAnnotate("key", "value")(ZIO.fail("fail"))))

@@ -765,9 +765,13 @@ sealed trait ZIO[-R, +E, +A]
   final def flatMapError[R1 <: R, E2](
     f: E => URIO[R1, E2]
   )(implicit ev: CanFail[E], trace: Trace): ZIO[R1, E2, A] =
-    self.foldZIO(
-      success = ZIO.successFn,
-      failure = f(_).flip
+    self.foldCauseZIO(
+      c => {
+        val fail = c.firstFailOrNull
+        if (fail eq null) Exit.failCause(c.asInstanceOf[Cause[Nothing]]) // no E inside this cause, can safely cast
+        else f(fail.value).flatMap(e2 => Exit.failCause(Cause.fail(e2).inherit(fail)))
+      },
+      ZIO.successFn
     )
 
   /**
