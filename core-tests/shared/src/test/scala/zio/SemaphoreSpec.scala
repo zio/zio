@@ -681,6 +681,22 @@ object SemaphoreSpec extends ZIOBaseSpec {
 
   // Not in the suite above, which runs each test 100 times: this one calls the garbage collector.
   def memorySuite = suite("SemaphoreSpec memory")(
+    test("a fiber interrupted in withPermitScoped as it gets its permit gives it back while its scope is open") {
+      for {
+        sem    <- Semaphore.make(1L)
+        holder <- hold(sem, 1L)
+        scope  <- Scope.make
+        // Interrupts the waiter when it resumes, which is when it has been given the permit.
+        supervisor  = new InterruptOnSecondResume
+        waiter     <- scope.extend[Any](sem.withPermitScoped).fork.supervised(supervisor)
+        _          <- suspended(waiter)
+        _          <- holder.release
+        exit       <- waiter.await
+        whileOpen  <- sem.available
+        _          <- scope.close(Exit.unit)
+        afterClose <- sem.available
+      } yield assertTrue(exit.isInterrupted, whileOpen == 1L, afterClose == 1L)
+    },
     test("a fiber that stopped waiting in withPermitScoped can be collected while its scope is open") {
       for {
         sem   <- Semaphore.make(0L)

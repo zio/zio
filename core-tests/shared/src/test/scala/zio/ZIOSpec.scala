@@ -3,7 +3,7 @@ package zio
 import zio.Cause._
 import zio.LatchOps._
 import zio.Random.RandomLive
-import zio.internal.{FiberRuntime, Platform}
+import zio.internal.{FiberMessage, FiberRuntime, Platform}
 import zio.test.Assertion._
 import zio.test.TestAspect.{exceptJS, flaky, forked, jvmOnly, nonFlaky, scala2Only, timeout, withLiveClock}
 import zio.test._
@@ -2999,6 +2999,40 @@ object ZIOSpec extends ZIOBaseSpec {
             yielded <- kept(ZIO.yieldNow *> value)
             pending <- kept(interruptSelf *> ZIO.succeed(1))
           } yield assertTrue(direct == Some(1), async == Some(1), yielded == Some(1), pending == None)
+        } +
+        test("a value that an async effect gives before the fiber suspends is not lost") {
+          for {
+            ref <- Ref.make(Option.empty[Int])
+            effect = ZIO.withFiberRuntime[Any, Nothing, Int] { (fiber, _) =>
+                       ZIO.async[Any, Nothing, Int] { callback =>
+                         callback(Exit.succeed(1))
+                         fiber.tellInterrupt(Cause.interrupt(FiberId.None))
+                       }
+                     }
+            fiber <- ZIO.uninterruptibleMask(restore => restore(effect).flatMap(a => ref.set(Some(a)))).fork
+            _     <- fiber.await
+            value <- ref.get
+          } yield assertTrue(value == Some(1))
+        } +
+        test("a value is not lost when the interruption is handled before the fiber resumes") {
+          for {
+            registered <- Promise.make[Nothing, UIO[Int] => Unit]
+            ref        <- Ref.make(Option.empty[Int])
+            effect      = ZIO.async[Any, Nothing, Int](callback => registered.unsafe.done(Exit.succeed(callback))(Unsafe))
+            fiber      <- ZIO.uninterruptibleMask(restore => restore(effect).flatMap(a => ref.set(Some(a)))).fork
+            callback   <- registered.await
+            _          <- fiber.status.repeatUntil(_.isSuspended)
+            _ <- ZIO.succeed {
+                   fiber
+                     .asInstanceOf[FiberRuntime[Nothing, Unit]]
+                     .tell(FiberMessage.Stateful { running =>
+                       running.tellInterrupt(Cause.interrupt(FiberId.None))
+                       callback(Exit.succeed(1))
+                     })
+                 }
+            _     <- fiber.await
+            value <- ref.get
+          } yield assertTrue(value == Some(1))
         } +
         test("interrupting a fiber that takes from a queue in an interruptible region loses no items") {
           val round =

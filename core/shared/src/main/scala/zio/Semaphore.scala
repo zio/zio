@@ -414,7 +414,9 @@ object Semaphore {
                 scope.addFinalizer(ZIO.fiberIdWith { closerId => abandon(waiter, closerId); Exit.unit }) *>
                   ZIO.FoldZIO[Any, Nothing, Nothing, Unit, Unit](
                     trace,
-                    restore(flags, await[Any, Nothing, Unit](waiter)),
+                    // `unit` is a step after the wait, so a fiber that is
+                    // interrupted as it gets its permits still cleans up.
+                    restore(flags, await[Any, Nothing, Unit](waiter).unit),
                     _ => PassOn,
                     _ => {
                       abandon(waiter, closerId = null)

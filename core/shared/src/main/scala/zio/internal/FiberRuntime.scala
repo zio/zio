@@ -1335,7 +1335,7 @@ final class FiberRuntime[E, A](fiberId: FiberId.Runtime, fiberRefs0: FiberRefs, 
 
               self._asyncContWith = AsyncContWith.`null`
 
-              if (shouldInterrupt()) {
+              if (shouldInterrupt() && !endInterruptibleRegion(cur)) {
                 cur = Exit.failCause(getInterruptedCause())
               }
 
