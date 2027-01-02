@@ -16,7 +16,7 @@
 
 package zio.test.junit
 
-import org.junit.runner.manipulation.{Filter, Filterable}
+import org.junit.runner.manipulation.{Filter, Filterable, NoTestsRemainException}
 import org.junit.runner.notification.{Failure, RunNotifier}
 import org.junit.runner.{Description, RunWith, Runner}
 import zio.ZIO.succeed
@@ -225,22 +225,47 @@ class ZTestJUnitRunner(klass: Class[_]) extends Runner with Filterable {
     Spec(loop(zspec.caseValue))
   }
 
-  private def filteredSpec =
-    spec.spec
-      .filterLabels(l => filter.shouldRun(testDescription(l, Vector.empty)))
-      .getOrElse(spec.spec)
+  private def filteredSpec: Spec[spec.Environment with TestEnvironment with Scope, Any] =
+    filterSpec(spec.spec, filter).getOrElse(Spec.empty)
+
+  /**
+   * Filters `zspec` as `Spec#filterLabels` does, but gives `filter` the
+   * description that `getDescription` has for the label, so that a filter made
+   * from one of those descriptions matches its test.
+   */
+  private def filterSpec[R, E](
+    zspec: Spec[R, E],
+    filter: Filter,
+    path: Vector[String] = Vector.empty
+  ): Option[Spec[R, E]] =
+    zspec.caseValue match {
+      case Spec.ExecCase(exec, spec) =>
+        filterSpec(spec, filter, path).map(Spec.exec(exec, _))
+      case Spec.LabeledCase(label, spec) =>
+        val labelPath = path :+ label
+        if (filter.shouldRun(testDescription(label, labelPath))) Some(zspec)
+        else filterSpec(spec, filter, labelPath).map(Spec.labeled(label, _))
+      case Spec.ScopedCase(scoped) =>
+        Some(Spec.scoped[R](scoped.map(filterSpec(_, filter, path).getOrElse(Spec.empty))))
+      case Spec.MultipleCase(specs) =>
+        val filtered = specs.flatMap(filterSpec(_, filter, path))
+        if (filtered.isEmpty) None else Some(Spec.multiple(filtered))
+      case Spec.TestCase(_, _) => None
+    }
 
   /**
    * Sets the filter that selects the tests to describe and run: each label of
    * the spec is passed to `filter` as a test description whose class is the
    * spec class and whose method name is the label, and a test is kept when its
    * label or the label of an enclosing suite is accepted. When the filter
-   * accepts no label, a spec with no part built by an effect is kept whole, and
-   * a spec with such a part (for example a suite built from an effect, or a
-   * `provideShared` layer) keeps no test.
+   * accepts no label, a spec with no part built by an effect throws a
+   * `NoTestsRemainException`, and a spec with such a part (for example a suite
+   * built from an effect, or a `provideShared` layer) keeps no test.
    */
-  override def filter(filter: Filter): Unit =
+  override def filter(filter: Filter): Unit = {
+    if (filterSpec(spec.spec, filter).isEmpty) throw new NoTestsRemainException
     this.filter = filter
+  }
 
   private def renderToString(message: Message) =
     message.lines.map {
