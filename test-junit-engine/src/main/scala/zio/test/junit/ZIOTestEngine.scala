@@ -58,10 +58,10 @@ class ZIOTestEngine extends TestEngine {
    * Returns an engine descriptor named `ZIO EngineDescriptor` with a
    * [[ZIOTestClassDescriptor]] for each spec class that `discoveryRequest`
    * selects. Creating a class descriptor runs the effects that build the suites
-   * of its spec. When the `bootstrap` layer of the spec fails, when one of
-   * these effects dies, or when one that isn't inside another suite fails, the
-   * selector is reported as failed; a suite whose effect fails inside another
-   * suite is left out.
+   * of its spec. When the `bootstrap` layer of the spec fails, or when a
+   * finalizer of one of these effects dies, the selector is reported as failed.
+   * A suite whose effect fails is described as a test with the name of the
+   * suite.
    */
   override def discover(discoveryRequest: EngineDiscoveryRequest, uniqueId: UniqueId): TestDescriptor = {
     val engineDesc = new EngineDescriptor(uniqueId, "ZIO EngineDescriptor")
@@ -74,10 +74,10 @@ class ZIOTestEngine extends TestEngine {
    * [[ZIOTestClassRunner]], and reports each class when its run ends. The class
    * is successful whatever the results of its tests, which are reported one by
    * one, and failed if a suite failed without a test to report the failure on,
-   * for example because the effect that builds the suite fails. Descriptors
-   * that aren't spec classes don't run and aren't reported; a warning is logged
-   * for each. When the run of a class fails, this method throws and the
-   * remaining classes don't run.
+   * for example because a finalizer of the suite dies. Descriptors that aren't
+   * spec classes don't run and aren't reported; a warning is logged for each.
+   * When the run of a class fails, this method throws and the remaining classes
+   * don't run.
    */
   override def execute(request: ExecutionRequest): Unit =
     Unsafe.unsafe { implicit unsafe =>

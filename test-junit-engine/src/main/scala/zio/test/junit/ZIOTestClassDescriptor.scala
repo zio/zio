@@ -86,7 +86,7 @@ class ZIOTestClassDescriptor(parent: TestDescriptor, uniqueId: UniqueId, val tes
       // described as a test: the runner needs a descriptor to report the failure on.
       case Spec.ScopedCase(scoped) =>
         scoped.foldCauseZIO(
-          _ => ZIO.succeed(description.addChild(failedSuite(description, path.lastOption.getOrElse("")))),
+          _ => ZIO.succeed(description.addChild(failedSuite(description, path.lastOption.getOrElse(getDisplayName)))),
           (s: Spec[R, E]) => traverse(s, description, path)
         )
       case Spec.MultipleCase(specs) =>

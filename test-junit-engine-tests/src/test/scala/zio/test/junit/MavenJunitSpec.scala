@@ -27,6 +27,7 @@ object MavenJunitSpec extends ZIOSpecDefault {
         reportDefect <- mvn.parseSurefireReport("zio.test.junit.maven.DefectSpec")
         reportSuite  <- mvn.parseSurefireReport("zio.test.junit.maven.FailingSuiteSpec")
         reportFirst  <- mvn.parseSurefireReport("zio.test.junit.maven.FailingSuiteFirstSpec")
+        reportBefore <- mvn.parseSurefireReport("zio.test.junit.maven.FailingBeforeAllSpec")
       } yield {
         assert(mvnResult)(not(equalTo(0))) &&
         assert(report)(
@@ -45,7 +46,10 @@ object MavenJunitSpec extends ZIOSpecDefault {
         assertTrue(reportSuite.flatMap(_.errorAndFailure).exists(_.message.contains("no database"))) &&
         // the tests after a failing suite are reported too
         assert(reportFirst)(containsSuccess("should succeed")) &&
-        assertTrue(reportFirst.exists(test => test.name.contains("needs a database") && test.errorAndFailure.nonEmpty))
+        assertTrue(
+          reportFirst.exists(test => test.name.contains("needs a database") && test.errorAndFailure.nonEmpty)
+        ) &&
+        assertTrue(reportBefore.flatMap(_.errorAndFailure).exists(_.message.contains("no migration")))
       }
     },
     test("Spec tags are exposed to junit") {

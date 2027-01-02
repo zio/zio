@@ -52,17 +52,23 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
 
   /**
    * Like `run`, and also returns the failures that belong to no test of
-   * `descriptor`, for example that of a suite whose effect fails: its tests
-   * don't exist, so the failure can't be reported on one of them.
+   * `descriptor`, for example that of a finalizer of a suite that dies.
    */
   private[junit] def runAndCollectFailures(notifier: EngineExecutionListener): IO[Any, (Summary, Chunk[Throwable])] =
     Ref.make(Chunk.empty[Throwable]).flatMap(failures => run(notifier, failures) <*> failures.get)
 
   private def run(notifier: EngineExecutionListener, otherFailures: Ref[Chunk[Throwable]]): IO[Any, Summary] = {
-    def testDescriptor(parent: TestDescriptor, path: Vector[String]): Option[TestDescriptor] =
-      descriptor
-        .findByUniqueId(parent.getUniqueId.append(ZIOTestDescriptor.segmentType, path.lastOption.getOrElse("")))
-        .toScala
+    def findDescriptor(labelsReversed: List[String], lastSegmentType: String): Option[TestDescriptor] = {
+      val uniqueId = labelsReversed.reverse.zipWithIndex.foldLeft(descriptor.getUniqueId) {
+        case (uid, (label, labelIdx)) if labelIdx == labelsReversed.length - 1 => uid.append(lastSegmentType, label)
+        case (uid, (label, _))                                                 => uid.append(ZIOSuiteTestDescriptor.segmentType, label)
+      }
+      descriptor.findByUniqueId(uniqueId).toScala
+    }
+
+    // without labels, `findDescriptor` returns the descriptor of the class
+    def testDescriptorFromReversedLabel(labelsReversed: List[String]): Option[TestDescriptor] =
+      findDescriptor(labelsReversed, ZIOTestDescriptor.segmentType).filter(_.isTest)
 
     def instrumentedSpec[R, E](zspec: Spec[R, E]) = {
       def loop(
@@ -78,7 +84,9 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
             // `RuntimeFailure` reports the end of a suite whose effect fails, and no event reports its start
             Spec.ScopedCase[R, E, Spec[R, E]](
               scoped
-                .tapErrorCause(_ => ZIO.succeed(testDescriptor(description, path).foreach(notifier.executionStarted)))
+                .tapErrorCause(_ =>
+                  ZIO.succeed(testDescriptorFromReversedLabel(path.reverse.toList).foreach(notifier.executionStarted))
+                )
                 .map(spec => Spec(loop(spec, description, path)))
             )
           case Spec.MultipleCase(specs) =>
@@ -105,15 +113,6 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
         }
 
       Spec(loop(zspec, descriptor))
-    }
-
-    def testDescriptorFromReversedLabel(labelsReversed: List[String]): Option[TestDescriptor] = {
-      val uniqueId = labelsReversed.reverse.zipWithIndex.foldLeft(descriptor.getUniqueId) {
-        case (uid, (label, labelIdx)) if labelIdx == labelsReversed.length - 1 =>
-          uid.append(ZIOTestDescriptor.segmentType, label)
-        case (uid, (label, _)) => uid.append(ZIOSuiteTestDescriptor.segmentType, label)
-      }
-      descriptor.findByUniqueId(uniqueId).toScala
     }
 
     def notifyTestFailure(testDescriptor: TestDescriptor, failure: TestFailure[_]): Unit = failure match {
@@ -153,7 +152,9 @@ class ZIOTestClassRunner(descriptor: ZIOTestClassDescriptor) {
       case ExecutionEvent.RuntimeFailure(_, labelsReversed, failure, _) =>
         (testDescriptorFromReversedLabel(labelsReversed), failure) match {
           case (Some(testDescriptor), _) => ZIO.succeed(notifyTestFailure(testDescriptor, failure))
-          case (None, TestFailure.Runtime(cause, _)) =>
+          // a suite without a descriptor has been filtered out
+          case (None, TestFailure.Runtime(cause, _))
+              if findDescriptor(labelsReversed, ZIOSuiteTestDescriptor.segmentType).isDefined =>
             val message = s"Suite failed: ${labelsReversed.reverse.mkString(" - ")}"
             otherFailures.update(_ :+ new TestFailed(message, toThrowable(cause)))
           case _ => ZIO.unit
