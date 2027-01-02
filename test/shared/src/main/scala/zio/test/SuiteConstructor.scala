@@ -128,7 +128,8 @@ trait SuiteConstructorLowPriority4 {
       type OutEnvironment = R with R1
       type OutError       = E2
       def apply(spec: ZIO[R, E, Spec[R1, E1]])(implicit trace: Trace): Spec[R with R1, E2] =
-        Spec.scoped[R with R1](spec.mapError(TestFailure.fail))
+        // `multiple`, because the executor prints the label of a suite only when it reaches one
+        Spec.scoped[R with R1](spec.mapBoth(TestFailure.fail, spec => Spec.multiple(Chunk.single(spec))))
     }
 
   /**

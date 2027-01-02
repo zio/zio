@@ -24,6 +24,12 @@ object SpecSpec extends ZIOBaseSpec {
           sum  <- ran.get
         } yield assertTrue(sum == 1)
       },
+      test("shows the label of the outer suite in the report") {
+        val inner = ZIO.succeed(suite("inner")(test("test")(assertCompletes)))
+        for {
+          log <- ReportingTestUtils.runLog(suite("all")(suite("outer")(inner)))
+        } yield assertTrue(log.contains("outer"), log.contains("inner"))
+      },
       test("fails when the effect fails") {
         val inner: IO[String, Spec[Any, Nothing]] = ZIO.fail("boom")
         assertZIO(succeeded(suite("outer")(inner)))(isFalse)
