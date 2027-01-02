@@ -5308,7 +5308,23 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
   def fromIterable[O](as: => Iterable[O], chunkSize: => Int)(implicit trace: Trace): ZStream[Any, Nothing, O] =
     ZStream.suspend {
       as match {
-        case chunk: Chunk[O]       => ZStream.fromChunk(chunk)
+        case chunk: Chunk[O] => ZStream.fromChunk(chunk)
+        // The `length` of a `Range` of more than `Int.MaxValue` elements throws, but its iterator works.
+        case range: Range =>
+          ZStream.fromIteratorSucceed(range.iterator, chunkSize)
+        case seq: scala.collection.IndexedSeq[O] =>
+          val chunkSize0     = chunkSize
+          val fitsInOneChunk = seq.length <= chunkSize0
+          if (fitsInOneChunk) {
+            // Sized to the collection, the builder's array is exactly full,
+            // and `result()` wraps it without a copy.
+            val builder = ChunkBuilder.make[O](seq.length)
+            builder ++= seq
+            val chunk = builder.result()
+            ZStream.fromChunk(chunk)
+          } else {
+            ZStream.fromIteratorSucceed(seq.iterator, chunkSize0)
+          }
         case iterable: Iterable[O] => ZStream.fromIteratorSucceed(iterable.iterator, chunkSize)
       }
     }
@@ -5350,7 +5366,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
       }
 
     def writeChunks(it: Iterator[A], maxChunkSize0: Int): ZChannel[Any, Any, Any, Any, Throwable, Chunk[A], Any] = {
-      val builder = ChunkBuilder.make[A](maxChunkSize0)
+      // Without a size, the builder starts small and grows, so an iterator of a few elements doesn't allocate an array
+      // for `maxChunkSize0` elements.
+      val builder = ChunkBuilder.make[A]()
 
       // Without any effect, a stream can write 32 chunks before its fiber checks for an interruption. That's too long
       // with big chunks and a slow iterator, so this effect makes the fiber check after each of them.
@@ -5414,7 +5432,9 @@ object ZStream extends ZStreamPlatformSpecificConstructors {
         ZChannel.unit
 
     def writeChunks(iterator: Iterator[A], maxChunkSize0: Int): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
-      val builder = ChunkBuilder.make[A](maxChunkSize0)
+      // Without a size, the builder starts small and grows, so an iterator of a few elements doesn't allocate an array
+      // for `maxChunkSize0` elements.
+      val builder = ChunkBuilder.make[A]()
 
       def loop(iterator: Iterator[A]): ZChannel[Any, Any, Any, Any, Nothing, Chunk[A], Any] = {
         builder.clear()

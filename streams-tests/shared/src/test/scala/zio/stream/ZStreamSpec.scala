@@ -7198,6 +7198,58 @@ object ZStreamSpec extends ZIOBaseSpec {
             _ <- ZStream.fromIterable(1 to 5000000).runDrain
           } yield assertCompletes
         },
+        // On Scala 2.12, the iterator of such a range calls its `length`, which throws
+        test("fromIterable streams a Range of more than Int.MaxValue elements") {
+          assertZIO(ZStream.fromIterable(0 to Int.MaxValue).take(3).runCollect)(equalTo(Chunk(0, 1, 2)))
+        } @@ exceptScala212,
+        test("fromIterable emits a collection that fits in one chunk as one chunk") {
+          assertZIO(ZStream(1, 2, 3).chunks.runCollect)(equalTo(Chunk(Chunk(1, 2, 3))))
+        },
+        test("fromIterable emits a vector of chunkSize elements as one chunk") {
+          for {
+            chunks <- ZStream.fromIterable(Vector(1, 2, 3), 3).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1, 2, 3)))
+        },
+        test("fromIterable emits a vector of more than chunkSize elements as several chunks") {
+          for {
+            chunks <- ZStream.fromIterable(Vector(1, 2, 3), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3)))
+        },
+        test("fromIterable emits a list of more than chunkSize elements as several chunks") {
+          for {
+            chunks <- ZStream.fromIterable(List(1, 2, 3), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1, 2), Chunk(3)))
+        },
+        test("fromIterable emits one chunk per element when chunkSize is 1") {
+          for {
+            chunks <- ZStream.fromIterable(Vector(1, 2), 1).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk(1), Chunk(2)))
+        },
+        test("fromIterable emits chunks of 4,096 elements by default") {
+          for {
+            sizes <- ZStream.fromIterable(Vector.fill(4097)(1)).chunks.map(_.size).runCollect
+          } yield assertTrue(sizes == Chunk(4096, 1))
+        },
+        test("fromIterable emits nothing when chunkSize is 0") {
+          for {
+            empty    <- ZStream.fromIterable(Vector.empty[Int], 0).runCollect
+            nonEmpty <- ZStream.fromIterable(Vector(1, 2), 0).runCollect
+          } yield assert(empty)(isEmpty) && assert(nonEmpty)(isEmpty)
+        },
+        test("fromIterable keeps elements of different types and null elements") {
+          val elements = Vector[Any](1, 2, "a", null, 3.0)
+          assertZIO(ZStream.fromIterable(elements).runCollect)(equalTo(Chunk.fromIterable(elements)))
+        },
+        test("fromIterable reads chunkSize once per run") {
+          val reads  = new AtomicInteger(0)
+          val stream = ZStream.fromIterable(Vector(1, 2, 3), { reads.incrementAndGet(); 2 })
+          for {
+            first  <- stream.runCollect
+            second <- stream.runCollect
+          } yield assert(first)(equalTo(Chunk(1, 2, 3))) &&
+            assert(second)(equalTo(Chunk(1, 2, 3))) &&
+            assert(reads.get)(equalTo(2))
+        },
         test("fromIterableZIO")(check(Gen.small(Gen.chunkOfN(_)(Gen.int))) { l =>
           assertZIO(ZStream.fromIterableZIO(ZIO.succeed(l)).runCollect)(equalTo(l))
         }),
@@ -7306,6 +7358,40 @@ object ZStreamSpec extends ZIOBaseSpec {
           check(Gen.small(Gen.chunkOfN(_)(Gen.int)), Gen.small(Gen.const(_), 1)) { (chunk, maxChunkSize) =>
             assertZIO(ZStream.fromIteratorSucceed(chunk.iterator, maxChunkSize).runCollect)(equalTo(chunk))
           }
+        },
+        test("fromIteratorSucceed emits chunks of maxChunkSize elements, then the rest") {
+          for {
+            chunks <- ZStream.fromIteratorSucceed(Iterator("a", "b", "c", "d", "e"), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk("a", "b"), Chunk("c", "d"), Chunk("e")))
+        },
+        test("fromIteratorSucceed emits 20 elements as one chunk") {
+          for {
+            chunks <- ZStream.fromIteratorSucceed((1 to 20).iterator).chunks.runCollect
+          } yield assertTrue(
+            chunks == Chunk(Chunk(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20))
+          )
+        },
+        test("fromIteratorSucceed keeps elements of different types and null elements") {
+          for {
+            result <- ZStream.fromIteratorSucceed(Iterator[Any](1, 2, "a", null, 3.0)).runCollect
+          } yield assertTrue(result == Chunk[Any](1, 2, "a", null, 3.0))
+        },
+        test("fromIterator emits chunks of maxChunkSize elements, then the rest") {
+          for {
+            chunks <- ZStream.fromIterator(Iterator("a", "b", "c", "d", "e"), 2).chunks.runCollect
+          } yield assertTrue(chunks == Chunk(Chunk("a", "b"), Chunk("c", "d"), Chunk("e")))
+        },
+        test("fromIterator emits 20 elements as one chunk") {
+          for {
+            chunks <- ZStream.fromIterator((1 to 20).iterator).chunks.runCollect
+          } yield assertTrue(
+            chunks == Chunk(Chunk(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20))
+          )
+        },
+        test("fromIterator keeps elements of different types and null elements") {
+          for {
+            result <- ZStream.fromIterator(Iterator[Any](1, 2, "a", null, 3.0)).runCollect
+          } yield assertTrue(result == Chunk[Any](1, 2, "a", null, 3.0))
         },
         test("fromBlockingIterator") {
           check(Gen.small(Gen.chunkOfN(_)(Gen.int))) { chunk =>
