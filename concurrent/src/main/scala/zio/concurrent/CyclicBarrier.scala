@@ -20,8 +20,9 @@ import zio.stacktracer.TracingImplicits.disableAutoTrace
  *
  * When a waiting party is interrupted, the barrier breaks: the other waiting
  * parties fail with `()`, and later calls to `await` fail with `()` until
- * `reset` is called. If the barrier breaks while the barrier action is running,
- * the cycle that runs it clears the broken state when it finishes.
+ * `reset` is called. The barrier also breaks when the barrier action dies or is
+ * interrupted. If the barrier breaks while the barrier action is running, the
+ * cycle that runs it clears the broken state when the action succeeds.
  *
  * {{{
  * import zio._
@@ -85,7 +86,9 @@ final class CyclicBarrier private (
    * Returns the number of parties that had still to arrive when this one did:
    * `parties - 1` for the first party of a cycle and `0` for the last. Fails
    * with `()` when the barrier is already broken, and when it breaks while
-   * waiting (because of `reset` or the interruption of another waiting party).
+   * waiting (because of `reset`, the interruption of another waiting party, or
+   * a barrier action that dies). The party that runs the action fails with the
+   * cause of the action.
    */
   val await: IO[Unit, Int] =
     ZIO.uninterruptibleMask { restore =>
@@ -101,7 +104,7 @@ final class CyclicBarrier private (
               waiting0
             }
             val f =
-              if (waiting == nParties) restore(_action) *> succeedAndReset
+              if (waiting == nParties) restore(_action).onError(_ => break) *> succeedAndReset
               else {
                 val lock = _lock
                 restore(lock.await).onInterrupt(break)
@@ -115,8 +118,9 @@ final class CyclicBarrier private (
 
   /**
    * Queries if this barrier is in a broken state. It becomes `true` when a
-   * waiting party is interrupted, and `false` again after `reset` or when a
-   * cycle whose barrier action was running finishes.
+   * waiting party is interrupted or the barrier action does not succeed, and
+   * `false` again after `reset` or when a cycle whose barrier action was
+   * running finishes.
    */
   def isBroken: UIO[Boolean] =
     ZIO.succeed(_broken)

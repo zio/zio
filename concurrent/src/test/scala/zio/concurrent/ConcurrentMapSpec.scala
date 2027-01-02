@@ -260,6 +260,13 @@ object ConcurrentMapSpec extends ZIOSpecDefault {
             bRes.isEmpty,
             cRes.isEmpty
           )
+        },
+        test("keeps a value that changed after the predicate checked the entry") {
+          for {
+            map <- ConcurrentMap.make(1 -> "old")
+            _   <- map.removeIf((k, v) => putDuringCheck(map, k, "new")(v == "old"))
+            res <- map.get(1)
+          } yield assertTrue(res == Some("new"))
         }
       ),
       suite("clear")(
@@ -314,7 +321,25 @@ object ConcurrentMapSpec extends ZIOSpecDefault {
             bRes.isEmpty,
             cRes.isEmpty
           )
+        },
+        test("keeps a value that changed after the predicate checked the entry") {
+          for {
+            map <- ConcurrentMap.make(1 -> "old")
+            _   <- map.retainIf((k, v) => putDuringCheck(map, k, "new")(v != "old"))
+            res <- map.get(1)
+          } yield assertTrue(res == Some("new"))
         }
       )
     )
+
+  /**
+   * Returns the result of a predicate, but first binds `key` to `value`. This
+   * has the same effect as another fiber that changes the entry after the
+   * predicate checks it and before the map removes it.
+   */
+  private def putDuringCheck[K, V](map: ConcurrentMap[K, V], key: K, value: V)(result: Boolean): Boolean =
+    Unsafe.unsafe { implicit unsafe =>
+      Runtime.default.unsafe.run(map.put(key, value)).getOrThrowFiberFailure()
+      result
+    }
 }

@@ -500,6 +500,8 @@ val stream: ZStream[Any, IOException, Byte] =
 
 Note that the InputStream will not be explicitly closed after it is exhausted. Use `ZStream.fromInputStreamZIO`, or `ZStream.fromInputStreamScoped` instead.
 
+The stream fails only with an `IOException`. Any other exception that the `InputStream` throws is a defect. This also applies to a `ZStream` that was converted with `ZStream#toInputStream`: its error is thrown by the `InputStream`, so an error that is not an `IOException` comes back as a defect. Convert such errors to an `IOException` with `mapError` before calling `toInputStream`, or handle the defect with `catchAllCause`.
+
 **ZStream.fromInputStreamZIO** — Creates a stream from a `java.io.InputStream`. Ensures that the InputStream is closed after it is exhausted:
 
 ```scala mdoc:silent:nest

@@ -893,12 +893,10 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
   final def unified: List[Unified] = {
     @tailrec
     def loop(
-      causes: List[Cause[E]],
-      fiberId: FiberId,
-      stackless: Boolean,
+      causes: List[(Cause[E], Boolean)],
       result: List[Unified]
     ): List[Unified] = {
-      def unifyThrowable(throwable: Throwable, trace: StackTrace): List[Unified] = {
+      def unifyThrowable(throwable: Throwable, trace: StackTrace, stackless: Boolean): List[Unified] = {
 
         @tailrec
         def loop(throwable: Throwable, trace: StackTrace, result: List[Unified]): List[Unified] = {
@@ -916,17 +914,17 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
         loop(throwable, trace, Nil)
       }
 
-      def unifyFail(fail: Cause.Fail[E]): List[Unified] =
+      def unifyFail(fail: Cause.Fail[E], stackless: Boolean): List[Unified] =
         fail.value match {
-          case throwable: Throwable => unifyThrowable(throwable, fail.trace)
+          case throwable: Throwable => unifyThrowable(throwable, fail.trace, stackless)
           case value =>
             val className = if (value == null) "" else value.getClass.getName
             val message   = if (value == null) "null" else value.toString
             List(Unified(fail.trace.fiberId, className, message, fail.trace.toJava))
         }
 
-      def unifyDie(die: Cause.Die): List[Unified] =
-        unifyThrowable(die.value, die.trace)
+      def unifyDie(die: Cause.Die, stackless: Boolean): List[Unified] =
+        unifyThrowable(die.value, die.trace, stackless)
 
       def unifyInterrupt(interrupt: Cause.Interrupt): Unified = {
         val message = "Interrupted by thread \"" + interrupt.fiberId.threadName + "\""
@@ -937,19 +935,20 @@ sealed abstract class Cause[+E] extends Product with Serializable { self =>
       causes match {
         case Nil => result
 
-        case (_: Empty.type) :: more             => loop(more, fiberId, stackless, result)
-        case Both(left, right) :: more           => loop(left :: right :: more, fiberId, stackless, result)
-        case Stackless(cause, stackless) :: more => loop(cause :: more, fiberId, stackless, result)
-        case Then(left, right) :: more           => loop(left :: right :: more, fiberId, stackless, result)
-        case (cause @ Fail(_, _)) :: more        => loop(more, fiberId, stackless, unifyFail(cause) ::: result)
-        case (cause @ Die(_, _)) :: more         => loop(more, fiberId, stackless, unifyDie(cause) ::: result)
-        case (cause @ Interrupt(_, _)) :: more =>
-          loop(more, fiberId, stackless, unifyInterrupt(cause) :: result)
+        case (_: Empty.type, _) :: more => loop(more, result)
+        case (Both(left, right), stackless) :: more =>
+          loop((left, stackless) :: (right, stackless) :: more, result)
+        case (Stackless(cause, stackless), _) :: more => loop((cause, stackless) :: more, result)
+        case (Then(left, right), stackless) :: more =>
+          loop((left, stackless) :: (right, stackless) :: more, result)
+        case (cause @ Fail(_, _), stackless) :: more => loop(more, unifyFail(cause, stackless) ::: result)
+        case (cause @ Die(_, _), stackless) :: more  => loop(more, unifyDie(cause, stackless) ::: result)
+        case (cause @ Interrupt(_, _), _) :: more    => loop(more, unifyInterrupt(cause) :: result)
       }
     }
 
     if (self eq Empty) Nil
-    else loop(self :: Nil, FiberId.None, false, Nil).reverse
+    else loop((self, false) :: Nil, Nil).reverse
   }
 
   /**
@@ -1567,12 +1566,9 @@ object Cause extends Serializable {
   /**
    * Wraps `cause` with a flag for printing: when `stackless` is `true`,
    * `prettyPrint` and `unified` leave out the JVM stack frames of the
-   * `Throwable`s in `cause`; when it is `false`, they include them. `unified`
-   * keeps the flag for each cause it visits after this node (depth-first, left
-   * to right) until it meets another `Stackless`, so in `Then(Stackless(a,
-   * true), b)` and `Both(Stackless(a, true), b)` the frames of `b` are left out
-   * too. `prettyPrint` handles each parallel branch on its own, so there the
-   * flag reaches only the causes that follow in sequence. Equality ignores this
+   * `Throwable`s in `cause`; when it is `false`, they include them. The flag
+   * applies only to `cause`, not to the causes next to it. A `Stackless` inside
+   * `cause` overrides it for the part that it wraps. Equality ignores this
    * wrapper. `Cause.stackless` and `Cause.stack` create it.
    */
   final case class Stackless[+E](cause: Cause[E], stackless: Boolean) extends Cause[E] with CompositeCause[E]

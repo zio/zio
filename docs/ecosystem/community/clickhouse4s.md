@@ -21,8 +21,8 @@ In order to use this library, we need to add the following lines to our `build.s
 
 ```scala
 libraryDependencies ++= Seq(
-  "now.sendline" %% "clickhouse4s-zio"    % "0.2.3",
-  "now.sendline" %% "clickhouse4s-native" % "0.2.3"
+  "now.sendline" %% "clickhouse4s-zio"    % "1.1.0",
+  "now.sendline" %% "clickhouse4s-native" % "1.1.0"
 )
 ```
 

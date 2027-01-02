@@ -775,6 +775,14 @@ final class ZPipeline[-Env, +Err, -In, +Out] private (
 object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   /**
+   * The smallest buffer that the pipelines that encode or decode characters
+   * use. A coder that finds no room for a whole character asks for more room,
+   * so with a smaller buffer it would ask forever. No character of a supported
+   * charset needs more than 16 bytes, or more than 2 `Char`s.
+   */
+  private final val MinCoderBufferSize = 16
+
+  /**
    * Aggregates elements of this stream using the provided sink for as long as
    * the downstream operators on the stream are busy.
    *
@@ -1210,7 +1218,8 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * characters using the given charset. A character whose bytes are split
    * across chunks is decoded once all its bytes arrive. Malformed input,
    * including a stream that ends in the middle of a character, fails with a
-   * `java.nio.charset.MalformedInputException`.
+   * `java.nio.charset.MalformedInputException`. A `bufSize` below 16 counts as
+   * 16.
    */
   def decodeCharsWith(
     charset: => Charset,
@@ -1223,7 +1232,7 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
    * characters using the given charset decoder. The decoder's actions for
    * malformed input and unmappable characters apply, so a decoder configured
    * with `CodingErrorAction.REPLACE` emits replacement characters instead of
-   * failing.
+   * failing. A `bufSize` below 16 counts as 16.
    */
   def decodeCharsWithDecoder(
     charsetDecoder: => CharsetDecoder,
@@ -1231,8 +1240,10 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Byte, Char] =
     ZPipeline.suspend {
       val decoder    = charsetDecoder
-      val byteBuffer = ByteBuffer.allocate(bufSize)
-      val charBuffer = CharBuffer.allocate((bufSize.toFloat * decoder.averageCharsPerByte).round)
+      val bufSize0   = math.max(bufSize, MinCoderBufferSize)
+      val byteBuffer = ByteBuffer.allocate(bufSize0)
+      val charBuffer =
+        CharBuffer.allocate(math.max((bufSize0.toFloat * decoder.averageCharsPerByte).round, MinCoderBufferSize))
 
       def handleCoderResult(coderResult: CoderResult): Chunk[Char] =
         if (coderResult.isUnderflow || coderResult.isOverflow) {
@@ -1440,16 +1451,18 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   /**
    * Creates a pipeline that converts a stream of characters into a stream of
-   * bytes using the given charset
+   * bytes using the given charset. A `bufferSize` below 16 counts as 16.
    */
   def encodeCharsWith(
     charset: => Charset,
     bufferSize: => Int = 4096
   )(implicit trace: Trace): ZPipeline[Any, CharacterCodingException, Char, Byte] =
     ZPipeline.suspend {
-      val encoder    = charset.newEncoder()
-      val charBuffer = CharBuffer.allocate((bufferSize.toFloat / encoder.averageBytesPerChar).round)
-      val byteBuffer = ByteBuffer.allocate(bufferSize)
+      val encoder     = charset.newEncoder()
+      val bufferSize0 = math.max(bufferSize, MinCoderBufferSize)
+      val charBuffer =
+        CharBuffer.allocate(math.max((bufferSize0.toFloat / encoder.averageBytesPerChar).round, MinCoderBufferSize))
+      val byteBuffer = ByteBuffer.allocate(bufferSize0)
 
       def handleCoderResult(coderResult: CoderResult): Chunk[Byte] =
         if (coderResult.isUnderflow || coderResult.isOverflow) {
@@ -1768,6 +1781,12 @@ object ZPipeline extends ZPipelinePlatformSpecificConstructors {
 
   /**
    * Constructs a pipeline from a stream transformation function.
+   *
+   * The environment of the stream that `f` receives is already provided, with
+   * the one from the place where the pipeline is used. So `provideEnvironment`,
+   * `provideSomeEnvironment` and `provideLayer` inside `f` change the
+   * environment of the effects that `f` adds, but not the environment of the
+   * upstream.
    */
   def fromFunction[Env, Err, In, Out](
     f: ZStream[Any, Nothing, In] => ZStream[Env, Err, Out]

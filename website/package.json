@@ -61,7 +61,7 @@
     "babel": "^6.23.0",
     "blended-include-code-plugin": "0.1.2",
     "clsx": "2.1.1",
-    "docusaurus-plugin-copy-page-button": "^0.9.0",
+    "docusaurus-plugin-copy-page-button": "^0.10.0",
     "docusaurus-plugin-llms": "0.7.0",
     "effect": "^3.19.14",
     "highlight.js": "11.13.0",
