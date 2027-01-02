@@ -1400,7 +1400,7 @@ object Schedule {
             val sinceBeat = if (interval.isZero) 0L else (nowNanos - startNanos) % intervalNanos
             // A run that started late can end on a beat before a whole interval has passed
             val endsOnBeat    = sinceBeat == 0L && nowNanos > lastRun
-            val runningBehind = nowNanos >= (lastRun + intervalNanos)
+            val runningBehind = nowNanos > (lastRun + intervalNanos)
             val nextRun       = if (runningBehind || endsOnBeat) now else now.plusNanos(intervalNanos - sinceBeat)
 
             (

@@ -254,7 +254,7 @@ object ExponentialDemo extends ZIOAppDefault {
 Each element is the delay that would be slept before the corresponding repetition. The `Schedule#run` method advances the simulated clock by each interval without actually sleeping, so this completes instantly regardless of the durations involved.
 
 :::note
-`Schedule.spaced(d)` adds a fixed gap *after* each run, measuring from the moment the effect finishes. `Schedule.fixed(d)` aligns to wall-clock windows: if an effect runs long and misses its window, it does not pile up extra runs — it simply waits for the next window boundary.
+`Schedule.spaced(d)` adds a fixed gap *after* each run, measuring from the moment the effect finishes. `Schedule.fixed(d)` aligns to wall-clock windows: if an effect runs long and misses its window, it does not pile up extra runs — the next run starts at once, and the one after it waits for a window boundary again.
 :::
 
 ---
